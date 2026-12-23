@@ -97,7 +97,34 @@ shot "01-home-wallpaper"  dark  -uiDemo -tab home -theme wallpaper
 shot "09-gild-millennium" light -uiDemo -route gild -theme millennium
 shot "09-gild-pinstripe"  light -uiDemo -route gild -theme pinstripe
 shot "09-gild-wallpaper"  dark  -uiDemo -route gild -theme wallpaper
-
+# States that only appear after something has happened, and the lower half of long pages.
+for look in light dark; do
+  shot "41-home-checked-$look" "$look" -uiDemo -tab home -state checked
+  shot "42-lab-checked-$look"  "$look" -uiDemo -tab lab -state checked
+  shot "43-fix-result-$look"   "$look" -uiDemo -route fix:clock-941 -state fix-result
+  shot "44-receipt-$look"      "$look" -uiDemo -route receipt:213
+done
+shot "41-home-lower"      light -uiDemo -tab home -state checked -scroll 1
+shot "42-lab-lower"       light -uiDemo -tab lab -state checked -scroll 1
+shot "43-fix-running"     light -uiDemo -route fix:clock-941 -state fix-running
+shot "43-fix-dry-run"     light -uiDemo -route fix:clock-941 -state fix-dry
+shot "45-appearance"      light -uiDemo -route appearance
+shot "45-appearance-dark" dark  -uiDemo -route appearance
+shot "46-engine"          light -uiDemo -route engine
+for theme in millennium pinstripe wallpaper; do
+  look=light; [ "$theme" = wallpaper ] && look=dark
+  shot "47-lab-$theme"    "$look" -uiDemo -tab lab -state checked -theme "$theme"
+  shot "47-studio-$theme" "$look" -uiDemo -tab studio -theme "$theme"
+  shot "47-more-$theme"   "$look" -uiDemo -tab more -theme "$theme"
+  shot "47-fix-$theme"    "$look" -uiDemo -route fix:clock-941 -theme "$theme"
+  shot "47-receipt-$theme" "$look" -uiDemo -route receipt:213 -theme "$theme"
+done
+xcrun simctl ui "$UDID" content_size accessibility-extra-large
+shot "48-home-large-text"   light -uiDemo -tab home -state checked
+shot "48-studio-large-text" light -uiDemo -tab studio
+shot "48-lab-large-text"    light -uiDemo -tab lab -state checked
+shot "48-fix-large-text"    light -uiDemo -route fix:clock-941
+xcrun simctl ui "$UDID" content_size large
 fi
 
 if [[ "${ASSAY_CAPTURE_SET:-all}" == "brand-audit" ]]; then

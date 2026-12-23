@@ -33,7 +33,10 @@ struct RootView: View {
             }
         }
         .onAppear { SceneLibraryStore.shared.attach(to: model) }
-        .task(id: model.engineGeneration) { await model.refresh() }
+        .task(id: model.engineGeneration) {
+            await model.refresh()
+            if AssayPreviewArguments.state("checked") { await model.runCheck() }
+        }
     }
 
     private var preferredScheme: ColorScheme? {
