@@ -26,44 +26,11 @@ enum StudioModule: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-/// One tool, shown by the thing it works on.
+/// One Studio tool.
 struct StudioTile: View {
-    enum Shape { case standard, tall, wide }
-    @Environment(\.theme) private var t
-    let module: StudioModule, shape: Shape
-    init(_ module: StudioModule, shape: Shape = .standard) { self.module = module; self.shape = shape }
-
-    var body: some View {
-        let art = ToolArt(module.art, on: t.field(module.hue) == nil ? nil : module.hue)
-        Group {
-            if shape == .wide {
-                HStack(spacing: 12) {
-                    names
-                    Spacer(minLength: 8)
-                    art.frame(width: 104, height: 104)
-                }
-                .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 12)
-            } else {
-                VStack(alignment: .leading, spacing: 12) {
-                    art.frame(maxWidth: .infinity, minHeight: 92, maxHeight: shape == .tall ? .infinity : 92)
-                    names
-                }
-                .padding(16)
-                .frame(maxHeight: shape == .tall ? .infinity : nil)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tileSurface(module.hue)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var names: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(module.title).typeStyle(.headline).foregroundStyle(t.tileInk)
-            Text(module.subtitle).typeStyle(.note).foregroundStyle(t.tileInk2)
-        }
-        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-    }
+    let module: StudioModule, shape: ArtTile.Shape
+    init(_ module: StudioModule, shape: ArtTile.Shape = .standard) { self.module = module; self.shape = shape }
+    var body: some View { ArtTile(module.title, detail: module.subtitle, art: module.art, hue: module.hue, shape: shape) }
 }
 
 struct StudioView: View {

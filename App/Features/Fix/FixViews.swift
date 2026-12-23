@@ -15,67 +15,123 @@ struct DiagnoseView: View {
     private var destination: AIResolved { ai.settings.resolve(task: .diagnose) }
     private var prompt: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var busy: Bool { pending != nil || requesting }
-    private var matches: [(Symptom, Int)] { Knowledge.match(text) }
+    /// Matching needs two characters, so one letter is not yet a miss.
+    private var searching: Bool { prompt.count >= 2 }
 
     var body: some View {
-        List {
-            Section {
-                TextField("Describe it, e.g. clock stuck at 9:41", text: $text, axis: .vertical)
-                    .focused($focused)
-                    .submitLabel(.search)
-                    .disabled(busy)
-            } footer: { Text("Catalogue matching stays on your phone. Asking for a second opinion is optional.") }.rowCard()
-
-            if !prompt.isEmpty {
-                Section(matches.isEmpty ? "No match" : "Best matches") {
-                    if matches.isEmpty {
-                        Text("Nothing in the catalogue matches that yet. Try different words, or pick from the list below.")
-                            .font(.system(size: 14)).foregroundStyle(t.ink2)
-                    }
-                    ForEach(matches.prefix(4), id: \.0.id) { s, _ in row(s) }
-                }.rowCard()
-
-                secondOpinion
+        let found = Array(Knowledge.match(text).map(\.0).prefix(4))
+        let others = Knowledge.symptoms.filter { !found.contains($0) }
+        Page("Diagnose", second: "Describe it, or pick one.") {
+            VStack(alignment: .leading, spacing: 9) {
+                field
+                NoteText("Catalogue matching stays on your phone. Asking for a second opinion is optional.")
             }
-
-            Section(text.isEmpty ? "Common problems" : "All problems") {
-                ForEach(Knowledge.symptoms) { s in row(s) }
-            }.rowCard()
+            if searching {
+                if found.isEmpty {
+                    Slab { Notice(.info, "No match", detail: "Nothing in the catalogue matches that yet. Try different words, or pick from the list below.") }
+                } else {
+                    Slab(found.count == 1 ? "Best match" : "Best matches") { ForEach(found) { row($0) } }
+                }
+            }
+            if !prompt.isEmpty { secondOpinion }
+            if !others.isEmpty {
+                Slab(searching && !found.isEmpty ? "Other problems" : "Common problems") { ForEach(others) { row($0) } }
+            }
         }
-        .themedList()
-        .navigationTitle("Diagnose")
-        .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: text) { advice = nil; requestError = nil }
+        .onChange(of: text) { old, new in
+            // The Search key ends typing instead of adding a line.
+            if new.count == old.count + 1, new.hasSuffix("\n") { text = old; focused = false; return }
+            advice = nil; requestError = nil
+        }
         .sheet(item: $pending) { preview in
-            AIConsentSheet(pending: preview, onConfirm: { confirm(preview) }, onCancel: { pending = nil })
+            AIConsentSheet(pending: preview, onConfirm: { confirm(preview) }, onCancel: { pending = nil }).environment(\.theme, t)
         }
     }
 
+    private var field: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("What’s happening?").typeStyle(.note).foregroundStyle(t.ink2).accessibilityHidden(true)
+            TextField("What’s happening?", text: $text, prompt: Text("Clock stuck at 9:41").foregroundStyle(t.ink2), axis: .vertical)
+                .typeStyle(.body).foregroundStyle(t.ink)
+                .focused($focused).submitLabel(.search).disabled(busy)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 72, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .slabSurface()
+        .overlay {
+            RoundedRectangle(cornerRadius: t.listCorner, style: .continuous).strokeBorder(focused ? t.ink.opacity(0.5) : .clear, lineWidth: 1).allowsHitTesting(false)
+        }
+        .contentShape(Rectangle()).onTapGesture { focused = true }
+    }
+
+    private func row(_ s: Symptom) -> some View {
+        NavigationLink(value: LabRoute.symptom(s.id)) {
+            HStack(spacing: 14) {
+                SymptomPicture(s)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(s.title).typeStyle(.body)
+                    Text(s.detail).typeStyle(.sub).foregroundStyle(t.ink2)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Chevron()
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .hairline(from: Metrics.rowH + TweakPicture.size.width + 14)
+    }
+
+    // MARK: Second opinion
+
+    /// Above the line: what would be sent, and where. Below it, on its own paper: what came back.
     private var secondOpinion: some View {
-        Section {
-            if ai.demoMode {
-                Text("Demo uses local keywords. No model is contacted.")
-            } else {
-                LabeledContent(destination.provider.displayName, value: destination.model)
-                Text(ai.privacyLabel(for: destination.provider).title).font(.footnote)
-            }
-            Button("Ask for a second opinion", action: ask).disabled(busy)
-            if requesting { ProgressView("Checking for a known symptom…") }
-            if let requestError { Text(requestError) }
-            if let advice {
-                if let id = advice.symptomID, let symptom = Knowledge.symptoms.first(where: { $0.id == id }) {
-                    Text(symptom.title).font(.headline)
+        Slab("Second opinion", note: "Advice only. This does not read or change device settings.", demo: ai.demoMode) {
+            VStack(alignment: .leading, spacing: 3) {
+                if ai.demoMode {
+                    Text("Demo uses local keywords. No model is contacted.").typeStyle(.body).foregroundStyle(t.ink)
                 } else {
-                    Text("No known symptom identified").font(.headline)
-                }
-                Text(verbatim: advice.explanation)
-                if let provider = advice.provider, let model = advice.model {
-                    Text("Reply from \(provider.displayName) · \(model)").font(.footnote)
+                    Text(destination.provider.displayName).typeStyle(.body).foregroundStyle(t.ink)
+                    Text(destination.model).typeStyle(.sub).foregroundStyle(t.ink2)
+                    let label = ai.privacyLabel(for: destination.provider)
+                    Label(label.title, systemImage: label.symbol).typeStyle(.sub).foregroundStyle(t.ink2)
                 }
             }
-        } header: { Text("Second opinion") } footer: {
-            Text("Advice only. This does not read or change device settings.")
-        }.rowCard()
+            .fixedSize(horizontal: false, vertical: true)
+            if requesting {
+                WorkingRow("Checking for a known symptom")
+            } else if let requestError {
+                VStack(alignment: .leading, spacing: 12) {
+                    Notice(.problem, "No second opinion", detail: requestError)
+                    Button("Try again", action: ask).buttonStyle(SmallButtonStyle()).disabled(busy)
+                }
+                .padding(.vertical, 4)
+            } else if let advice {
+                answer(advice).flushRow()
+            } else {
+                RowAction("Ask for a second opinion", verb: "Ask", action: ask).disabled(busy)
+            }
+        }
+    }
+
+    private func answer(_ advice: AIDiagnosisResult) -> some View {
+        let symptom = advice.symptomID.flatMap { id in Knowledge.symptoms.first { $0.id == id } }
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(symptom?.title ?? "No known symptom identified").typeStyle(.headline)
+            Text(verbatim: advice.explanation).typeStyle(.body)
+            if let provider = advice.provider, let model = advice.model {
+                Text("Reply from \(provider.displayName) · \(model)").typeStyle(.note)
+            }
+            if let symptom {
+                NavigationLink(value: LabRoute.symptom(symptom.id)) {
+                    HStack(spacing: 6) { Text("Open this problem"); Image(systemName: "chevron.right").font(.footnote.weight(.semibold)) }
+                }
+                .buttonStyle(CardButtonStyle()).typeStyle(.headline).padding(.vertical, 8).contentShape(Rectangle())
+            }
+        }
+        .foregroundStyle(t.inferredInk)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(t.inferredPaper)
     }
 
     private func ask() {
@@ -120,21 +176,9 @@ struct DiagnoseView: View {
             catch { requestError = "Could not get a second opinion. Try again." }
         }
     }
-
-    private func row(_ s: Symptom) -> some View {
-        NavigationLink(value: LabRoute.symptom(s.id)) {
-            HStack(spacing: 12) {
-                IconTile(symbol: s.symbol, hue: .lilac)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(s.title).font(.system(size: 16, weight: .medium)).foregroundStyle(t.ink)
-                    Text(s.detail).font(.system(size: 13)).foregroundStyle(t.ink2).lineLimit(2)
-                }
-            }
-        }
-    }
 }
 
-// MARK: - Symptom: what we found and what we'd do
+// MARK: - Problem: the evidence first, then the explanation, then the way out
 
 struct SymptomView: View {
     @Environment(AppModel.self) private var model
@@ -143,98 +187,142 @@ struct SymptomView: View {
     @State private var current: PlistValue?
     @State private var loaded = false
 
-    private var symptom: Symptom? { Knowledge.symptoms.first { $0.id == id } }
+    private var demo: Bool { model.engine.mode == .demo }
+    /// Problems a display preset can cause. On a real iPhone the way out is a corrected copy of that preset.
+    private var fromPreset: Bool { id == "clock-941" || id == "green-line" }
+    private var usesCopy: Bool { !demo && fromPreset }
 
     var body: some View {
-        if let s = symptom {
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(s.title).font(.system(size: 22, weight: .bold)).foregroundStyle(t.ink)
-                        Text(s.detail).foregroundStyle(t.ink2)
+        if let s = Knowledge.symptoms.first(where: { $0.id == id }) {
+            Page("Problem", heading: false) {
+                heading(s)
+                if let key = s.culprit { evidence(s, key) }
+                Slab(s.culprit == nil ? "What we think is happening" : "The likely cause") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(s.cause).typeStyle(.body).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true)
+                        Tag(style: .inferred(nil), text: "Known explanation; not confirmed on this phone.", colour: t.ink2)
                     }
-                }.rowCard()
-
-                if id == "clock-941" || id == "green-line" {
-                    Section { NavigationLink(value: LabRoute.displayCheck) { Label("Check the clock and preset evidence", systemImage: "clock") } }.rowCard()
+                    .padding(.vertical, 3)
                 }
-                Section("What we think is happening") {
-                    Text(s.cause).foregroundStyle(t.ink)
-                    HStack { Tag(style: .inferred(nil)); Text("Known explanation; not confirmed on this phone.").font(.footnote).foregroundStyle(t.ink2) }
-                }.rowCard()
-
-                if let key = s.culprit {
-                    Section("On your device") {
-                        if let tw = TweakCatalog.all.first(where: { $0.target == key }) {
-                            Button { model.selectedTab = .studio; model.studioPath = [.module(.gild), .gild(.tweak(tw.id))] } label: {
-                                Label("Open in Gild", systemImage: "slider.horizontal.3")
-                            }
-                        }
-                        LabeledContent("Setting") { Text(key.key).font(.system(size: 12.5, design: .monospaced)).multilineTextAlignment(.trailing) }
-                        LabeledContent("Domain") { Text(key.domain).font(.system(size: 12.5, design: .monospaced)).multilineTextAlignment(.trailing) }
-                        if !loaded {
-                            HStack { Text("Current value"); Spacer(); ProgressView() }
-                        } else if model.engine.canRead {
-                            LabeledContent("Current value") {
-                                HStack(spacing: 6) {
-                                    Text(current?.display ?? "not set")
-                                    Tag(style: .observed)
-                                }
-                            }
-                        } else {
-                            LabeledContent("Current value") { HStack(spacing: 6) { Text("Can't read yet"); Tag(style: .unknown) } }
-                        }
-                    }.rowCard()
-
-                    Section {
-                        EmptyView()
-                    } footer: {
-                        if model.engine.canRead && loaded && current != s.culpritValue {
-                            Text("This setting isn't on, so it isn't the cause here.")
-                        } else if !model.engine.canRead {
-                            Text("Assay cannot read or reset that system preference. Editing a copy of the original preset can prevent that copy from selecting it again.")
-                        } else {
-                            Text("You'll see exactly what changes, and can do a dry run first.")
-                        }
-                    }
-                } else {
-                    Section("What helps") {
-                        if model.engine.mode != .demo { NavigationLink(value: LabRoute.usbHandoff) { Label("USB backup with a Mac", systemImage: "externaldrive") } }
-                        Text("File Vault backs up selected files. For a standard device backup, use the Mac handoff or Finder over USB. Neither can establish why an earlier transfer stopped.")
-                            .foregroundStyle(t.ink)
-                    }.rowCard()
-                }
+                more(s)
             }
-            .themedList()
-            .navigationTitle("Problem")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
-                if model.engine.mode != .demo && (id == "clock-941" || id == "green-line") {
-                    NavigationLink(value: LabRoute.displayPreset) { Text("Review the exported preset") }.buttonStyle(PrimaryButtonStyle()).padding(.horizontal,20).padding(.vertical,10).background(.bar)
-                } else if s.culprit != nil {
-                    Button { model.activePlan = s.plan(current: current) } label: { Text("Review the fix") }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(model.engine.canRead && loaded && current != s.culpritValue)
-                        .padding(.horizontal, 20).padding(.vertical, 10)
-                        .background(.bar)
-                }
-            }
-            .task(id: model.findings.count) {
-                if let key = s.culprit { current = await model.engine.read(key) }
-                loaded = true
+            .modifier(ProblemAction(shown: usesCopy || canFix(s)) { action(s) })
+            .task(id: "\(model.receipts.receipts.count) \(model.lastCheck?.timeIntervalSince1970 ?? 0)") {
+                let value = if let key = s.culprit { await model.engine.read(key) } else { PlistValue?.none }
+                withAnimation(Motion.settle) { current = value; loaded = true }
             }
         } else {
-            ContentUnavailableView("Unknown problem", systemImage: "questionmark.circle")
+            Page("Problem", heading: false) { EmptyPlate("Unknown problem", detail: "This one isn’t in the catalogue.") }
         }
+    }
+
+    private func heading(_ s: Symptom) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SymptomPicture(s, scale: 1.6)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(s.title).typeStyle(.display).foregroundStyle(t.ink).engraved(t)
+                Text(s.detail).typeStyle(.body).foregroundStyle(t.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    // MARK: Evidence
+
+    private func evidence(_ s: Symptom, _ key: PrefKey) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Text(demo ? "On the sample device" : "On this device").typeStyle(.headline).foregroundStyle(t.heroInk)
+                if demo { DemoStamp(onDark: true) }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(value).typeStyle(.title).foregroundStyle(t.heroInk).contentTransition(.opacity)
+                if loaded { Tag(style: model.engine.canRead ? .observed : .unknown, colour: t.heroInk2) }
+            }
+            Text(verdict(s)).typeStyle(.sub).foregroundStyle(t.heroInk).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(key.key).foregroundStyle(t.heroInk2)
+                Text(key.domain).foregroundStyle(t.heroInk2)
+            }
+            .typeStyle(.monoSmall).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine).accessibilityLabel("Setting \(key.key), in \(key.domain)")
+        }
+        .multilineTextAlignment(.leading)
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .featureSurface()
+    }
+
+    private var value: String {
+        guard loaded else { return "Reading" }
+        guard model.engine.canRead else { return "Can’t read yet" }
+        return current?.display ?? "Not set"
+    }
+    private func verdict(_ s: Symptom) -> String {
+        guard loaded else { return "Reads only. Changes nothing." }
+        guard model.engine.canRead else {
+            return fromPreset ? "Assay cannot read or reset that system preference. Editing a copy of the original preset can prevent that copy from selecting it again."
+                : "Assay cannot read or reset that system preference on a real iPhone. You can preview what the fix would change."
+        }
+        return current == s.culpritValue ? "The setting is on. You’ll see exactly what changes, and can do a dry run first." : "This setting isn’t on, so it isn’t the cause here."
+    }
+
+    // MARK: Elsewhere
+
+    @ViewBuilder private func more(_ s: Symptom) -> some View {
+        if let key = s.culprit {
+            let tweak = TweakCatalog.all.first { $0.target == key }
+            if fromPreset || tweak != nil {
+                Slab("Look further") {
+                    if fromPreset { RowLink("Check the clock and preset evidence", glyph: .symbol("clock"), to: LabRoute.displayCheck) }
+                    if let tweak {
+                        Button { model.selectedTab = .studio; model.studioPath = [.module(.gild), .gild(.tweak(tweak.id))] } label: {
+                            RowLabel("Open in Gild", glyph: .fold("gild"), accessory: .external)
+                        }
+                    }
+                }
+            }
+        } else {
+            Slab("What helps", note: "File Vault backs up selected files. For a standard device backup, use the Mac handoff or Finder over USB. Neither can establish why an earlier transfer stopped.") {
+                if !demo { RowLink("USB backup with a Mac", glyph: .symbol("externaldrive"), to: LabRoute.usbHandoff) }
+                RowLink("File Vault", glyph: .fold("vault"), to: LabRoute.fileVault)
+            }
+        }
+    }
+
+    private func canFix(_ s: Symptom) -> Bool {
+        guard s.culprit != nil else { return false }
+        return !model.engine.canRead || (loaded && current == s.culpritValue)
+    }
+
+    @ViewBuilder private func action(_ s: Symptom) -> some View {
+        if usesCopy {
+            NavigationLink(value: LabRoute.displayPreset) { Text("Review the exported preset") }.buttonStyle(PrimaryButtonStyle())
+        } else {
+            Button(model.engine.canWritePreferences ? "Review the fix" : "Preview the fix") { model.activePlan = s.plan(current: current) }
+                .buttonStyle(PrimaryButtonStyle())
+        }
+    }
+}
+
+/// Keeps the pinned bar away entirely when there is nothing to fix, instead of dimming it.
+private struct ProblemAction<Bar: View>: ViewModifier {
+    let shown: Bool
+    @ViewBuilder let bar: () -> Bar
+    func body(content: Content) -> some View {
+        if shown { content.pinned(bar) } else { content }
     }
 }
 
 // MARK: - Fix sheet: review → run → result
 
+/// One object from start to finish: the part is lifted out, changed, put back, and a receipt is printed.
 struct FixSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var still
     let plan: OperationPlan
 
     enum Phase: Equatable { case review, running(OperationRunner.Stage), result(Int) }
@@ -243,208 +331,228 @@ struct FixSheet: View {
     @State private var understood = false
     @State private var receipt: Receipt?
 
-    private var policy: OperationWritePolicy {
-        OperationWritePolicy(plan: plan, requestedDryRun: dryRun, canWrite: model.engine.canWritePreferences)
-    }
-
-    private var applyLabel: String { model.engine.mode == .demo ? "Apply in Demo" : "Apply changes" }
+    private var demo: Bool { model.engine.mode == .demo }
+    private var writes: Bool { model.engine.canWritePreferences }
+    private var undoing: Bool { plan.kind == .undo || plan.kind == .restoreAll }
+    private var policy: OperationWritePolicy { OperationWritePolicy(plan: plan, requestedDryRun: dryRun, canWrite: writes) }
+    private var applyLabel: String { demo ? "Apply in Demo" : "Apply changes" }
+    private var running: Bool { if case .running = phase { true } else { false } }
+    /// The receipt as saved, so an answer given here shows at once.
+    private var saved: Receipt? { receipt.map { r in model.receipts.receipts.first { $0.id == r.id } ?? r } }
 
     var body: some View {
-        NavigationStack {
-            Group {
+        SheetPage {
+            Page(receipt == nil ? running ? "Working" : "Review" : "Receipt", heading: false) {
                 switch phase {
-                case .review: review
-                case .running(let s): running(s)
-                case .result: result
+                case .review:
+                    object
+                    review.transition(.opacity)
+                case .running(let stage):
+                    object
+                    steps(stage).transition(.opacity)
+                case .result:
+                    if let saved { result(saved).transition(still ? .opacity : .move(edge: .top).combined(with: .opacity)) }
                 }
             }
-            .themedList()
-            .navigationTitle(plan.title)
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if case .running = phase { EmptyView() } else { Button(receipt == nil ? "Cancel" : "Done") { dismiss() } }
-                }
+                ToolbarItem(placement: .cancellationAction) { if receipt == nil, !running { Button("Cancel") { dismiss() } } }
+                ToolbarItem(placement: .confirmationAction) { if receipt != nil { Button("Done") { dismiss() } } }
             }
+            .pinned { bar }
         }
-        .interactiveDismissDisabled({ if case .running = phase { return true } else { return false } }())
+        .interactiveDismissDisabled(running)
+        .task {
+            if AssayPreviewArguments.state("fix-running") { phase = .running(.writing(1, plan.changes.count)) }
+            if AssayPreviewArguments.state("fix-dry") { dryRun = true; await run() }
+            if AssayPreviewArguments.state("fix-result") { understood = true; await run() }
+        }
+    }
+
+    // MARK: The part being changed
+
+    private var object: some View {
+        let compact = typeSize >= .xxLarge
+        return VStack(alignment: .leading, spacing: compact ? 12 : -42) {
+            VStack(alignment: .leading, spacing: 4) {
+                if plan.changes.count != 1 || plan.changes[0].label != plan.title { Text(plan.title).typeStyle(.sub).foregroundStyle(t.ink2) }
+                Text(plan.changes.count == 1 ? plan.changes[0].label : "\(plan.changes.count) changes").typeStyle(.title).foregroundStyle(t.ink).engraved(t)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: compact ? .infinity : 226, alignment: .leading)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            ChangeFigure(items: pictures, top: DeviceReading(model.snapshot?.facts ?? []).top, lifted: true)
+                .frame(maxWidth: 286).frame(maxWidth: .infinity, alignment: .trailing)
+            device.frame(maxWidth: .infinity, alignment: .trailing).padding(.top, compact ? 0 : 2)
+        }
+    }
+
+    private var device: some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            HStack(spacing: 8) { if demo { DemoStamp() }; Text(demo ? "Sample device" : model.engine.displayName).typeStyle(.headline).foregroundStyle(t.ink) }
+            Text(demo ? "Nothing real is touched" : writes ? "Changes are real" : "Preview only").typeStyle(.sub).foregroundStyle(t.ink2)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Every change this plan makes, drawn as it will look afterwards. A fix shows the thing that is about to go.
+    private var pictures: [ChangeDrawing.Item] {
+        plan.changes.prefix(3).map { change in
+            let id = TweakCatalog.all.first { $0.target == change.target }?.id ?? change.target.key
+            let number: Int? = if case .int(let n) = change.after { n } else { nil }
+            return .init(id: id, on: plan.kind == .fix ? true : change.after != nil, tier: change.tier, number: number)
+        }
     }
 
     // MARK: Review
 
-    private var review: some View {
-        List {
-            Section("What will change") {
-                ForEach(plan.changes) { c in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text(c.label).font(.system(size: 16, weight: .semibold)).foregroundStyle(t.ink); Spacer(); Tag(style: c.tier.tag) }
-                        diff(c)
-                        Text("\(c.target.domain) › \(c.target.key)").font(.system(size: 11.5, design: .monospaced)).foregroundStyle(t.ink3)
-                    }.padding(.vertical, 2)
-                }
-            }.rowCard()
-
-            Section("Safety") {
-                Label("Current values are read again right before writing.", systemImage: "arrow.triangle.2.circlepath")
-                Label(plan.changes.allSatisfy(\.beforeKnown) ? "Every change can be undone from Undo history." : "Some values can't be read first, so those can't be undone.",
-                      systemImage: plan.changes.allSatisfy(\.beforeKnown) ? "arrow.uturn.backward.circle" : "exclamationmark.triangle")
-                if plan.needsRespring { Label("The original change normally requires restarting SpringBoard. This preview won’t restart it.", systemImage: "arrow.clockwise") }
-                Label(model.engine.displayName + (model.engine.mode == .demo ? " — nothing real is touched" : ""), systemImage: "iphone")
-            }.font(.system(size: 14)).foregroundStyle(t.ink).rowCard()
-
-            Section {
-                if !model.engine.canWritePreferences {
-                    Label("Preview only. This engine can’t change system preferences.", systemImage: "info.circle")
-                } else {
-                    Toggle("Dry run (write nothing)", isOn: $dryRun)
-                }
+    @ViewBuilder private var review: some View {
+        Slab(plan.changes.count == 1 ? nil : "What will change") {
+            ForEach(plan.changes) { ChangeLines(change: $0, named: plan.changes.count > 1) }
+        }
+        VStack(alignment: .leading, spacing: 13) { ForEach(promises, id: \.text) { promise($0) } }.padding(.horizontal, 2)
+        if let issue = model.receipts.storageIssue {
+            Slab { Notice(.problem, "Undo history is paused", detail: issue.message + " Open Undo history to continue.") }
+        }
+        if writes {
+            Slab {
+                Toggle(isOn: $dryRun.animation(Motion.settle)) { switchLabel("Dry run", "Write nothing, and see what would change") }
                 if policy.requiresAcknowledgement {
-                    Toggle("I understand the risk", isOn: $understood)
+                    Toggle(isOn: $understood) { switchLabel("I understand the risk", plan.tier.explanation) }
                 }
-                if let issue = model.receipts.storageIssue {
-                    Label(issue.message + " Open Undo history to continue.", systemImage: "exclamationmark.triangle")
-                }
-            } footer: { Text(plan.tier.explanation) }.rowCard()
-
-        }
-        .safeAreaInset(edge: .bottom) {
-            Button { Task { await run() } } label: { Text(policy.effectiveDryRun ? "Run preview" : applyLabel) }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(!policy.permitsRun(acknowledged: understood) || model.receipts.storageIssue != nil)
-                .padding(.horizontal, 20).padding(.vertical, 10)
-                .background(.bar)
+            }
         }
     }
 
-    private func diff(_ c: Change) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            diffLine("−", c.beforeKnown ? (c.before?.display ?? "not set") : "unknown (can't read yet)", added: false)
-            diffLine("+", c.after?.display ?? "removed — iOS uses its default", added: true)
+    private struct Promise { let symbol: String, text: String }
+    /// Only what holds for this engine and this kind of plan.
+    private var promises: [Promise] {
+        var all: [Promise] = []
+        if !writes {
+            all.append(.init(symbol: "eye", text: "Preview only. This engine can’t change system preferences."))
+        } else if undoing {
+            all.append(.init(symbol: "arrow.uturn.backward", text: plan.undoOf.count == 1 ? "Puts back what receipt #\(plan.undoOf[0]) saved. An undo can’t itself be undone." : "Puts back what \(plan.undoOf.count) receipts saved. This can’t itself be undone."))
+            all.append(.init(symbol: "arrow.triangle.2.circlepath", text: "Current values are read again first. If any has changed since, nothing is written."))
+        } else {
+            all.append(plan.changes.allSatisfy(\.beforeKnown) ? .init(symbol: "arrow.uturn.backward", text: "Every change can be undone from Undo history.")
+                       : .init(symbol: "exclamationmark.triangle", text: "Some values can’t be read first, so those can’t be undone."))
+            all.append(.init(symbol: "arrow.triangle.2.circlepath", text: "Current values are read again right before writing."))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        if plan.needsRespring { all.append(.init(symbol: "arrow.clockwise", text: "On a real iPhone this normally needs SpringBoard to restart. Assay won’t restart it.")) }
+        return all
     }
-
-    private func diffLine(_ sign: String, _ text: String, added: Bool) -> some View {
-        HStack(spacing: 8) {
-            Text(sign).bold()
-            Text(text).lineLimit(2)
-            Spacer(minLength: 0)
+    private func promise(_ p: Promise) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: p.symbol).font(.subheadline.weight(.medium)).frame(width: 22).accessibilityHidden(true)
+            Text(p.text).typeStyle(.sub).fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(size: 13.5, design: .monospaced))
-        .foregroundStyle(added ? (t.isDark ? Color(hex: 0x7BE8B5) : Color(hex: 0x0D5C37)) : (t.isDark ? Color(hex: 0xFFA47A) : Color(hex: 0x8A3300)))
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(added ? Palette.mintDeep.opacity(0.16) : Palette.peachDeep.opacity(0.16))
+        .foregroundStyle(t.ink).accessibilityElement(children: .combine)
+    }
+    private func switchLabel(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) { Text(title); Text(detail).typeStyle(.sub).foregroundStyle(t.ink2) }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Running
 
-    private func running(_ s: OperationRunner.Stage) -> some View {
-        List {
-            Section {
-                VStack(spacing: 14) {
-                    ProgressView().controlSize(.large)
-                    Text(stageText(s)).font(.system(size: 17, weight: .semibold)).foregroundStyle(t.ink).multilineTextAlignment(.center)
-                    Text("Please keep Assay open.").font(.system(size: 13.5)).foregroundStyle(t.ink2)
-                }.frame(maxWidth: .infinity).padding(.vertical, 24)
-            }.rowCard()
+    /// The steps the runner really reports.
+    private func steps(_ stage: OperationRunner.Stage) -> some View {
+        let dry = policy.effectiveDryRun
+        let at: Int = switch stage { case .snapshot: 0; case .previewing(let i, _), .writing(let i, _): i; case .done: plan.changes.count + 1 }
+        func state(_ n: Int) -> StepRow.Stage { n < at ? .passed : n == at ? .working : .waiting }
+        return VStack(alignment: .leading, spacing: 10) {
+            Slab {
+                StepRow(model.engine.canRead ? (dry ? "Read current values" : "Save current values") : "Prepare the preview", state(0))
+                ForEach(Array(plan.changes.enumerated()), id: \.offset) { i, change in
+                    StepRow(dry ? "Preview" : "Write and read back", detail: plan.changes.count > 1 ? change.label : nil, state(i + 1))
+                }
+                StepRow("Print the receipt", state(plan.changes.count + 1))
+            }
+            NoteText("Please keep Assay open. You can close this once it finishes.")
         }
+        .onChange(of: stage, initial: true) { _, now in AccessibilityNotification.Announcement(spoken(now)).post() }
     }
-
-    private func stageText(_ s: OperationRunner.Stage) -> String {
+    private func spoken(_ s: OperationRunner.Stage) -> String {
         switch s {
-        case .snapshot: "Saving current values…"
-        case .previewing(let i, let n): "Previewing \(i) of \(n)…"
-        case .writing(let i, let n): "Writing and checking \(i) of \(n)…"
-        case .done: "Done"
-        }
-    }
-
-    private func step(_ title: String, done: Bool, active: Bool = false) -> some View {
-        HStack {
-            Image(systemName: done ? "checkmark.circle.fill" : (active ? "circle.dotted" : "circle")).foregroundStyle(done ? Palette.mintDeep : t.ink3)
-            Text(title).foregroundStyle(done || active ? t.ink : t.ink3)
+        case .snapshot: "Saving current values"
+        case .previewing(let i, let n): "Previewing \(i) of \(n)"
+        case .writing(let i, let n): "Writing and checking \(i) of \(n)"
+        case .done: "Printing the receipt"
         }
     }
 
     // MARK: Result
 
-    @ViewBuilder private var result: some View {
-        if let r = receipt {
-            List {
-                Section {
-                    VStack(spacing: 10) {
-                        Image(systemName: icon(r)).font(.system(size: 44)).foregroundStyle(color(r))
-                        Text(headline(r)).font(.system(size: 20, weight: .bold)).foregroundStyle(t.ink)
-                        if let issue = model.receipts.storageIssue {
-                            Text("History update not saved. " + issue.message).font(.footnote)
-                        } else {
-                            Text("Receipt #\(r.id)").font(.system(size: 13)).foregroundStyle(t.ink3)
-                        }
-                    }.frame(maxWidth: .infinity).padding(.vertical, 16)
-                }.rowCard()
-
-                Section("Result") {
-                    ForEach(Array(r.items.enumerated()), id: \.offset) { _, item in
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack { Text(item.change.label).foregroundStyle(t.ink); Spacer(); outcomeTag(item.outcome) }
-                            if let n = item.note { Text(n).font(.system(size: 13)).foregroundStyle(t.ink2) }
-                        }
-                    }
-                }.rowCard()
-
-                if model.receipts.storageIssue == nil, !r.dryRun, let q = plan.userCheck, r.status != .failed, model.receipts.receipts.first(where: { $0.id == r.id })?.userConfirmed == nil {
-                    Section {
-                        Text(q).foregroundStyle(t.ink)
-                        Button("Yes, that's fixed") { model.receipts.confirm(r.id, ok: true); Haptics.success() }
-                        Button("No, still wrong") { model.receipts.confirm(r.id, ok: false) }
-                    } header: { Text("Check it yourself") } footer: {
-                        Text("Assay can read the setting back, but only you can see whether the screen looks right.")
-                    }.rowCard()
-                } else if let c = model.receipts.receipts.first(where: { $0.id == r.id })?.userConfirmed {
-                    Section { Label(c ? "You confirmed it's fixed." : "You said it's still wrong. Try the next step in Lab.", systemImage: c ? "checkmark.circle" : "exclamationmark.circle").foregroundStyle(t.ink) }.rowCard()
-                }
-
-                Section {
-                    if r.dryRun && model.engine.canWritePreferences {
-                        Button(applyLabel) { receipt = nil; dryRun = false; understood = false; phase = .review }.buttonStyle(PrimaryButtonStyle())
-                            .listRowBackground(Color.clear).listRowInsets(.init())
-                    } else if let plan = model.receipts.undoPlan(for:r,engine:model.engine.mode) {
-                        Button("Undo this") { model.activePlan = plan }.buttonStyle(SecondaryButtonStyle())
-                            .listRowBackground(Color.clear).listRowInsets(.init())
-                    }
+    @ViewBuilder private func result(_ r: Receipt) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ReceiptSlip(receipt: r)
+            if let issue = model.receipts.storageIssue {
+                Slab { Notice(.problem, "History update not saved", detail: issue.message) }
+            }
+            if r.userConfirmed == false {
+                Slab {
+                    Notice(.caution, undoing ? "You said it isn’t back" : "You said it’s still wrong", detail: "Assay read the setting back correctly, so something else may be the cause.")
+                    Button { dismiss(); model.selectedTab = .lab; model.labPath = [.diagnose] } label: { RowLabel("Look at other problems", accessory: .chevron) }
                 }
             }
         }
     }
+    private func asks(_ r: Receipt) -> Bool {
+        model.receipts.storageIssue == nil && !r.dryRun && plan.userCheck != nil && r.status != .failed && r.userConfirmed == nil
+    }
 
-    private func headline(_ r: Receipt) -> String {
-        switch r.status {
-        case .complete: "Applied and read back"
-        case .partial: "Not all changes were verified"
-        case .failed: "No verified changes"
-        case .simulated: "Dry run — nothing written"
-        case .rolledBack: "Rolled back"
+    // MARK: The action, always in the same place
+
+    @ViewBuilder private var bar: some View {
+        switch phase {
+        case .review:
+            if model.receipts.storageIssue != nil { reason("Undo history is paused, so nothing can be applied.") }
+            else if !policy.permitsRun(acknowledged: understood) { reason("Turn on “I understand the risk” first.") }
+            Button(policy.effectiveDryRun ? "Run preview" : undoing ? (demo ? "Undo in Demo" : "Undo") : applyLabel) { Task { await run() } }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(!policy.permitsRun(acknowledged: understood) || model.receipts.storageIssue != nil)
+        case .running:
+            EmptyView()
+        case .result:
+            if let saved, asks(saved), let question = plan.userCheck {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(question).typeStyle(.section).foregroundStyle(t.ink).accessibilityAddTraits(.isHeader)
+                        Text(demo ? "This was the sample device, so your own screen hasn’t changed." : "Assay can read the setting back, but only you can see whether the screen looks right.")
+                            .typeStyle(.note).foregroundStyle(t.ink2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) {
+                        Button(yes) { answer(saved, true) }.buttonStyle(PrimaryButtonStyle())
+                        Button(no) { answer(saved, false) }.buttonStyle(SecondaryButtonStyle())
+                    }
+                }
+            } else if let saved, saved.dryRun, writes {
+                Button(undoing ? (demo ? "Undo in Demo" : "Undo") : applyLabel) {
+                    withAnimation(Motion.settle) { receipt = nil; dryRun = false; understood = false; phase = .review }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+            } else {
+                Button("Done") { dismiss() }.buttonStyle(PrimaryButtonStyle())
+            }
         }
     }
-    private func icon(_ r: Receipt) -> String {
-        switch r.status { case .complete: "checkmark.circle.fill"; case .partial: "exclamationmark.circle.fill"; case .failed: "xmark.circle.fill"; default: "doc.text.magnifyingglass" }
+    private var yes: String { undoing ? "Yes, it’s back" : plan.kind == .fix ? "Yes, that’s fixed" : "Yes, it does" }
+    private var no: String { undoing ? "No, it isn’t" : plan.kind == .fix ? "No, still wrong" : "No, it doesn’t" }
+    private func reason(_ text: String) -> some View {
+        Text(text).typeStyle(.sub).foregroundStyle(t.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
     }
-    private func color(_ r: Receipt) -> Color {
-        switch r.status { case .complete: Palette.mintDeep; case .partial: Palette.butterDeep; case .failed: Palette.peachDeep; default: t.ink2 }
-    }
-    @ViewBuilder private func outcomeTag(_ o: Receipt.Outcome) -> some View {
-        Tag(style: o.tag.0, text: o.tag.1)
+    private func answer(_ r: Receipt, _ ok: Bool) {
+        withAnimation(Motion.settle) { model.receipts.confirm(r.id, ok: ok) }
+        if ok { Haptics.success() }
     }
 
     private func run() async {
         guard case .review = phase, model.receipts.storageIssue == nil, policy.permitsRun(acknowledged: understood) else { return }
         var reviewed = plan
         reviewed.riskAcknowledged = understood
-        phase = .running(.snapshot)
-        let r = await model.execute(reviewed, dryRun: policy.effectiveDryRun) { stage in phase = .running(stage) }
-        receipt = r
-        phase = .result(r.id)
+        withAnimation(Motion.settle) { phase = .running(.snapshot) }
+        let r = await model.execute(reviewed, dryRun: policy.effectiveDryRun) { stage in withAnimation(Motion.settle) { phase = .running(stage) } }
+        withAnimation(Motion.open) { receipt = r; phase = .result(r.id) }
         if r.status == .complete { Haptics.success() } else if r.status == .failed { Haptics.error() }
     }
 }

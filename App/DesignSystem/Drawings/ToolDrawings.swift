@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The object on each Studio tile: what the tool works on, standing in the Fold's projection.
 enum ToolDrawing {
-    enum Subject: Hashable { case canvas, gild, cards, alchemy, signet, bluetooth, network, mac, vault }
+    enum Subject: Hashable { case canvas, gild, cards, alchemy, signet, bluetooth, network, mac, vault, phone, sample }
 
     /// Size of the drawing in its own units.
     static func size(_ subject: Subject) -> CGSize {
@@ -15,6 +15,7 @@ enum ToolDrawing {
         case .bluetooth, .network: CGSize(width: 106, height: 134)
         case .mac: CGSize(width: 204, height: 142)
         case .vault: CGSize(width: 88, height: 124)
+        case .phone, .sample: CGSize(width: 104, height: 158)
         }
     }
 
@@ -30,6 +31,8 @@ enum ToolDrawing {
         case .network: pen.g.translateBy(x: 3, y: 41); addresses(pen)
         case .mac: pen.g.translateBy(x: 4, y: 104); mac(pen)
         case .vault: pen.g.translateBy(x: 3, y: 31); vault(pen)
+        case .phone: pen.g.translateBy(x: 8, y: 34); phone(pen, real: true)
+        case .sample: pen.g.translateBy(x: 8, y: 34); phone(pen, real: false)
         }
     }
 
@@ -190,6 +193,23 @@ enum ToolDrawing {
                 g.fill(fold, ink.knownEdge)
                 for (y, length) in [(CGFloat(28), CGFloat(36)), (37, 28), (46, 32)] { g.fill(.pill(9, y, length, 4), ink.chip) }
             }
+        }
+    }
+
+    /// This phone and what it told Assay. In Demo there is a reading, but no phone behind it.
+    private static func phone(_ pen: FoldPen, real: Bool) {
+        let ink = pen.ink, w: CGFloat = 56, h: CGFloat = 104, outline = Path.soft(0, 0, w, h, 11 * ink.corner)
+        if real {
+            pen.sheet(outline, depth: 6, fill: ink.body, edge: ink.bodyEdge)
+            pen.g.fill(Path.soft(2.6, 2.6, w - 5.2, h - 5.2, 8.6 * ink.corner).applying(Fold.face()), ink.tray)
+        } else {
+            pen.ghost(outline)
+        }
+        pen.sheet(.soft(0, 0, w - 6, h - 6, 9 * ink.corner), x: 3, y: 3, z: 40, depth: 2.4, fill: ink.known, edge: ink.knownEdge) { g in
+            g.fill(.soft(6, 8, 38, 26, 5 * ink.corner), ink.chip)
+            g.fill(.pill(6, 42, 38, 6), ink.knownRest); g.fill(.pill(6, 42, 26, 6), ink.knownFill)
+            g.fill(.pill(6, 55, 38, 6), ink.knownRest); g.fill(.pill(6, 55, 16, 6), ink.knownFill)
+            g.fill(.pill(6, 68, 24, 4), ink.chip)
         }
     }
 

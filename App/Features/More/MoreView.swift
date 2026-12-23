@@ -3,65 +3,132 @@ import SwiftUI
 struct MoreView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ObservedObject private var lock = AssayPrivacyLock.shared
+    @ObservedObject private var supporter = AssaySupporterStore.shared
+
+    private func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "—" }
 
     var body: some View {
         @Bindable var model = model
-        List {
-            Section {
-                NavigationLink { AppearanceView() } label: { LabeledContent("Appearance") { Text(model.themeID.title) } }
-                NavigationLink { EngineView() } label: { LabeledContent("Engine") { Text(model.engineMode?.title ?? "Not set") } }
-                NavigationLink { AISettingsView() } label: { Label("AI providers", systemImage: "brain") }
-                NavigationLink(value: MoreRoute.lock) { Label("Privacy lock", systemImage: "lock") }
-                NavigationLink(value: MoreRoute.supporter) { Label("Support Assay", systemImage: "star") }
+        Page("More", second: "\(model.engineMode?.title ?? "No engine chosen"), \(model.themeID.title.lowercased()) theme.", root: true) {
+            let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.gap, alignment: .top), count: typeSize >= .xxLarge ? 1 : 2)
+            LazyVGrid(columns: columns, spacing: Metrics.gap) {
+                NavigationLink(value: MoreRoute.appearance) { tile("Appearance", model.themeID.title, hue: .sky) { appearanceArt } }
+                NavigationLink(value: MoreRoute.engine) { tile("Engine", model.engineMode?.title ?? "Not set", hue: .peach) { EngineArt(mode: model.engine.mode, hue: .peach) } }
+            }
+            .buttonStyle(CardButtonStyle())
+            Slab {
+                RowLink("AI providers", glyph: .symbol("bubble.left.and.text.bubble.right"), to: MoreRoute.providers)
+                RowLink("Privacy lock", glyph: .symbol("lock"), trailing: lock.enabled ? "On" : "Off", to: MoreRoute.lock)
+                RowLink("Support Assay", glyph: .symbol("star"), trailing: supporter.isSupporter ? "Supporter" : nil, to: MoreRoute.supporter)
+                Button { model.selectedTab = .studio; model.studioPath = [.module(.signet), .buildLibrary] } label: {
+                    RowLabel("Browse Assay builds", detail: "Opens in Studio", glyph: .symbol("shippingbox"), accessory: .external)
+                }
+            }
+            Slab(note: "Shows the domain and key behind each setting in Gild.") {
                 Toggle("Expert mode", isOn: $model.expertMode)
-            } footer: { Text("Expert mode shows raw keys, bundle IDs and UUIDs inline.") }.rowCard()
-
-            Section { Button("Browse Assay builds") { model.selectedTab = .studio; model.studioPath = [.module(.signet), .buildLibrary] } }.rowCard()
-
-            Section {
-                LabeledContent("Version") { Text("\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))") }
-                LabeledContent("Build") { Text("Developer preview") }
-            } footer: { Text("Assay is independent and is not affiliated with Apple.") }.rowCard()
+            }
+            Slab("About", note: "Assay is independent and is not affiliated with Apple.") {
+                ValueRow("Version", "\(info("CFBundleShortVersionString")) (\(info("CFBundleVersion")))")
+                ValueRow("Build", "Developer preview")
+            }
         }
-        .themedList()
-        .navigationTitle("More")
     }
 
-    private struct Upcoming { let title: String; let symbol: String; let phase: String }
-    private static let upcoming: [Upcoming] = [
-        .init(title: "Permissions and privacy", symbol: "hand.raised", phase: "Phase 8"),
-        .init(title: "Updates", symbol: "arrow.down.circle", phase: "Phase 2"),
-    ]
+    private func tile<Art: View>(_ title: String, _ detail: String, hue: ModuleHue, @ViewBuilder art: () -> Art) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            art().frame(maxWidth: .infinity).frame(height: 112)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).typeStyle(.headline).foregroundStyle(t.tileInk)
+                Text(detail).typeStyle(.note).foregroundStyle(t.tileInk2)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+        }
+        .padding(.vertical, 16).frame(maxWidth: .infinity, alignment: .leading)
+        .tileSurface(hue).accessibilityElement(children: .combine)
+    }
+
+    /// The current theme, as it looks on Home.
+    private var appearanceArt: some View {
+        SceneFigure(theme: t, palette: model.wallpaperPalette, reading: DeviceReading(model.snapshot?.facts ?? []), greeting: model.greeting, width: 56, gap: model.themeID == .wallpaper ? 4 : 0)
+    }
 }
+
+extension AppModel {
+    /// The first line on Home.
+    var greeting: String { userName.isEmpty ? "Your workbench." : "Hey \(userName)," }
+}
+
+/// What each engine works with: this phone, a Mac beside it, or a sample that isn't there.
+struct EngineArt: View {
+    @Environment(\.theme) private var t
+    let mode: EngineMode
+    var hue: ModuleHue?
+    var body: some View { ToolArt(mode == .mac ? .mac : mode == .demo ? .sample : .phone, on: t.field(hue ?? .peach) == nil ? nil : hue) }
+}
+
+// MARK: - Appearance
 
 struct AppearanceView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        @Bindable var model = model
-        List {
-            Section {
-                ForEach(ThemeID.allCases) { id in
-                    Button { model.themeID = id; Haptics.selection() } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(id.title).foregroundStyle(t.ink)
-                                Text(id.subtitle).font(.system(size: 13)).foregroundStyle(t.ink2)
-                            }
-                            Spacer()
-                            if model.themeID == id { Image(systemName: "checkmark").foregroundStyle(t.accentColor) }
-                        }
-                    }
-                }
-            } footer: { Text("Wallpaper match uses your scene’s palette, not the system wallpaper.") }.rowCard()
+        Page("Appearance", second: model.themeID.subtitle + ".") {
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 3)
+            VStack(alignment: .leading, spacing: 14) {
+                LazyVGrid(columns: columns, spacing: 20) { ForEach(ThemeID.allCases) { choice($0) } }
+                NoteText("Wallpaper match uses your scene’s palette, not the system wallpaper.")
+            }
             FoldIconPicker()
         }
-        .themedList()
-        .navigationTitle("Appearance")
-        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func choice(_ id: ThemeID) -> some View {
+        let selected = model.themeID == id
+        return Button {
+            guard !selected else { return }
+            model.themeID = id; Haptics.selection()
+        } label: {
+            VStack(spacing: 9) {
+                preview(id)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(t.ink.opacity(0.16), lineWidth: 1) }
+                    .padding(4)
+                    .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(selected ? t.ink : .clear, lineWidth: 2) }
+                HStack(spacing: 4) {
+                    if selected { Image(systemName: "checkmark").font(.footnote.weight(.bold)) }
+                    Text(id.title).typeStyle(.sub).fontWeight(selected ? .semibold : .regular)
+                }
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).foregroundStyle(t.ink)
+            }
+        }
+        .buttonStyle(CardButtonStyle())
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(id.title). \(id.subtitle)")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    @ViewBuilder private func preview(_ id: ThemeID) -> some View {
+        switch id {
+        case .auto:
+            // Light on the left, dark on the right: whichever iOS is using.
+            miniature(.light).overlay { miniature(.dark).mask(alignment: .trailing) { GeometryReader { Rectangle().frame(width: $0.size.width / 2).offset(x: $0.size.width / 2) } } }
+        case .light: miniature(.light)
+        case .dark: miniature(.dark)
+        case .millennium: miniature(.millennium)
+        case .pinstripe: miniature(.pinstripe)
+        case .wallpaper: miniature(.wallpaper(model.wallpaperPalette))
+        }
+    }
+    private func miniature(_ theme: Theme) -> ThemeMiniature {
+        ThemeMiniature(theme: theme, reading: DeviceReading(model.snapshot?.facts ?? []), greeting: model.greeting)
     }
 }
+
+// MARK: - Engine
 
 struct EngineView: View {
     @Environment(AppModel.self) private var model
@@ -69,44 +136,38 @@ struct EngineView: View {
     @State private var availability: EngineAvailability?
 
     var body: some View {
-        @Bindable var model = model
-        List {
-            Section {
-                ForEach(EngineMode.allCases) { m in
-                    Button { model.engineMode = m; Haptics.selection(); Task { availability = await model.engine.availability() } } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: m.symbol).frame(width: 28).foregroundStyle(t.ink2)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(m.title).foregroundStyle(t.ink)
-                                Text(blurb(m)).font(.system(size: 13)).foregroundStyle(t.ink2)
-                            }
-                            Spacer()
-                            if model.engineMode == m { Image(systemName: "checkmark").foregroundStyle(t.accentColor) }
-                        }
+        Page("Engine", second: "Only Demo can change settings.") {
+            Slab(note: "Use iPhone only for real device checks. Choose Demo to practise reviewing and undoing changes without changing your phone. Switching clears staged changes and the last check.") {
+                ForEach(EngineMode.allCases) { mode in
+                    ChoiceRow(mode.title, detail: blurb(mode), glyph: .symbol(mode.symbol), selected: model.engineMode == mode) {
+                        guard model.engineMode != mode else { return }
+                        model.engineMode = mode; Haptics.selection(); availability = nil
+                        Task { availability = await model.engine.availability() }
                     }
                 }
-            } footer: { Text("Use iPhone only for real device checks. Choose Demo to practise reviewing and undoing changes without changing your phone.") }.rowCard()
-
-            if model.engine.mode != .demo {
-                Section("Available now") {
-                    NavigationLink { DisplayCheckView() } label: { Label("Clock & Lock Screen",systemImage:"clock") }
-                    NavigationLink { DisplayPresetCopyView() } label: { Label("Edit a display preset copy",systemImage:"doc.on.doc") }
-                    NavigationLink { USBBackupHandoffView() } label: { Label("USB backup with a Mac",systemImage:"externaldrive") }
-                }.rowCard()
             }
-            Section("System preference access") {
+            Slab("System preference access") {
                 switch availability {
-                case .ready: Label("Ready", systemImage: "checkmark.circle").foregroundStyle(t.ink)
-                case .needsSetup(let s): Label(s, systemImage: "exclamationmark.circle").foregroundStyle(t.ink)
-                case .unavailable(let s): Label(s, systemImage: "xmark.circle").foregroundStyle(t.ink)
-                case nil: ProgressView()
+                case .ready: Notice(.success, "Ready", detail: "On the sample device")
+                case .needsSetup(let step): Notice(.caution, "Needs setting up", detail: step)
+                case .unavailable(let reason): Notice(.info, "Not available", detail: reason)
+                case nil: WorkingRow("Checking access")
                 }
-            }.rowCard()
+            }
+            if model.engine.mode != .demo {
+                Slab("Works on this iPhone") {
+                    lab("Clock & Lock Screen", "clock", .displayCheck)
+                    lab("Edit a display preset copy", "doc.on.doc", .displayPreset)
+                    lab("USB backup with a Mac", "externaldrive", .usbHandoff)
+                }
+            }
         }
-        .themedList()
-        .navigationTitle("Engine")
-        .navigationBarTitleDisplayMode(.inline)
         .task { availability = await model.engine.availability() }
+    }
+
+    private func lab(_ title: String, _ symbol: String, _ route: LabRoute) -> some View {
+        Button { model.selectedTab = .lab; model.labPath = [route] } label: { RowLabel(title, glyph: .symbol(symbol), accessory: .external) }
+            .hairline(from: Metrics.glyphInset).accessibilityHint("Opens in Lab")
     }
 
     private func blurb(_ m: EngineMode) -> String {

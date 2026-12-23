@@ -95,19 +95,72 @@ struct ToolArt: View {
     }
 }
 
-/// A small picture of what a setting changes. Always beside its name, 76 by 56 pt.
+/// A tool, shown by the thing it works on. The whole tile is one button.
+struct ArtTile: View {
+    enum Shape { case standard, tall, wide }
+    @Environment(\.theme) private var t
+    let title: String, detail: String, subject: ToolArt.Subject, hue: ModuleHue, shape: Shape
+    init(_ title: String, detail: String, art: ToolArt.Subject, hue: ModuleHue, shape: Shape = .standard) {
+        self.title = title; self.detail = detail; subject = art; self.hue = hue; self.shape = shape
+    }
+
+    var body: some View {
+        let art = ToolArt(subject, on: t.field(hue) == nil ? nil : hue)
+        Group {
+            if shape == .wide {
+                HStack(spacing: 12) {
+                    names
+                    Spacer(minLength: 8)
+                    art.frame(width: 104, height: 104)
+                }
+                .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 12)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    art.frame(maxWidth: .infinity, minHeight: 92, maxHeight: shape == .tall ? .infinity : 92)
+                    names
+                }
+                .padding(16)
+                .frame(maxHeight: shape == .tall ? .infinity : nil)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tileSurface(hue)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).typeStyle(.headline).foregroundStyle(t.tileInk)
+            Text(detail).typeStyle(.note).foregroundStyle(t.tileInk2)
+        }
+        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A small picture of what a setting changes. Always beside its name, 76 by 56 pt unless scaled.
 struct SettingPicture: View {
     @Environment(\.theme) private var t
     let id: String, on: Bool, tier: Tier
-    var number: Int?
-    init(_ id: String, on: Bool, tier: Tier, number: Int? = nil) { self.id = id; self.on = on; self.tier = tier; self.number = number }
-    init(_ tweak: Tweak, on: Bool, value: PlistValue? = nil) {
-        self.init(tweak.id, on: on, tier: tweak.tier, number: { if case .int(let n) = value { n } else { nil } }())
+    var number: Int?, read = true, scale: CGFloat = 1
+
+    init(_ id: String, on: Bool, tier: Tier, number: Int? = nil, scale: CGFloat = 1) {
+        self.id = id; self.on = on; self.tier = tier; self.number = number; self.scale = scale
+    }
+    /// - Parameter read: false when nobody could read this setting. The picture then shows what it does, inside a dashed outline, and never claims a state.
+    init(_ tweak: Tweak, on: Bool, value: PlistValue? = nil, read: Bool = true, scale: CGFloat = 1) {
+        self.init(tweak.id, on: on || !read, tier: tweak.tier, number: { if case .int(let n) = value { n } else { nil } }(), scale: scale)
+        self.read = read
     }
     var body: some View {
-        let ink = t.picture(tier)
-        Drawing(size: TweakPicture.size) { TweakPicture.draw($0, id: id, on: on, number: number, ink: ink) }
-            .frame(width: TweakPicture.size.width, height: TweakPicture.size.height)
+        let ink = t.picture(tier), size = TweakPicture.size
+        Drawing(size: size) { TweakPicture.draw($0, id: id, on: on, number: number, ink: ink) }
+            .frame(width: size.width * scale, height: size.height * scale)
+            .overlay {
+                if !read {
+                    RoundedRectangle(cornerRadius: 11 * scale * ink.corner + 3, style: .continuous)
+                        .strokeBorder(t.ink2, style: StrokeStyle(lineWidth: 1.3, dash: [4, 3])).padding(-3)
+                }
+            }
     }
 }
 
@@ -305,9 +358,9 @@ extension Symptom {
 }
 
 struct SymptomPicture: View {
-    let symptom: Symptom
-    init(_ symptom: Symptom) { self.symptom = symptom }
-    var body: some View { SettingPicture(symptom.pictureID, on: true, tier: symptom.tier) }
+    let symptom: Symptom, scale: CGFloat
+    init(_ symptom: Symptom, scale: CGFloat = 1) { self.symptom = symptom; self.scale = scale }
+    var body: some View { SettingPicture(symptom.pictureID, on: true, tier: symptom.tier, scale: scale) }
 }
 
 /// The picture for a finding, or a plain symbol on the same paper when no setting is involved.

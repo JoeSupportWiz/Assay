@@ -151,7 +151,13 @@ struct MoreRoot: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack(path: $model.morePath) { MoreView().navigationDestination(for: MoreRoute.self) { route in
-            switch route { case .lock: AssayPrivacyLockSettings(); case .supporter: SupporterView() }
+            switch route {
+            case .appearance: AppearanceView()
+            case .engine: EngineView()
+            case .providers: AISettingsView()
+            case .lock: AssayPrivacyLockSettings()
+            case .supporter: SupporterView()
+            }
         }}
     }
 }

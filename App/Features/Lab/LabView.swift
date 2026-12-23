@@ -3,76 +3,150 @@ import SwiftUI
 struct LabView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var demo: Bool { model.engine.mode == .demo }
+    /// Things about the device, not the standing limits of this build.
+    private var needsLook: Int { model.findings.filter { $0.id != "prefs-unreadable" }.count }
+    private var second: String {
+        if model.checking { return "Checking." }
+        guard model.lastCheck != nil else { return "Not checked yet." }
+        return needsLook == 0 ? "Nothing needs a look." : needsLook == 1 ? "1 thing needs a look." : "\(needsLook) things need a look."
+    }
 
     var body: some View {
-        List {
-            Section {
-                Button { Task { await model.runCheck() } } label: {
-                    HStack {
-                        Label("Run device check", systemImage: "stethoscope").font(.body.weight(.semibold))
-                        Spacer()
-                        if model.checking { ProgressView() }
-                        else if let d = model.lastCheck { Text(d, style: .relative).font(.footnote).foregroundStyle(t.ink3) }
-                    }
-                }.disabled(model.checking)
-            } footer: { Text("Reads only. Changes nothing.") }.rowCard()
-
-            if model.lastCheck != nil {
-                Section("Findings") {
-                    if model.findings.isEmpty {
-                        Label("Nothing found", systemImage: "checkmark.circle").foregroundStyle(t.ink2)
-                    } else {
-                        ForEach(model.findings) { f in
-                            if let id = f.symptomID, f.fix != nil {
-                                NavigationLink(value: LabRoute.symptom(id)) { FindingRow(finding: f) }
-                            } else {
-                                FindingRow(finding: f)
-                            }
-                        }
-                    }
-                }.rowCard()
+        Page("Lab", second: second, root: true) {
+            VStack(spacing: Metrics.gap) {
+                check
+                describe
             }
-
-            Section("Tools") {
-                NavigationLink(value: LabRoute.displayCheck) { Label("Clock & Lock Screen", systemImage: "clock") }
-                if model.engine.mode != .demo {
-                    NavigationLink(value: LabRoute.displayPreset) { Label("Edit a display preset copy", systemImage: "doc.on.doc") }
-                    NavigationLink(value: LabRoute.usbHandoff) { Label("USB backup with a Mac", systemImage: "externaldrive") }
+            tools
+            Slab("Copies and undo") {
+                if !demo {
+                    RowLink("USB backup with a Mac", glyph: .symbol("externaldrive"), to: LabRoute.usbHandoff)
+                    RowLink("Edit a display preset copy", glyph: .symbol("doc.on.doc"), to: LabRoute.displayPreset)
                 }
-                NavigationLink(value: LabRoute.minis) { Label("Analyse with Minis", systemImage: "doc.text.magnifyingglass") }
-                NavigationLink(value: LabRoute.diagnose) { Label("Diagnose a problem", systemImage: "text.magnifyingglass") }
-                NavigationLink(value: LabRoute.bench) { Label("Test bench", systemImage: "checklist") }
-                NavigationLink(value: LabRoute.crashReview) { Label("Read a crash report", systemImage: "doc.text.magnifyingglass") }
-                NavigationLink(value: LabRoute.history) {
-                    HStack {
-                        Label("Undo history", systemImage: "clock.arrow.circlepath")
-                        Spacer()
-                        Text("\(model.receipts.receipts.count)").foregroundStyle(t.ink3).monospacedDigit()
+                RowLink("File Vault", glyph: .fold("vault"), to: LabRoute.fileVault)
+                RowLink("Undo history", glyph: .symbol("clock.arrow.circlepath"), trailing: "\(model.receipts.receipts.count)", to: LabRoute.history)
+            }
+            if let snapshot = model.snapshot { passport(snapshot) }
+        }
+        .refreshable { await model.runCheck() }
+    }
+
+    // MARK: Device check
+
+    private var check: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 8) {
+                        Text("Device check").typeStyle(.headline).foregroundStyle(t.heroInk)
+                        if demo { DemoStamp(onDark: true) }
+                    }
+                    checked.typeStyle(.note).foregroundStyle(t.heroInk2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button(model.checking ? "Checking" : "Run check") { Task { await model.runCheck() } }
+                    .buttonStyle(SmallButtonStyle(tone: .onHero)).disabled(model.checking)
+                    .accessibilityLabel(model.checking ? "Checking" : "Run device check").accessibilityHint("Reads only. Changes nothing.")
+            }
+            .padding(16)
+            if model.lastCheck != nil {
+                ForEach(model.findings) { finding in
+                    Rectangle().fill(t.heroInk.opacity(0.14)).frame(height: 1).padding(.leading, 16)
+                    if let id = finding.symptomID, finding.fix != nil {
+                        NavigationLink(value: LabRoute.symptom(id)) { row(finding, opens: true) }.buttonStyle(HeroRowStyle())
+                    } else {
+                        row(finding, opens: false)
                     }
                 }
-                NavigationLink(value: LabRoute.bluetooth) { Label("Bluetooth notebook", systemImage: "dot.radiowaves.left.and.right") }
-                NavigationLink(value: LabRoute.network) { Label("Local network", systemImage: "network") }
-                NavigationLink(value: LabRoute.fileVault) { Label("File Vault", systemImage: "tray.full") }
-            }.rowCard()
-
-            if let snap = model.snapshot {
-                Section {
-                    ForEach(snap.facts) { FactRow(fact: $0) }
-                } header: {
-                    HStack { Text("Device passport"); Spacer(); if snap.isDemo { Text("Demo") } }
-                } footer: {
-                    Text("Observed values come from the selected device. Unknown means the value isn’t available.")
-                }.rowCard()
+                if model.findings.isEmpty {
+                    Rectangle().fill(t.heroInk.opacity(0.14)).frame(height: 1).padding(.leading, 16)
+                    Label("Nothing found", systemImage: "checkmark").typeStyle(.body).foregroundStyle(t.heroInk).padding(16)
+                }
             }
         }
-        .themedList()
-        .navigationTitle("Lab")
+        .featureSurface()
+    }
+    private var checked: Text {
+        guard let date = model.lastCheck, !model.checking else { return Text("Reads only. Changes nothing.") }
+        return Text("Checked at \(date, style: .time). Reads only.")
+    }
+
+    private func row(_ finding: Finding, opens: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 14) {
+                FindingPicture(finding)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(finding.title).typeStyle(.headline).foregroundStyle(t.heroInk)
+                    Tag(style: finding.evidenceTag, colour: t.heroInk2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if opens { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(t.heroInk2).accessibilityHidden(true) }
+            }
+            Text(finding.reason).typeStyle(.note).foregroundStyle(t.heroInk2).fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Looks like the field it opens.
+    private var describe: some View {
+        NavigationLink(value: LabRoute.diagnose) {
+            HStack(spacing: 10) {
+                Image(systemName: "text.magnifyingglass").font(.body.weight(.medium)).accessibilityHidden(true)
+                Text("Diagnose a problem").typeStyle(.body)
+                Spacer(minLength: 0)
+                Chevron()
+            }
+            .foregroundStyle(t.ink)
+            .padding(.leading, 18).padding(.trailing, 16).frame(minHeight: 52)
+            .background { t.pill.fill(t.card) }.overlay { t.pill.stroke(t.cardBorder, lineWidth: 1).allowsHitTesting(false) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CardButtonStyle())
+        .accessibilityHint("Describe it, or pick from a list of known problems.")
+    }
+
+    // MARK: Tools
+
+    private var tools: some View {
+        VStack(alignment: .leading, spacing: Metrics.gap) {
+            SectionTitle("Look closer")
+            let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.gap, alignment: .top), count: typeSize >= .xxLarge ? 1 : 2)
+            LazyVGrid(columns: columns, spacing: Metrics.gap) {
+                NavigationLink(value: LabRoute.bluetooth) { ArtTile("Bluetooth", detail: "What is nearby", art: .bluetooth, hue: .sky) }
+                NavigationLink(value: LabRoute.network) { ArtTile("Local network", detail: "What it announces", art: .network, hue: .mint) }
+            }
+            .buttonStyle(CardButtonStyle())
+            Slab {
+                RowLink("Clock & Lock Screen", glyph: .symbol("clock"), to: LabRoute.displayCheck)
+                RowLink("Test bench", glyph: .symbol("checklist"), to: LabRoute.bench)
+                RowLink("Read a crash report", glyph: .symbol("doc.text"), to: LabRoute.crashReview)
+                RowLink("Analyse with Minis", glyph: .symbol("doc.text.magnifyingglass"), to: LabRoute.minis)
+            }
+        }
+    }
+
+    private func passport(_ snapshot: DeviceSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Slab("Device passport", demo: snapshot.isDemo) {
+                ForEach(snapshot.facts) { ValueRow($0.label, $0.value, evidence: $0.evidence) }
+            }
+            EvidenceKey(facts: snapshot.facts)
+            NoteText("Observed values come from the selected device. Unknown means the value isn’t available.")
+        }
     }
 }
 
-struct LabTool: Identifiable {
-    let id: String, title: String, symbol: String, phase: String
-    static let upcoming: [LabTool] = [
-        .init(id: "vault", title: "Backups", symbol: "tray.full", phase: "Phase 3"),
-    ]
+/// Press feedback for a row on the featured card.
+struct HeroRowStyle: ButtonStyle {
+    @Environment(\.theme) private var t
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.background(t.heroInk.opacity(configuration.isPressed ? 0.09 : 0)).contentShape(Rectangle())
+    }
 }

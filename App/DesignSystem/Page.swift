@@ -51,6 +51,7 @@ struct Page<Content: View>: View {
             .padding(.bottom, Metrics.section)
         }
         .scrollDismissesKeyboard(.interactively)
+        .defaultScrollAnchor(AssayPreviewArguments.scroll.map { UnitPoint(x: 0.5, y: $0) })
         .pageControls()
         .background(ThemedBackground())
         .modifier(PageTop(title: title, root: root))
@@ -458,6 +459,73 @@ struct RowAction: View {
     }
 }
 
+/// One option out of several. The chosen one is marked by shape as well as by weight.
+struct ChoiceRow: View {
+    @Environment(\.theme) private var t
+    let title: String, detail: String?, glyph: Glyph?, selected: Bool, action: () -> Void
+    init(_ title: String, detail: String? = nil, glyph: Glyph? = nil, selected: Bool, action: @escaping () -> Void) {
+        self.title = title; self.detail = detail; self.glyph = glyph; self.selected = selected; self.action = action
+    }
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Metrics.gap) {
+                RowLabel(title, detail: detail, glyph: glyph)
+                ChoiceMark(selected: selected)
+            }
+        }
+        .hairline(from: glyph == nil ? Metrics.rowH : Metrics.glyphInset)
+        .accessibilityElement(children: .combine).accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+struct ChoiceMark: View {
+    @Environment(\.theme) private var t
+    let selected: Bool
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 24
+    var body: some View {
+        ZStack {
+            if selected {
+                Circle().fill(t.primary)
+                Image(systemName: "checkmark").font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(t.onPrimary)
+            } else {
+                Circle().strokeBorder(t.ink3, lineWidth: 1.5)
+            }
+        }
+        .frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
+/// One stage of something that happens in order. A passed step only says it was reached: how it went is said in words, or on the receipt.
+struct StepRow: View {
+    /// `current` is waiting for the person, `working` for the app.
+    enum Stage { case waiting, current, working, passed }
+    @Environment(\.theme) private var t
+    let title: String, detail: String?, stage: Stage
+    init(_ title: String, detail: String? = nil, _ stage: Stage) { self.title = title; self.detail = detail; self.stage = stage }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Group {
+                switch stage {
+                case .waiting: Circle().strokeBorder(t.ink3, lineWidth: 1.5).frame(width: 13, height: 13)
+                case .current: Circle().strokeBorder(t.ink, lineWidth: 4).frame(width: 15, height: 15)
+                case .working: ProgressView().tint(t.ink)
+                case .passed: Circle().fill(t.ink).frame(width: 13, height: 13)
+                }
+            }
+            .frame(width: 24, height: 24).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).typeStyle(.body).fontWeight(stage == .current ? .semibold : nil).foregroundStyle(stage == .waiting ? t.ink2 : t.ink)
+                if let detail { Text(detail).typeStyle(.sub).foregroundStyle(t.ink2) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(stage == .waiting ? "Waiting" : stage == .passed ? "Done" : stage == .working ? "In progress" : "Next")
+        .hairline(from: Metrics.glyphInset)
+    }
+}
+
 /// Name on the left, value on the right. When the two don't fit on one line the value moves below, in full.
 struct ValueRow: View {
     @Environment(\.theme) private var t
@@ -475,6 +543,7 @@ struct ValueRow: View {
             VStack(alignment: .leading, spacing: 3) { name; amount }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(evidence?.word ?? "")
     }
 
     private var name: some View {

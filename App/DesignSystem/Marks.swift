@@ -37,6 +37,29 @@ struct EvidenceMark: View {
     }
 }
 
+extension Evidence {
+    var word: String {
+        switch self { case .observed: "Observed"; case .inferred(let sure): "Inferred, \(sure)%"; case .unknown: "Unknown" }
+    }
+}
+
+/// Names the marks used in the list above it. Only the kinds that appear are listed.
+struct EvidenceKey: View {
+    @Environment(\.theme) private var t
+    let facts: [Fact]
+    var body: some View {
+        let kinds: [(EvidenceMark.Kind, String)] = [(.observed, "Observed"), (.inferred, "Inferred"), (.unknown, "Unknown")].filter { kind, _ in
+            facts.contains { switch $0.evidence { case .observed: kind == .observed; case .inferred: kind == .inferred; case .unknown: kind == .unknown } }
+        }
+        HStack(spacing: 16) {
+            ForEach(kinds, id: \.1) { kind, word in
+                HStack(spacing: 5) { EvidenceMark(kind: kind); Text(word).typeStyle(.note) }
+            }
+        }
+        .foregroundStyle(t.ink2).accessibilityHidden(true)
+    }
+}
+
 // MARK: - Tags (evidence, risk and state; always a word, never colour alone)
 
 enum TagStyle: Equatable {
@@ -48,6 +71,7 @@ struct Tag: View {
     @Environment(\.theme) private var t
     let style: TagStyle
     var text: String? = nil
+    var colour: Color? = nil
 
     private var label: String {
         if let text { return text }
@@ -68,7 +92,7 @@ struct Tag: View {
                 mark
                 Text(label).typeStyle(.note).fontWeight(.medium)
             }
-            .foregroundStyle(t.ink)
+            .foregroundStyle(colour ?? t.ink)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
         }
