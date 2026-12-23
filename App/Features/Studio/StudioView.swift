@@ -4,7 +4,6 @@ enum StudioModule: String, CaseIterable, Identifiable, Hashable {
     case gild, canvas, cards, alchemy, signet
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
-    var asset: String { self == .signet ? "fold-signing" : "fold-" + rawValue }
     var subtitle: String {
         switch self {
         case .gild: "Review presets"
@@ -22,8 +21,49 @@ enum StudioModule: String, CaseIterable, Identifiable, Hashable {
         case .signet: .butter
         }
     }
+    var art: ToolArt.Subject {
+        switch self { case .gild: .gild; case .canvas: .canvas; case .cards: .cards; case .alchemy: .alchemy; case .signet: .signet }
+    }
+}
 
-    var tile: some View { AssayCraftToolTile(title: title, detail: subtitle, asset: asset, hue: hue) }
+/// One tool, shown by the thing it works on.
+struct StudioTile: View {
+    enum Shape { case standard, tall, wide }
+    @Environment(\.theme) private var t
+    let module: StudioModule, shape: Shape
+    init(_ module: StudioModule, shape: Shape = .standard) { self.module = module; self.shape = shape }
+
+    var body: some View {
+        let art = ToolArt(module.art, on: t.field(module.hue) == nil ? nil : module.hue)
+        Group {
+            if shape == .wide {
+                HStack(spacing: 12) {
+                    names
+                    Spacer(minLength: 8)
+                    art.frame(width: 104, height: 104)
+                }
+                .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 12)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    art.frame(maxWidth: .infinity, minHeight: 92, maxHeight: shape == .tall ? .infinity : 92)
+                    names
+                }
+                .padding(16)
+                .frame(maxHeight: shape == .tall ? .infinity : nil)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tileSurface(module.hue)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(module.title).typeStyle(.headline).foregroundStyle(t.tileInk)
+            Text(module.subtitle).typeStyle(.note).foregroundStyle(t.tileInk2)
+        }
+        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+    }
 }
 
 struct StudioView: View {
@@ -31,53 +71,59 @@ struct StudioView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                AssayCraftHeading(section: "Studio", title: "Studio", secondLine: "Art, presets & builds.")
-                NavigationLink(value: StudioRoute.module(.alchemy)) { alchemyCover }
-                    .buttonStyle(.plain)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Workshops").font(.title2.bold()).tracking(-0.6).foregroundStyle(t.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize >= .xxLarge ? 1 : 2), spacing: 12) {
-                        ForEach(StudioModule.allCases.filter { $0 != .alchemy }) { module in
-                            NavigationLink(value: StudioRoute.module(module)) { module.tile }
-                                .buttonStyle(.plain)
+        Page("Studio", second: "Art, presets and builds.", root: true) {
+            VStack(spacing: Metrics.gap) {
+                if typeSize >= .xxLarge {
+                    ForEach([StudioModule.canvas, .gild, .cards, .signet]) { link($0) { StudioTile($0) } }
+                } else {
+                    HStack(spacing: Metrics.gap) {
+                        link(.canvas) { StudioTile($0, shape: .tall) }
+                        VStack(spacing: Metrics.gap) {
+                            link(.gild) { StudioTile($0) }
+                            link(.cards) { StudioTile($0) }
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
+                    link(.signet) { StudioTile($0, shape: .wide) }
                 }
+                link(.alchemy) { _ in question }
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Open Alchemy, AI advice chat")
+                    .accessibilityHint("Opens the chat without sending a question.").accessibilityAddTraits(.isButton)
             }
-            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 28)
         }
-        .background(ThemedBackground()).navigationTitle("Studio")
-        .navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .navigationBar)
     }
 
-    /// An example on a printed prompt slip, not a generated reply or a provider status.
-    private var alchemyCover: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                AssayCraftGlyph(asset: StudioModule.alchemy.asset)
-                Text("Alchemy · AI advice").font(.headline)
-            }.foregroundStyle(Palette.lilac)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("EXAMPLE QUESTION").font(.caption.monospaced().weight(.semibold)).tracking(0.8)
-                Text("Why is my clock stuck at 9:41?").font(.title.bold()).tracking(-0.7)
-            }
-            .padding(.leading, 12)
-            .overlay(alignment: .leading) { Rectangle().fill(Palette.lilac).frame(width: 2) }
-            HStack {
-                Text("Open chat").font(.headline)
-                Spacer()
-                Image(systemName: "arrow.right").accessibilityHidden(true)
-            }
-            .foregroundStyle(Palette.ink).padding(.horizontal, 15).padding(.vertical, 10)
-            .background(Palette.butter, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .foregroundStyle(Palette.paper).multilineTextAlignment(.leading).padding(20)
-        .craftSurface(Palette.ink, radius: t.cardRadius, plane: true)
-        .padding(.trailing, 5).padding(.bottom, 6)
-        .accessibilityElement(children: .ignore).accessibilityLabel("Open Alchemy, AI advice chat")
-        .accessibilityHint("Opens the chat without sending a question.")
+    private func link<Label: View>(_ module: StudioModule, @ViewBuilder label: (StudioModule) -> Label) -> some View {
+        NavigationLink(value: StudioRoute.module(module)) { label(module) }.buttonStyle(CardButtonStyle())
     }
+
+    /// An example, not a reply and not a sign that a provider is connected.
+    private var question: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Text("Alchemy").typeStyle(.headline).foregroundStyle(t.heroInk)
+                Text("AI advice").typeStyle(.sub).foregroundStyle(t.heroInk2)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(t.heroInk2)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Example question").typeStyle(.note)
+                Text("Why is my clock stuck at 9:41?").typeStyle(.title)
+            }
+            .foregroundStyle(t.inferredInk)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16).padding(.vertical, 13)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(t.inferredPaper, in: UnevenRoundedRectangle(topLeadingRadius: bubble, bottomLeadingRadius: 4, bottomTrailingRadius: bubble, topTrailingRadius: bubble, style: .continuous))
+        }
+        .multilineTextAlignment(.leading).padding(16)
+        .featureSurface()
+    }
+    private var bubble: CGFloat { min(t.tileRadius, 20) }
+}
+
+extension Theme {
+    /// Lilac paper: Assay's own reasoning, and anything an AI wrote or is asked.
+    var inferredPaper: Color { isHomage ? .white : palette.map { $0.lightest } ?? Palette.lilac }
+    var inferredInk: Color { isHomage ? ink : palette.map { Color(hex: $0.ground) } ?? Palette.ink }
 }

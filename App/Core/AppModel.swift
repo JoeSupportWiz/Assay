@@ -141,7 +141,7 @@ final class AppModel {
         let snap = await selected.snapshot()
         let f = await selected.standardCheck(snapshot: snap)
         guard g == engineGeneration else { return }
-        withAnimation(Motion.spring) { snapshot = snap; findings = f; lastCheck = Date(); checking = false }
+        withAnimation(Motion.settle) { snapshot = snap; findings = f; lastCheck = Date(); checking = false }
     }
 
     /// Run a reviewed plan through the current engine and record a receipt.
@@ -154,7 +154,7 @@ final class AppModel {
     }
 
     @MainActor func show(_ toast: Toast) {
-        withAnimation(Motion.bouncy) { self.toast = toast }
+        withAnimation(Motion.settle) { self.toast = toast }
         if toast.kind == .success { Haptics.success() } else if toast.kind == .warning { Haptics.warning() }
     }
 }

@@ -11,6 +11,7 @@ struct AssayApp: App {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    @State private var statusBar: CGFloat = 0
 
     var body: some View {
         let theme = model.theme(for: scheme)
@@ -18,6 +19,8 @@ struct RootView: View {
             if model.hasOnboarded { MainShell() } else { OnboardingView() }
             ToastHost()
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { statusBar = $0 }
+        .environment(\.statusBarHeight, statusBar)
         .environment(\.theme, theme)
         .tint(theme.accentColor)
         .preferredColorScheme(preferredScheme)
@@ -43,23 +46,17 @@ struct RootView: View {
 }
 
 extension Theme {
-    /// Interactive tint for the native tab bar and controls.
+    /// Interactive tint for system controls. Dark enough to read as text on the theme's paper.
     var accentColor: Color {
         switch id {
         case .millennium: Color(hex: 0x1C5FD6)
-        case .pinstripe: Color(hex: 0x2D66D6)
-        case .wallpaper: wallpaperColors.first ?? .white
-        default: isDark ? Color(hex: 0xF5F4F0) : Palette.ink
+        case .pinstripe: Color(hex: 0x2A5FCB)
+        case .wallpaper: palette?.lightest ?? .white
+        default: ink
         }
     }
-    /// Selected tab tint, chosen to read on that theme's tab bar.
-    var tabTint: Color {
-        switch id {
-        case .millennium: Color(hex: 0x205A31)
-        case .pinstripe: Color(hex: 0x204F85)
-        default: accentColor
-        }
-    }
+    /// Selected tab, chosen to read on that theme's tab bar.
+    var tabTint: Color { id == .millennium ? Color(hex: 0x205A31) : id == .pinstripe ? Color(hex: 0x204F85) : accentColor }
 }
 
 struct MainShell: View {

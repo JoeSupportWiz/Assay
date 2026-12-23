@@ -1,0 +1,21 @@
+import SwiftUI
+import UIKit
+
+// Movement explains something once: a sheet settling behind its card, a stub tearing off, a switch reaching its place.
+// Nothing loops, and everything here stands still when Reduce Motion is on.
+
+enum Motion {
+    /// Something moving to its new place.
+    static let settle = Animation.smooth(duration: 0.32)
+    /// A finger going down on a control.
+    static let press = Animation.easeOut(duration: 0.14)
+    /// The phone opening, or a part of it lifting off.
+    static let open = Animation.smooth(duration: 0.7)
+}
+
+enum Haptics {
+    static func selection() { UISelectionFeedbackGenerator().selectionChanged() }
+    static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+    static func error() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+}

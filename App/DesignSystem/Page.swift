@@ -1,0 +1,577 @@
+import SwiftUI
+
+enum Metrics {
+    static let margin: CGFloat = 20
+    static let gap: CGFloat = 12
+    static let section: CGFloat = 28
+    /// Row padding inside a slab. A one-line row comes out at 52 pt.
+    static let rowH: CGFloat = 16, rowV: CGFloat = 11, rowMin: CGFloat = 30
+    /// Where row text starts when the row has a glyph.
+    static let glyphInset: CGFloat = 54
+}
+
+// MARK: - Page
+
+/// The frame every screen shares: themed ground, 20 pt margins and one two-line heading.
+/// The first line names the screen. The second line is a fact about it, never a slogan.
+struct Page<Content: View>: View {
+    @Environment(\.theme) private var t
+    private let title: String
+    private let second: String?
+    private let hue: ModuleHue?
+    private let art: ToolArt.Subject?
+    private let root: Bool
+    private let heading: Bool
+    private let content: Content
+    @State private var scrolled = false
+
+    /// - Parameters:
+    ///   - hue: gives the page the module's own colour behind its heading.
+    ///   - art: the tool's drawing, standing beside its heading.
+    ///   - root: a tab's first page. It has no navigation bar.
+    ///   - heading: pass false when the content brings its own.
+    init(_ title: String, second: String? = nil, hue: ModuleHue? = nil, art: ToolArt.Subject? = nil, root: Bool = false, heading: Bool = true,
+         @ViewBuilder content: () -> Content) {
+        self.title = title; self.second = second; self.hue = hue; self.art = art; self.root = root; self.heading = heading; self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.section) {
+                if heading {
+                    head.onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY < 12 } action: { gone in
+                        withAnimation(.easeOut(duration: 0.18)) { scrolled = gone }
+                    }
+                }
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Metrics.margin)
+            .padding(.top, t.isHomage ? 16 : root ? 10 : 2)
+            .padding(.bottom, Metrics.section)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .pageControls()
+        .background(ThemedBackground())
+        .modifier(PageTop(title: title, root: root))
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(root ? .hidden : .automatic, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                BarTitle(title).opacity(scrolled || t.isHomage || !heading ? 1 : 0).accessibilityHidden(!scrolled)
+            }
+        }
+    }
+
+    @ViewBuilder private var head: some View {
+        if hue != nil || art != nil {
+            ToolHeading(title: title, second: second, hue: hue ?? .lilac, art: art).padding(.horizontal, -Metrics.margin)
+        } else if t.isHomage {
+            // The title bar already carries the name.
+            if let second { PageHeading(second, role: .section) }
+        } else {
+            PageHeading(title, second: second)
+        }
+    }
+}
+
+extension View {
+    /// Control styles shared by pages and sheets.
+    func pageControls() -> some View {
+        toggleStyle(AssayToggleStyle()).labeledContentStyle(RowValueStyle()).disclosureGroupStyle(RowDisclosureStyle())
+    }
+}
+
+/// Every sheet: its own navigation bar on the theme's ground.
+struct SheetPage<Content: View>: View {
+    private let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        NavigationStack { content }
+            .environment(\.statusBarHeight, 0)
+            .presentationDragIndicator(.visible)
+    }
+}
+
+/// Two lines, ink then grey. The signature heading.
+struct PageHeading: View {
+    @Environment(\.theme) private var t
+    let title: String
+    let second: String?
+    var role: TypeRole = .display
+    init(_ title: String, second: String? = nil, role: TypeRole = .display) { self.title = title; self.second = second; self.role = role }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).foregroundStyle(t.ink)
+            if let second { Text(second).foregroundStyle(t.ink2).contentTransition(.opacity) }
+        }
+        .typeStyle(role)
+        .engraved(t)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
+    /// Pinstripe headings sit in the metal with a one-point highlight below them.
+    @ViewBuilder func engraved(_ t: Theme) -> some View {
+        if t.id == .pinstripe { shadow(color: .white.opacity(0.75), radius: 0, x: 0, y: 1) } else { self }
+    }
+}
+
+/// A module's own colour and object, carried from its Studio tile to the top of its screen.
+private struct ToolHeading: View {
+    @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let title: String, second: String?, hue: ModuleHue, art: ToolArt.Subject?
+
+    var body: some View {
+        let field = t.field(hue)
+        HStack(alignment: .bottom, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                if t.isHomage {
+                    if let second { Text(second).typeStyle(.section).foregroundStyle(t.ink).engraved(t) }
+                } else {
+                    Text(title).typeStyle(.display).foregroundStyle(t.isDark ? Palette.paper : t.ink)
+                    if let second { Text(second).typeStyle(.sub).foregroundStyle(field == nil ? t.ink2 : t.tileInk2).contentTransition(.opacity) }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if let art, !typeSize.isAccessibilitySize {
+                ToolArt(art, on: field == nil ? nil : hue).frame(width: 138, height: 118).padding(.trailing, -4)
+            }
+        }
+        .padding(.horizontal, Metrics.margin).padding(.top, field == nil ? 0 : 6).padding(.bottom, field == nil ? 0 : 18)
+        .frame(maxWidth: .infinity, minHeight: field == nil ? 0 : 128, alignment: .bottomLeading)
+        .background(alignment: .bottom) {
+            // Runs up past the navigation bar and stays put when the page is pulled down.
+            if let field { Rectangle().fill(field).frame(height: 1400) }
+        }
+    }
+}
+
+// MARK: - Top of the page
+
+private struct StatusBarHeight: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+extension EnvironmentValues {
+    /// Height of the system status bar. Zero inside a sheet.
+    var statusBarHeight: CGFloat { get { self[StatusBarHeight.self] } set { self[StatusBarHeight.self] = newValue } }
+}
+
+/// The title in a navigation bar, white and engraved on the homage themes' own bars.
+struct BarTitle: View {
+    @Environment(\.theme) private var t
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).typeStyle(.headline).lineLimit(1).foregroundStyle(t.isHomage ? .white : t.ink)
+            .shadow(color: t.isHomage ? .black.opacity(0.45) : .clear, radius: 0, x: t.id == .millennium ? 1 : 0, y: t.id == .pinstripe ? -1 : 1)
+    }
+}
+
+/// Keeps scrolled text from running behind the clock, and draws the homage themes' title bars.
+private struct PageTop: ViewModifier {
+    @Environment(\.theme) private var t
+    let title: String
+    let root: Bool
+
+    func body(content: Content) -> some View {
+        if t.isHomage, root {
+            content.safeAreaInset(edge: .top, spacing: 0) {
+                HStack(spacing: 8) {
+                    if t.id == .millennium { FoldMark().fill(.white).frame(width: 13, height: 19).accessibilityHidden(true) }
+                    BarTitle(title)
+                }
+                .frame(maxWidth: .infinity, alignment: t.id == .millennium ? .leading : .center)
+                .padding(.horizontal, 14).frame(height: 46)
+                .background { TitleBar() }
+                .background { StatusFill().ignoresSafeArea(edges: .top) }
+                .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            }
+        } else if t.isHomage {
+            content.overlay(alignment: .top) { SystemBarCover() }
+        } else if root {
+            content.overlay(alignment: .top) {
+                Color.clear.frame(height: 0).frame(maxWidth: .infinity)
+                    .background { ThemedBackground() }.accessibilityHidden(true)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Sits under the system's navigation bar, whatever height iOS gives it.
+private struct SystemBarCover: View {
+    @Environment(\.statusBarHeight) private var statusBar
+    var body: some View {
+        GeometryReader { proxy in
+            let top = proxy.safeAreaInsets.top, status = min(statusBar, top)
+            StatusFill().frame(height: status + 10).offset(y: -top)
+            TitleBar().frame(height: top - status).offset(y: status - top)
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+private struct TitleBar: View {
+    @Environment(\.theme) private var t
+    var body: some View {
+        let corner: CGFloat = t.id == .millennium ? 8 : 0
+        UnevenRoundedRectangle(topLeadingRadius: corner, topTrailingRadius: corner)
+            .fill(t.titleBar ?? AnyShapeStyle(t.card))
+            .overlay(alignment: .top) { if t.id == .pinstripe { Rectangle().fill(.white.opacity(0.35)).frame(height: 1) } }
+            .overlay(alignment: .bottom) { Rectangle().fill(t.titleEdge).frame(height: 1) }
+    }
+}
+
+/// Behind the clock: brushed silver in Pinstripe, the page itself in Millennium. Both keep iOS's dark status text readable.
+private struct StatusFill: View {
+    @Environment(\.theme) private var t
+    var body: some View {
+        if t.id == .pinstripe {
+            LinearGradient(colors: [Color(hex: 0xF4F6F8), Color(hex: 0xC3CAD2)], startPoint: .top, endPoint: .bottom)
+        } else {
+            t.bg
+        }
+    }
+}
+
+// MARK: - Slab: a grouped sheet of rows
+
+/// A titled group. Rows inside get equal padding, a full-width tap area and a hairline between them.
+struct Slab<Content: View>: View {
+    @Environment(\.theme) private var t
+    private let title: String?
+    private let note: String?
+    private let demo: Bool
+    private let content: Content
+
+    init(_ title: String? = nil, note: String? = nil, demo: Bool = false, @ViewBuilder content: () -> Content) {
+        self.title = title; self.note = note; self.demo = demo; self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let title {
+                HStack(spacing: 8) { SectionTitle(title); if demo { DemoStamp() } }.padding(.bottom, 10)
+            }
+            SlabRows { content }.slabSurface()
+            if let note { NoteText(note).padding(.top, 9) }
+        }
+    }
+}
+
+struct SectionTitle: View {
+    @Environment(\.theme) private var t
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).typeStyle(.section).foregroundStyle(t.sectionInk).engraved(t)
+            .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The honest small print. Ink 2, never lighter: it carries the promises.
+struct NoteText: View {
+    @Environment(\.theme) private var t
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).typeStyle(.note).foregroundStyle(t.ink2).lineSpacing(1.5)
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct HairlineInset: _ViewTraitKey { static var defaultValue: CGFloat { Metrics.rowH } }
+private struct FlushRow: _ViewTraitKey { static var defaultValue: Bool { false } }
+
+extension View {
+    /// Where the hairline under this row starts.
+    func hairline(from inset: CGFloat) -> some View { _trait(HairlineInset.self, inset) }
+    /// Removes the row's own padding, for artwork that runs to the edge of the slab.
+    func flushRow() -> some View { _trait(FlushRow.self, true) }
+}
+
+/// Lays out rows without a surface. Use `Slab` unless the surface is custom.
+struct SlabRows<Content: View>: View {
+    private let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        _VariadicView.Tree(SlabLayout()) { content }.buttonStyle(RowButtonStyle())
+    }
+}
+
+private struct SlabLayout: _VariadicView_UnaryViewRoot {
+    @ViewBuilder func body(children: _VariadicView.Children) -> some View {
+        let last = children.last?.id
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(children) { child in
+                let flush = child[FlushRow.self]
+                child
+                    .frame(maxWidth: .infinity, minHeight: flush ? 0 : Metrics.rowMin, alignment: .leading)
+                    .padding(.horizontal, flush ? 0 : Metrics.rowH)
+                    .padding(.vertical, flush ? 0 : Metrics.rowV)
+                if child.id != last { Hairline().padding(.leading, child[HairlineInset.self]) }
+            }
+        }
+    }
+}
+
+struct Hairline: View {
+    @Environment(\.theme) private var t
+    @Environment(\.displayScale) private var scale
+    var body: some View { Rectangle().fill(t.line).frame(height: 1 / max(scale, 1)).accessibilityHidden(true) }
+}
+
+// MARK: - Rows
+
+/// Press feedback that fills the whole row, not just its text.
+struct RowButtonStyle: ButtonStyle {
+    @Environment(\.theme) private var t
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .typeStyle(.body)
+            .foregroundStyle(!enabled ? t.ink2 : configuration.role == .destructive ? t.dangerInk : t.ink)
+            .frame(maxWidth: .infinity, minHeight: Metrics.rowMin, alignment: .leading)
+            .padding(.horizontal, Metrics.rowH).padding(.vertical, Metrics.rowV)
+            .background(t.ink.opacity(configuration.isPressed ? 0.07 : 0))
+            .contentShape(Rectangle())
+            .padding(.horizontal, -Metrics.rowH).padding(.vertical, -Metrics.rowV)
+    }
+}
+
+enum Glyph: Equatable {
+    /// A supplied Fold glyph, for Assay's own places and tools.
+    case fold(String)
+    /// An SF Symbol, for ordinary system actions.
+    case symbol(String)
+}
+
+struct GlyphView: View {
+    let glyph: Glyph
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 24
+    init(_ glyph: Glyph) { self.glyph = glyph }
+    var body: some View {
+        Group {
+            switch glyph {
+            case .fold(let name): Image("fold-" + name).renderingMode(.template).resizable().scaledToFit().frame(width: size, height: size)
+            case .symbol(let name): Image(systemName: name).font(.system(size: size * 0.78, weight: .regular))
+            }
+        }
+        .frame(width: size + 2, height: size + 2).accessibilityHidden(true)
+    }
+}
+
+/// Standard row content: glyph, title, one line of detail, and a value on the right.
+struct RowLabel: View {
+    enum Accessory { case none, chevron, external }
+    @Environment(\.theme) private var t
+    let title: String
+    var detail: String? = nil
+    var glyph: Glyph? = nil
+    var value: String? = nil
+    var accessory: Accessory = .none
+
+    init(_ title: String, detail: String? = nil, glyph: Glyph? = nil, value: String? = nil, accessory: Accessory = .none) {
+        self.title = title; self.detail = detail; self.glyph = glyph; self.value = value; self.accessory = accessory
+    }
+
+    var body: some View {
+        HStack(spacing: Metrics.gap) {
+            if let glyph { GlyphView(glyph) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).typeStyle(.body)
+                if let detail { Text(detail).typeStyle(.sub).foregroundStyle(t.ink2) }
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            if let value { Text(value).typeStyle(.body).foregroundStyle(t.ink2).multilineTextAlignment(.trailing).monospacedDigit() }
+            switch accessory {
+            case .none: EmptyView()
+            case .chevron: Chevron()
+            case .external: Chevron(symbol: "arrow.up.forward")
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct Chevron: View {
+    @Environment(\.theme) private var t
+    var symbol = "chevron.right"
+    var body: some View { Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(t.ink3).accessibilityHidden(true) }
+}
+
+/// A row that opens a screen registered with `navigationDestination(for:)`.
+struct RowLink<Value: Hashable>: View {
+    let value: Value, label: RowLabel, inset: CGFloat
+    init(_ title: String, detail: String? = nil, glyph: Glyph? = nil, trailing: String? = nil, to value: Value) {
+        self.value = value
+        label = RowLabel(title, detail: detail, glyph: glyph, value: trailing, accessory: .chevron)
+        inset = glyph == nil ? Metrics.rowH : Metrics.glyphInset
+    }
+    var body: some View { NavigationLink(value: value) { label }.hairline(from: inset) }
+}
+
+/// A row that opens a screen given right here.
+struct RowPush<Destination: View>: View {
+    let label: RowLabel, inset: CGFloat, destination: Destination
+    init(_ title: String, detail: String? = nil, glyph: Glyph? = nil, trailing: String? = nil, @ViewBuilder destination: () -> Destination) {
+        label = RowLabel(title, detail: detail, glyph: glyph, value: trailing, accessory: .chevron)
+        inset = glyph == nil ? Metrics.rowH : Metrics.glyphInset
+        self.destination = destination()
+    }
+    var body: some View { NavigationLink { destination } label: { label }.hairline(from: inset) }
+}
+
+/// A row that does something, with its verb in a small capsule on the right so it can't be mistaken for text.
+struct RowAction: View {
+    @Environment(\.theme) private var t
+    @Environment(\.isEnabled) private var enabled
+    let title: String, detail: String?, glyph: Glyph?, verb: String
+    var role: ButtonRole? = nil
+    let action: () -> Void
+    init(_ title: String, detail: String? = nil, glyph: Glyph? = nil, verb: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.title = title; self.detail = detail; self.glyph = glyph; self.verb = verb; self.role = role; self.action = action
+    }
+    var body: some View {
+        Button(role: role, action: action) {
+            HStack(spacing: Metrics.gap) {
+                RowLabel(title, detail: detail, glyph: glyph)
+                Text(verb).typeStyle(.sub).fontWeight(.semibold)
+                    .foregroundStyle(role == .destructive ? t.dangerInk : enabled ? t.ink : t.ink2)
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(t.ink.opacity(enabled ? 0.08 : 0.04), in: t.pill)
+                    .fixedSize()
+            }
+        }
+        .hairline(from: glyph == nil ? Metrics.rowH : Metrics.glyphInset)
+        .accessibilityLabel(detail.map { "\(verb), \(title), \($0)" } ?? "\(verb), \(title)")
+    }
+}
+
+/// Name on the left, value on the right. When the two don't fit on one line the value moves below, in full.
+struct ValueRow: View {
+    @Environment(\.theme) private var t
+    let label: String, value: String
+    var evidence: Evidence? = nil
+    var mono = false
+
+    init(_ label: String, _ value: String, evidence: Evidence? = nil, mono: Bool = false) {
+        self.label = label; self.value = value; self.evidence = evidence; self.mono = mono
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) { name.lineLimit(1); Spacer(minLength: 8); amount.lineLimit(1) }
+            VStack(alignment: .leading, spacing: 3) { name; amount }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
+        HStack(spacing: 7) {
+            if let evidence { EvidenceMark(evidence).foregroundStyle(t.ink) }
+            Text(label).typeStyle(.body).foregroundStyle(evidence == nil ? t.ink : t.ink2)
+        }
+    }
+    private var amount: some View {
+        Text(value).typeStyle(mono ? .mono : .body).foregroundStyle(evidence == nil ? t.ink2 : t.ink).monospacedDigit().textSelection(.enabled)
+    }
+}
+
+/// Keeps a field's name visible after it is filled in.
+struct FieldRow<Field: View>: View {
+    @Environment(\.theme) private var t
+    let label: String, hint: String?, field: Field
+    init(_ label: String, hint: String? = nil, @ViewBuilder field: () -> Field) { self.label = label; self.hint = hint; self.field = field() }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).typeStyle(.note).foregroundStyle(t.ink2).accessibilityHidden(true)
+            field.typeStyle(.body).foregroundStyle(t.ink)
+            if let hint { Text(hint).typeStyle(.note).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true) }
+        }
+        .padding(.vertical, 1)
+    }
+}
+
+/// A picker with its name on the left and its menu on the right, as in a system list.
+struct PickerRow<Selection: Hashable, Options: View>: View {
+    @Environment(\.theme) private var t
+    let label: String
+    @Binding var selection: Selection
+    let options: Options
+    init(_ label: String, selection: Binding<Selection>, @ViewBuilder options: () -> Options) {
+        self.label = label; _selection = selection; self.options = options()
+    }
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(label).typeStyle(.body).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
+            Spacer(minLength: 4)
+            Picker(label, selection: $selection) { options }.pickerStyle(.menu).labelsHidden().tint(t.ink2).padding(.trailing, -10).padding(.vertical, -4)
+        }
+    }
+}
+
+struct RowValueStyle: LabeledContentStyle {
+    @Environment(\.theme) private var t
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            configuration.label.typeStyle(.body).foregroundStyle(t.ink)
+            Spacer(minLength: 8)
+            configuration.content.typeStyle(.body).foregroundStyle(t.ink2).multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+struct RowDisclosureStyle: DisclosureGroupStyle {
+    @Environment(\.theme) private var t
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { withAnimation(Motion.settle) { configuration.isExpanded.toggle() } } label: {
+                HStack {
+                    configuration.label.multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(t.ink3)
+                        .rotationEffect(.degrees(configuration.isExpanded ? 180 : 0)).accessibilityHidden(true)
+                }
+            }
+            .accessibilityValue(configuration.isExpanded ? "Expanded" : "Collapsed")
+            if configuration.isExpanded { configuration.content.padding(.top, 14).frame(maxWidth: .infinity, alignment: .leading) }
+        }
+    }
+}
+
+// MARK: - Pinned action
+
+/// The main action, always within reach. Rows fade out beneath it instead of being cut by a bar.
+struct PinnedBar<Content: View>: View {
+    @Environment(\.theme) private var t
+    private let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        VStack(spacing: 8) { content }
+            .padding(.horizontal, Metrics.margin).padding(.top, 14).padding(.bottom, 10)
+            .frame(maxWidth: .infinity)
+            .background {
+                LinearGradient(stops: [.init(color: t.bg.opacity(0), location: 0), .init(color: t.bg.opacity(0.94), location: 0.28), .init(color: t.bg, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+            }
+    }
+}
+
+extension View {
+    func pinned<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        let content = PinnedBar(content: bar)
+        return safeAreaInset(edge: .bottom, spacing: 0) { content }
+    }
+}

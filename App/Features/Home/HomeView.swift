@@ -4,42 +4,161 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
     @Environment(\.dynamicTypeSize) private var typeSize
+
     private var demo: Bool { model.engine.mode == .demo }
-    private var findings: [Finding] { model.findings.filter { $0.fix != nil } }
+    /// Everything the last check turned up, except the standing limits of this build. Those are explained in Lab.
+    private var findings: [Finding] { model.findings.filter { $0.id != "prefs-unreadable" } }
     private func go(_ route: LabRoute) { model.selectedTab = .lab; model.labPath = [route] }
     private func open(_ module: StudioModule) { model.selectedTab = .studio; model.studioPath = [.module(module)] }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                AssayCraftHeading(section: "Home", title: model.userName.isEmpty ? "Your workbench." : "Hey \(model.userName),", secondLine: "What are we making?")
-                HStack(spacing: 7) {
-                    Image(systemName: demo ? "square.stack.3d.up" : "iphone").accessibilityHidden(true)
-                    Text(demo ? "Demo · sample device" : (model.snapshot.map { "This iPhone · iOS \($0.osVersion)" } ?? "This iPhone"))
-                }.font(.subheadline.weight(.medium)).foregroundStyle(t.ink).padding(.horizontal, 12).padding(.vertical, 7).background(t.card,in:Capsule())
-                let cols = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize >= .xxLarge ? 1 : 2)
-                LazyVGrid(columns: cols, alignment: .leading, spacing: 12) {
-                    Button { Task { await model.runCheck() } } label: { hero }.buttonStyle(.plain).disabled(model.checking)
-                    Button { go(demo ? .fileVault : .usbHandoff) } label: { backup }.buttonStyle(.plain)
+        Page("Assay", root: true, heading: false) {
+            VStack(alignment: .leading, spacing: 14) {
+                masthead
+                PageHeading(model.userName.isEmpty ? "Your workbench." : "Hey \(model.userName),", second: "What are we making?")
+            }
+            VStack(spacing: Metrics.gap) {
+                check
+                if let finding = findings.first { attention(finding) }
+                carryOn
+            }
+            VStack(alignment: .leading, spacing: Metrics.gap) {
+                HStack(alignment: .firstTextBaseline) {
+                    SectionTitle("Studio")
+                    Spacer()
+                    Button("See all") { model.selectedTab = .studio; model.studioPath = [] }.buttonStyle(SmallButtonStyle())
+                        .accessibilityLabel("See all of Studio")
                 }
-                if let f=findings.first {
-                    Button { if let id=f.symptomID { model.selectedTab = .lab; model.labPath = [.diagnose,.symptom(id)] } else { go(.diagnose) } } label: {
-                        HStack(alignment:.top) { Image(systemName:"exclamationmark.circle"); VStack(alignment:.leading,spacing:3){ Text(demo ? "Sample finding" : "Needs attention").font(.caption.weight(.semibold));Text(f.title).font(.headline) };Spacer();Image(systemName:"chevron.right").accessibilityHidden(true) }.padding(14).foregroundStyle(t.ink).craftSurface(t.card,radius:t.tileRadius)
-                    }.buttonStyle(.plain)
+                let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.gap, alignment: .top), count: typeSize >= .xxLarge ? 1 : 2)
+                LazyVGrid(columns: columns, spacing: Metrics.gap) {
+                    ForEach([StudioModule.canvas, .gild], id: \.self) { module in
+                        Button { open(module) } label: { StudioTile(module) }.buttonStyle(CardButtonStyle())
+                    }
                 }
-                HStack { Text("Studio").font(.title2.bold()).foregroundStyle(t.ink); Spacer();Button("See all") { model.selectedTab = .studio; model.studioPath = [] } }
-                LazyVGrid(columns: cols, spacing: 12) { ForEach([StudioModule.canvas, .gild],id:\.self){ m in Button { open(m) } label: { m.tile }.buttonStyle(.plain) } }
-                VStack(alignment:.leading,spacing:4){
-                    Button { go(.diagnose) } label: { Label("Diagnose a problem",systemImage:"magnifyingglass").frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,9) }
-                    Divider(); Button { go(.history) } label: { Label("Undo history",systemImage:"clock.arrow.circlepath").frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,9) }
-                }.font(.body).foregroundStyle(t.ink).padding(.horizontal,14).padding(.vertical,3).craftSurface(t.card,radius:t.tileRadius)
-            }.padding(.horizontal,20).padding(.vertical,12).padding(.bottom,20)
-        }.background(ThemedBackground()).navigationTitle("Home").navigationBarTitleDisplayMode(.inline).toolbar(.hidden,for:.navigationBar)
-        .task { if model.lastCheck == nil { await model.runCheck() } }.refreshable { await model.runCheck() }
+            }
+            Slab {
+                Button { go(.diagnose) } label: { RowLabel("Diagnose a problem", glyph: .symbol("text.magnifyingglass"), accessory: .chevron) }.hairline(from: Metrics.glyphInset)
+                Button { go(.history) } label: { RowLabel("Undo history", glyph: .symbol("clock.arrow.circlepath"), value: "\(model.receipts.receipts.count)", accessory: .chevron) }
+            }
+        }
+        .task { if model.lastCheck == nil { await model.runCheck() } }
+        .refreshable { await model.runCheck() }
     }
-    private var hero: some View {
-        VStack(alignment:.leading,spacing:9){ AssayCraftGlyph(asset:"fold-device-check");Text(demo ? "Sample device check" : "Device check").font(.headline); if model.checking { ProgressView().tint(Palette.paper).accessibilityLabel("Checking") } else if let d=model.lastCheck { Text(d,style:.time).font(.title.bold()).monospacedDigit();Text("Last checked").font(.caption) } else {Text("Not checked").font(.body)};Spacer(minLength:2);Text("Run check →").font(.subheadline.bold()) }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading).padding(16).foregroundStyle(Palette.paper).craftSurface(Palette.ink,radius:t.cardRadius,plane:true).padding(.trailing,4).padding(.bottom,5)
+
+    // MARK: Masthead
+
+    private var masthead: some View {
+        HStack(spacing: 8) {
+            if !t.isHomage {
+                FoldMark().fill(t.ink).frame(width: 17, height: 24)
+                Text("Assay").typeStyle(.headline)
+            }
+            Spacer(minLength: 8)
+            if demo { DemoStamp() }
+            Text(device).typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.trailing)
+        }
+        .foregroundStyle(t.ink)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(demo ? "Assay. Demo, sample device" : "Assay. \(device)")
     }
-    private var backup: some View {
-        VStack(alignment:.leading,spacing:9){ AssayCraftGlyph(asset:"fold-vault"); Text(demo ? "File Vault" : "USB backup").font(.headline);Text(demo ? "Selected files" : "With your Mac").font(.title3.bold());Text(demo ? "Save a file checkpoint." : "Hand off a request and review the receipt.").font(.subheadline);Spacer(minLength:2);Text(demo ? "Open Vault →" : "Open handoff →").font(.subheadline.bold()) }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading).padding(16).foregroundStyle(Palette.ink).craftSurface(Palette.butter,radius:t.cardRadius)
+
+    private var device: String {
+        let system = model.snapshot.map { "iOS \($0.osVersion)" }
+        switch model.engine.mode {
+        case .demo: return "Sample device"
+        case .mac: return ["Mac companion", system].compactMap { $0 }.joined(separator: " · ")
+        case .iphone: return ["This iPhone", system].compactMap { $0 }.joined(separator: " · ")
+        }
+    }
+
+    // MARK: Device check
+
+    private var check: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            DeviceFigure(facts: model.snapshot?.facts ?? [], open: model.lastCheck != nil && !model.checking)
+                .padding(.leading, typeSize >= .xxLarge ? 14 : 0)
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(summary).typeStyle(.headline).foregroundStyle(t.heroInk)
+                    checked.typeStyle(.note).foregroundStyle(t.heroInk2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                Button("Run check") { Task { await model.runCheck() } }
+                    .buttonStyle(SmallButtonStyle(tone: .onHero)).disabled(model.checking)
+                    .accessibilityHint("Reads only. Changes nothing.")
+            }
+            .padding(.leading, 14)
+        }
+        .padding(.leading, 6).padding(.trailing, 14).padding(.top, 14).padding(.bottom, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .featureSurface()
+    }
+
+    private var summary: String {
+        if model.checking { return "Checking" }
+        guard model.lastCheck != nil, let facts = model.snapshot?.facts else { return "Not checked yet" }
+        return demo ? "Sample device check" : DeviceSnapshot.tally(facts)
+    }
+    private var checked: Text {
+        if model.checking { return Text("Reads only. Changes nothing.") }
+        guard let date = model.lastCheck else { return Text("Reads only. Changes nothing.") }
+        return Text("Checked at \(date, style: .time)")
+    }
+
+    private func attention(_ finding: Finding) -> some View {
+        Button {
+            if let id = finding.symptomID { model.selectedTab = .lab; model.labPath = [.diagnose, .symptom(id)] }
+            else { model.selectedTab = .lab; model.labPath = [] }
+        } label: {
+            HStack(spacing: 14) {
+                FindingPicture(finding)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(finding.title).typeStyle(.headline).foregroundStyle(t.ink)
+                    Text(context).typeStyle(.sub).foregroundStyle(t.ink2)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Chevron()
+            }
+            .padding(12).padding(.trailing, 4).slabSurface()
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(CardButtonStyle())
+    }
+    private var context: String {
+        let more = findings.count - 1, kind = demo ? "Sample finding" : "Found by the last check"
+        return more > 0 ? "\(kind), and \(more) more" : kind
+    }
+
+    /// File Vault works on the sample device. A real iPhone is offered the backup that covers everything.
+    private var carryOn: some View {
+        Button { go(demo ? .fileVault : .usbHandoff) } label: {
+            HStack(spacing: 14) {
+                GlyphView(.fold("vault"))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(demo ? "File Vault" : "USB backup").typeStyle(.headline)
+                    Text(demo ? "Save a file checkpoint" : "With your Mac").typeStyle(.sub).opacity(0.8)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+            }
+            .foregroundStyle(t.accentInk)
+            .padding(.leading, 18).padding(.trailing, 16).padding(.vertical, 13)
+            .accentSurface()
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(CardButtonStyle())
+    }
+}
+
+extension DeviceSnapshot {
+    /// "8 observed, 1 unknown"
+    static func tally(_ facts: [Fact]) -> String {
+        var observed = 0, inferred = 0, unknown = 0
+        for fact in facts { switch fact.evidence { case .observed: observed += 1; case .inferred: inferred += 1; case .unknown: unknown += 1 } }
+        return [(observed, "observed"), (inferred, "inferred"), (unknown, "unknown")].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ")
     }
 }

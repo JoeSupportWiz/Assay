@@ -112,7 +112,7 @@ struct ReviewBar: View {
                     Text("Highest risk: \(ts.stagedTier.title)").font(.system(size: 12.5)).opacity(0.7)
                 }
                 Spacer()
-                Button("Discard") { withAnimation(Motion.spring) { ts.discard() } }.font(.system(size: 15, weight: .medium)).opacity(0.8)
+                Button("Discard") { withAnimation(Motion.settle) { ts.discard() } }.font(.system(size: 15, weight: .medium)).opacity(0.8)
                 Button { model.activePlan = ts.plan() } label: {
                     Text("Review").font(.system(size: 15, weight: .semibold))
                         .padding(.horizontal, 16).frame(height: 38)
