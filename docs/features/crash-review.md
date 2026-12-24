@@ -1,6 +1,6 @@
 # Crash review (Lab)
 
-**Use one report, not a diagnostic archive.** On iPhone, go to Settings → Privacy & Security → Analytics & Improvements → Analytics Data. Open the app crash report around the time of the incident. Use Share → Save to Files → On My iPhone. In Lab → Crash review, choose that `.ips` file, or try the labelled synthetic example instead. No analytics enrolment, sysdiagnose collection, account or connection is required.
+**Use one report, not a diagnostic archive.** On iPhone, go to Settings → Privacy & Security → Analytics & Improvements → Analytics Data. Open the app crash report around the time of the incident. Use Share → Save to Files → On My iPhone. In **Lab → Read a crash report**, choose that `.ips` file, or try the labelled synthetic example instead. No analytics enrolment, sysdiagnose collection, account or connection is required.
 
 The screen reports observations, not a suspected cause, diagnosis or device-health score. For example, “EXC_BAD_ACCESS — An attempted memory access failed” does not identify the faulty component. **Unknown** means a supplied field is not recognised or cannot be verified; **Unavailable** means the report did not supply usable source fields (e.g. no thread was identified).
 

@@ -8,8 +8,9 @@ A BLE scanner and GATT reader, modelled on the idea of "Bluetooth Inspector". Ro
 | --- | --- |
 | `BLEModels.swift` | Value types, UUID name table, six-entry company table, device-type guess, value decoder, write-payload parser, demo data. No CoreBluetooth import, so it is easy to unit test. |
 | `BLEScanner.swift` | `@MainActor @Observable final class BLEScanner`, wrapping `CBCentralManager` and `CBPeripheral`. |
-| `BluetoothRootView.swift` | Device list, search, pins, permission states, Demo toggle, export sheet, signal tag, sparkline. |
-| `BLEDeviceView.swift` | Device detail, connect and read, value history, the separate Write sheet. |
+| `BluetoothRootView.swift` | The device list, search, sort and filter chips, pins, permission states, sample devices, session log sheet. |
+| `BLESignal.swift` | Signal drawings: every device on one ruler, the bar in a row, the history on a device's page. |
+| `BLEDeviceView.swift` | One device: its signal, connect and read, values by service, what it broadcasts, the separate Write sheet. |
 
 ## What is real, demo, and not possible
 
@@ -33,15 +34,16 @@ A BLE scanner and GATT reader, modelled on the idea of "Bluetooth Inspector". Ro
 - Scanning uses `AllowDuplicates = true` so RSSI keeps updating. This costs battery; the footer says so.
 - Adverts go to a non-observed dictionary. The observed `peripherals` array is refreshed at most every 500 ms.
 - Devices not heard for 120 s drop off the list unless pinned or connected. Maximum 400 devices.
-- Pinned UUIDs are stored in `UserDefaults` under `assay.ble.pinned`. Nothing else is persisted.
+- Pin a device by touching and holding its row, or with the pin button on its page. Pinned UUIDs are stored in `UserDefaults` under `assay.ble.pinned`. Nothing else is persisted.
+- A characteristic can be read or written only once its service has been discovered. After a write the page says whether the device confirmed it, refused it, or was never asked to confirm.
 - Closing a device screen, closing the root screen or leaving the app disconnects and stops scanning.
 - A 15-second connect timeout shows an error rather than waiting forever.
 - Number decoding is little-endian unsigned for 1, 2, 4 and 8 byte values. Meaning is only added for Battery Level, Heart Rate Measurement and Body Sensor Location.
-- Export: the Share button (toolbar) opens a sheet showing the plain-text session log with a `ShareLink`. The log has timestamps, device names, peripheral UUIDs, advertised data, values read and an event list. It contains no user identifiers beyond peripheral UUIDs (which are per-phone iOS-assigned IDs).
+- Export: **Export log** (toolbar) opens the session log, with **Read the exact text** and **Share the log**. The log has timestamps, device names, peripheral UUIDs, advertised data, values read and an event list. It contains no user identifiers beyond peripheral UUIDs (which are per-phone iOS-assigned IDs).
 
 ## How to test
 
-1. Simulator: open Bluetooth, see "Bluetooth is not available here". Turn on Demo mode, open "Demo Heart Strap", tap "Connect and read services", read Battery Level (87 %), Device Name, etc. Try Write… on the `FFF1` characteristic (demo only).
+1. Simulator: open Bluetooth, see "Bluetooth is not available here". Tap **Show sample devices**, open "Demo Heart Strap", tap "Connect and read services", read Battery Level (87 %), Device Name, etc. Try Write… on the `FFF1` characteristic (demo only).
 2. Real device, first run: the permission prompt appears when the screen opens. Deny it to see the "Open Settings" state. Turn Bluetooth off in Control Centre to see the off state.
 3. Real device: scan next to a BLE device (a heart strap, earbuds, a tracker). Open it, tap Connect, read Battery Level (2A19) and Device Information strings. Share the log.
 4. Pin a device, leave the screen, reopen: it stays pinned.

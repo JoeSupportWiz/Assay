@@ -4,9 +4,9 @@
 
 ## Inspect before signing
 
-1. Choose **Demo** in Signet for a sample, or turn it off and tap **Choose .ipa file** for a local IPA or zipped `.app`. Open the app target, then each embedded extension. A match for the app does not cover its widget.
+1. Open the **Sample build**, or tap **Choose .ipa file** for a local IPA or zipped `.app`. Open the app target, then each embedded extension. A match for the app does not cover its widget.
 2. In **Requested vs allowed**, compare each target’s declarations with what its profile allows. Read the source label: supported executable declarations can be observed; expected capabilities can be inferred. A matching key does not prove the values match. **Unknown** is not a pass.
-3. For a separate offline check, open **Check certificate & profiles**. Choose one **public** `.cer` or certificate-only PEM and 1–6 `.mobileprovision` files. Enter one concrete target bundle ID and tap **Check target**. Read certificate inclusion, expiry and target match separately; repeat for the extension. **Clear selected data** clears the view, not your files.
+3. For a separate offline check, open **Signer preflight**. Choose one **public** `.cer` or certificate-only PEM and 1–6 `.mobileprovision` files. Enter one concrete target bundle ID and tap **Check target**. Read certificate inclusion, expiry and target match separately; repeat for the extension. **Clear selected data** clears the view, not your files.
 
 ## Who grants what?
 

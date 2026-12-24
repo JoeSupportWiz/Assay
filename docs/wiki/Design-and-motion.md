@@ -1,6 +1,6 @@
 # Design & motion
 
-The original Assay artwork, in stills and short films. These are **design concepts**. For the app as it runs today, use the [build 7 simulator gallery](../app-screens/README.md).
+The original Assay artwork, in stills and short films. These are **design concepts**. For the app as it runs today, use the [simulator gallery](../app-screens/README.md) and [how the interface is built](../DESIGN_SYSTEM.md).
 
 ## Five launch screens
 

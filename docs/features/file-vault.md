@@ -2,9 +2,9 @@
 
 **Entry point:** push `FileVaultView()` inside the existing navigation stack. The feature needs no pairing, entitlements beyond the system Files picker, or third-party packages.
 
-Choose **Choose files for checkpoint** and select 1–32 regular files. The checkpoint captures only that selection, not a folder tree, other Assay state, or the device. Each selection is limited to 16 MiB per file and 64 MiB total before deduplication. There is no automatic monitoring. Selecting changed files later creates another checkpoint; all older versions remain available.
+Tap **Choose files to save** and select 1–32 regular files. The checkpoint captures only that selection, not a folder tree, other Assay state, or the device. Each selection is limited to 16 MiB per file and 64 MiB total before deduplication. There is no automatic monitoring. Selecting changed files later creates another checkpoint; all older versions remain available.
 
-Expand a dated checkpoint, tap a file, and choose a writable folder. The restored bytes use the original file name. A collision is an error, not a replace dialog. Use another folder to keep both versions. A provider that does not allow exclusive publication cannot be used as a restore destination. Verification covers local bytes, not a remote provider’s eventual sync.
+Open a dated checkpoint, tap **Restore** beside a file, and choose a writable folder. The restored bytes use the original file name. A collision is an error, not a replace dialog. Use another folder to keep both versions. A provider that does not allow exclusive publication cannot be used as a restore destination. Verification covers local bytes, not a remote provider’s eventual sync.
 
 ## Storage and integrity
 

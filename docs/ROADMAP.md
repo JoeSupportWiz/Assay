@@ -9,7 +9,7 @@ Built in order, one shippable slice at a time. Each slice ends with simulator sc
 |---|---|---|---|
 | 0.1 | Repo: proprietary licence, README, gallery, docs, manual-only CI | ✅ | Browse the repo |
 | 0.2 | Design system: tokens, 5 themes, type, components, motion, haptics | ✅ | Appearance screen |
-| 0.3 | App shell: floating tab bar, Home, search launcher, toasts, sheets | ✅ | Launch the app |
+| 0.3 | App shell: native tab bar, Home, search launcher, toasts, sheets | ✅ | Launch the app |
 | 0.4 | Onboarding: welcome, engine choice (Mac vs iPhone), permissions primer | ✅ | Fresh install |
 | 0.5 | CI: simulator screenshot mode + unsigned IPA mode | ✅ | Actions › Run workflow |
 

@@ -4,12 +4,12 @@ On first launch, tap **Continue → iPhone only → Get started** for public dev
 
 ## Read the evidence
 
-Open **Lab → Run device check**. It reads without changing anything. In **Device passport**, *Observed* means read from the selected source; *Inferred* is an explanation, not a confirmed cause; *Unknown* means the value was unavailable. In Demo, even an observed value comes from the sample device. “Nothing found” is not a hardware health certificate.
+Open **Lab** and tap **Run check**. It reads without changing anything. In **Device passport**, *Observed* means read from the selected source; *Inferred* is an explanation, not a confirmed cause; *Unknown* means the value was unavailable. In Demo, even an observed value comes from the sample device. “Nothing found” is not a hardware health certificate.
 
 **If the clock appears stuck at 9:41:**
 
-1. Open **Lab → Clock & Lock Screen**. Compare the large device time with the time you actually see in the status bar. Tap **My status bar shows 9:41** only if it does; otherwise enter the displayed time and tap **Compare**.
-2. Repeat after at least a minute, once the device clock has advanced. The clock is measured; the status bar and any red or green Lock Screen line are **reported by you**. An imported preset log shows past selections, not current settings.
+1. Open **Lab → Clock & Lock Screen**. Type the time you actually see in the status bar, then tap **Record first reading**.
+2. A countdown shows when the second reading opens. Record it within ten minutes, or start again. The clock is measured; the status bar and any red or green Lock Screen line are **reported by you**. An imported preset log shows past selections, not current settings.
 3. If only the status time differs, stop any active recording or mirroring and compare again. If the device clock itself is wrong, check **Settings → General → Date & Time**. Neither result diagnoses a damaged display.
 
 ## Preview a proposed fix

@@ -4,11 +4,11 @@ Choose a JPEG, PNG or HEIC from Files to make a five-colour scene palette. The p
 
 The analyser draws an oriented thumbnail (long edge ≤128 pixels) into an sRGB bitmap of the same aspect ratio, so no letterbox padding is sampled. It ignores transparent pixels, unpremultiplies other pixels and counts them by alpha coverage. It ranks 4-bit-per-channel bins by frequency and keeps representative colours separated in RGB space. When there are too few colours, it labels added tints or shades **Derived tone**, not **Extracted**. Opaque borders already in the source are part of the image.
 
-Select a swatch to compare black and white text. The higher WCAG luminance ratio is suggested; either option below 4.5:1 is flagged for normal text. This is a check on two solid colours, not a whole-photo readability, subject-overlap or system appearance check. Suggestions do not change text in the scene. Adjusting a colour locks that slot on reimport. Unlock it to let a later import replace it. Failed or cancelled imports leave the last palette intact.
+Select a swatch to compare black and white text. The higher WCAG luminance ratio is suggested; either option below 4.5:1 is flagged for normal text. This is a check on two solid colours, not a whole-photo readability, subject-overlap or system appearance check. Suggestions do not change text in the scene. Adjusting a colour turns on **Keep for the next picture** for that slot. Turn it off to let a later import replace it. Failed or cancelled imports leave the last palette intact.
 
 ## Scene editor integration
 
-Present inside a `NavigationStack`. Only the explicit **Use palette in draft** action returns five distinct sRGB values, sorted by decreasing relative luminance for `WallpaperPalette`. Cancel does not invoke the callback. The editor remains responsible for saving or discarding its draft.
+Present inside a `NavigationStack`. Only the explicit **Use these colours** action returns five distinct sRGB values, sorted by decreasing relative luminance for `WallpaperPalette`. Cancel does not invoke the callback. The editor remains responsible for saving or discarding its draft.
 
 ```swift
 .sheet(isPresented: $showPaletteLab) {

@@ -2,7 +2,7 @@
 
 Present `SceneTransferView()` as a destination inside the existing navigation stack. It needs no environment model, registration, entitlement or custom document type. Files uses the standard JSON type with the suggested name `Assay-scene-v1.json`.
 
-**Export:** choose one local scene, optionally enable **Include manual note content**, then **Review export**. The review shows the exact JSON bytes as literal text. **Export JSON to Files** writes that snapshot, not a later read of the library. Share the saved file from Files. Consent resets after preparing a review or switching scenes. The scene name is always shared: check it as well as notes for personal details.
+**Export:** choose one local scene, optionally turn on **Include placement notes**, then **Review export**. The review shows the exact JSON bytes as literal text. **Export to Files** writes that snapshot, not a later read of the library. Share the saved file from Files. Consent resets after preparing a review or switching scenes. The scene name is always shared: check it as well as notes for personal details.
 
 **Import:** choose a JSON file in Files, inspect the complete validated fields, then **Save as new scene** or cancel. Nothing is saved by previewing. Each save gets a new local UUID even if the name and contents already exist. No activation, merge, URL opening, script execution, asset fetching, or selection/undo changes. The reader accesses only the selected file, coordinates with its provider and reads at most 65,537 bytes to enforce the 64 KiB limit independently of file metadata.
 

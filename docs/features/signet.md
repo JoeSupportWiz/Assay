@@ -37,4 +37,4 @@ Choose an `.ipa` (or a zipped `.app`) and Signet reads it locally, with no Apple
 4. Try a non-ZIP renamed to `.ipa` (expect "This is not a ZIP archive") and a ZIP without Payload (expect the "does not look like an .ipa" message).
 
 ## Integration
-No `AppModel` changes are required. The view uses `.themedList()`, `.rowCard()`, `Tag`, `PrimaryButtonStyle` and `Haptics`, and expects to sit inside an existing `NavigationStack` (it uses `NavigationLink` with destination views and sets its own navigation title). It does not touch the device and does not use `model.activePlan`.
+No `AppModel` changes are required. The view is built from the [shared pieces](../DESIGN_SYSTEM.md) and expects to sit inside an existing `NavigationStack` (it uses `NavigationLink` with destination views and sets its own navigation title). It does not touch the device and does not use `model.activePlan`.
