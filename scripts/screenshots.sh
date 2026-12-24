@@ -172,6 +172,9 @@ if [[ "$SET" == all || "$SET" == states ]]; then
   shot "95-minis-reviewed"   light -uiDemo -route minis-report -minisReportPreview -state minis-reviewed
   shot "96-onboarding-engine" light -onboarding -state engine-step
   shot "97-locked"           light -uiDemo -state locked
+  shot "98-surfaces"         light -uiDemo -state surfaces
+  shot "98-surfaces-dark"    dark  -uiDemo -state surfaces
+  shot "98-surfaces-tinted"  dark  -uiDemo -state surfaces,surfaces-tinted
   shot "97-locked-dark"      dark  -uiDemo -state locked
 fi
 if [[ "$SET" == all || "$SET" == themes ]]; then

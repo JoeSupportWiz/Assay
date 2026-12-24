@@ -1,29 +1,5 @@
 import SwiftUI
 
-// MARK: - Fold mark (drawn from brand/svg/symbol.svg; vector, so always sharp)
-
-struct FoldMark: Shape {
-    func path(in r: CGRect) -> Path {
-        let scale = min(r.width / 50, r.height / 71.7)
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.midX + (x - 42) * scale, y: r.midY + (y - 41.35) * scale) }
-        var path = Path()
-        path.move(to: p(17, 25.5)); path.addQuadCurve(to: p(19.4, 21.4), control: p(17, 22.8))
-        path.addLine(to: p(42.5, 8.1)); path.addQuadCurve(to: p(47, 10.8), control: p(47, 5.5))
-        path.addLine(to: p(47, 24.2)); path.addLine(to: p(28.2, 35.1)); path.addQuadCurve(to: p(25.5, 39.7), control: p(25.5, 36.7))
-        path.addLine(to: p(25.5, 51.8)); path.addQuadCurve(to: p(23.1, 56), control: p(25.5, 54.6))
-        path.addLine(to: p(17, 59.5)); path.closeSubpath()
-        path.move(to: p(34, 34.8)); path.addQuadCurve(to: p(36.4, 30.7), control: p(34, 32.1))
-        path.addLine(to: p(62.6, 15.6)); path.addQuadCurve(to: p(67, 18.3), control: p(67, 13.1))
-        path.addLine(to: p(67, 44.4)); path.addQuadCurve(to: p(64.6, 48.5), control: p(67, 47.1))
-        path.addLine(to: p(38.4, 63.6)); path.addQuadCurve(to: p(34, 60.9), control: p(34, 66.1)); path.closeSubpath()
-        path.move(to: p(34, 57.4)); path.addLine(to: p(54.8, 45.4)); path.addQuadCurve(to: p(59.8, 45.7), control: p(57.4, 43.9))
-        path.addLine(to: p(67, 51)); path.addLine(to: p(67, 60.2)); path.addLine(to: p(41.8, 74.7))
-        path.addQuadCurve(to: p(37.4, 72), control: p(37.4, 77.2)); path.addLine(to: p(37.4, 61.8))
-        path.addQuadCurve(to: p(34, 57.4), control: p(37.4, 59.2)); path.closeSubpath()
-        return path
-    }
-}
-
 struct Wordmark: View {
     @Environment(\.theme) private var t
     var size: CGFloat = 22

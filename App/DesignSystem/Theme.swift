@@ -1,42 +1,5 @@
 import SwiftUI
 
-// MARK: - Colour helpers
-
-extension Color {
-    init(hex: UInt32, alpha: Double = 1) {
-        self.init(.sRGB,
-                  red: Double((hex >> 16) & 0xFF) / 255,
-                  green: Double((hex >> 8) & 0xFF) / 255,
-                  blue: Double(hex & 0xFF) / 255,
-                  opacity: alpha)
-    }
-}
-
-// MARK: - Palette (design spec §3)
-
-enum Palette {
-    static let lilac = Color(hex: 0xDCD1FF), lilacDeep = Color(hex: 0x7C5CFF)
-    static let sky = Color(hex: 0xC4E6FF), skyDeep = Color(hex: 0x2E9BFF)
-    static let mint = Color(hex: 0xBDF3D7), mintDeep = Color(hex: 0x38C98A)
-    static let butter = Color(hex: 0xFFE58A), butterDeep = Color(hex: 0xE9C24A)
-    static let peach = Color(hex: 0xFFD6BF), peachDeep = Color(hex: 0xFF7A3D)
-    static let ink = Color(hex: 0x111113)
-    static let paper = Color(hex: 0xF5F4F0)
-    static let destructive = Color(hex: 0xFF453A)
-    /// Switch track. Darker than mintDeep so the white knob stays visible (3.4:1).
-    static let on = Color(hex: 0x1E9E68)
-}
-
-enum ModuleHue: CaseIterable { case lilac, sky, mint, butter, peach
-    var tile: Color { switch self { case .lilac: Palette.lilac; case .sky: Palette.sky; case .mint: Palette.mint; case .butter: Palette.butter; case .peach: Palette.peach } }
-    var darkTile: Color { switch self { case .lilac: Color(hex: 0x241D45); case .sky: Color(hex: 0x10283D); case .mint: Color(hex: 0x0F3123); case .butter: Color(hex: 0x33290B); case .peach: Color(hex: 0x3A2216) } }
-    var deep: Color { switch self { case .lilac: Palette.lilacDeep; case .sky: Palette.skyDeep; case .mint: Palette.mintDeep; case .butter: Palette.butterDeep; case .peach: Palette.peachDeep } }
-    /// Between tile and deep: the middle sheet in the drawn artwork.
-    var mid: Color { switch self { case .lilac: Color(hex: 0xB7A2FF); case .sky: Color(hex: 0x8CCBFF); case .mint: Color(hex: 0x7FE0B1); case .butter: Color(hex: 0xF6CF52); case .peach: Color(hex: 0xFFB088) } }
-    /// The darkest step, for small marks drawn on the tile.
-    var shade: Color { switch self { case .lilac: Color(hex: 0x2B1B73); case .sky: Color(hex: 0x0B3A66); case .mint: Color(hex: 0x0C4A2E); case .butter: Color(hex: 0x5A3F00); case .peach: Color(hex: 0x6E2A08) } }
-}
-
 // MARK: - Themes (§3.4)
 
 enum ThemeID: String, CaseIterable, Identifiable, Codable {

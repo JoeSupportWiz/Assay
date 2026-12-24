@@ -8,7 +8,9 @@ struct AssayApp: App {
         WindowGroup {
             Group {
                 #if DEBUG
-                if AssayPreviewArguments.state("locked") { PrivacyCover(locked: true, active: true) } else { gate }
+                if AssayPreviewArguments.state("locked") { PrivacyCover(locked: true, active: true) }
+                else if AssayPreviewArguments.state("surfaces") { SurfaceBoard() }
+                else { gate }
                 #else
                 gate
                 #endif
