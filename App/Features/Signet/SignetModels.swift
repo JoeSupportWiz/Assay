@@ -35,6 +35,12 @@ struct SignetProfile: Hashable, Sendable {
         return Int((e.timeIntervalSince(now) / 86_400).rounded(.down))
     }
 
+    func expiryWords(now: Date = Date()) -> String {
+        guard let days = daysLeft(now: now) else { return "No expiry date" }
+        if days < 0 { return "Expired \((-days).of("day")) ago" }
+        return days == 0 ? "Less than a day left" : "\(days.of("day")) left"
+    }
+
     /// The App ID pattern with the team prefix removed, e.g. "com.example.app" or "com.example.*" or "*".
     var appIDPattern: String? {
         guard let full = applicationIdentifier else { return nil }
@@ -218,9 +224,8 @@ extension SignetInspection {
 
             // Expiry
             if let d = p.daysLeft(now: now) {
-                let text = d < 0 ? "Expired \((-d).of("day")) ago." : d == 0 ? "Less than a day left." : "\(d.of("day")) left."
                 let title = d < 0 ? "Profile has expired" : d <= 30 ? "Profile expires within 30 days" : "Profile is in date"
-                out.append(SignetCheck(title: title, detail: text, status: d < 0 ? .fail : (d <= 30 ? .warn : .pass), evidence: .observed))
+                out.append(SignetCheck(title: title, detail: p.expiryWords(now: now) + ".", status: d < 0 ? .fail : (d <= 30 ? .warn : .pass), evidence: .observed))
             } else {
                 out.append(SignetCheck(title: "Profile has no expiry date", detail: "No ExpirationDate in the profile.", status: .note, evidence: .unknown))
             }
@@ -398,7 +403,7 @@ enum SignetReceipt {
         df.dateFormat = "yyyy-MM-dd HH:mm 'UTC'"
         var s: [String] = []
         s.append("Signet build receipt")
-        if i.isDemo { s.append("DEMO DATA — not from a real file") }
+        if i.isDemo { s.append("DEMO DATA, not from a real file") }
         s.append("Generated: \(df.string(from: now))")
         s.append("")
         s.append("App ID: \(i.app.bundleID)")
@@ -413,11 +418,10 @@ enum SignetReceipt {
             s.append("- \(t.kind.rawValue): \(t.bundleID)")
             s.append("  Signed folder present: \(t.hasCodeSignature ? "yes" : "no")")
             if let p = t.profile {
-                let days = p.daysLeft(now: now).map { "\($0) days left" } ?? "no expiry"
-                let exp = p.expirationDate.map { df.string(from: $0) } ?? "Not available"
+                let expiry = p.expirationDate.map { df.string(from: $0) + ". " } ?? ""
                 let dev = p.provisionsAllDevices ? "all devices" : (p.deviceCount.map { "\($0) devices" } ?? "no device list")
                 s.append("  Profile: \(p.name) (\(p.kind.rawValue))")
-                s.append("  Expires: \(exp) — \(days)")
+                s.append("  Expires: \(expiry)\(p.expiryWords(now: now))")
                 s.append("  Devices: \(dev)")
             } else {
                 s.append("  Profile: none")

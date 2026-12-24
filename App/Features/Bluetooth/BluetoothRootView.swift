@@ -209,9 +209,9 @@ struct BluetoothRootView: View {
     }
 
     private func matches(_ p: BLEPeripheralInfo, _ q: String) -> Bool {
-        if p.displayName.lowercased().contains(q) || p.id.uuidString.lowercased().contains(q) { return true }
-        if p.serviceUUIDs.contains(where: { $0.lowercased().contains(q) || (BLEUUID.serviceName($0)?.lowercased().contains(q) ?? false) }) { return true }
-        return p.companyID.flatMap(BLECompany.name)?.lowercased().contains(q) == true
+        let services = p.serviceUUIDs.flatMap { [$0, BLEUUID.serviceName($0)] }
+        let maker = p.companyID.flatMap(BLECompany.name)
+        return ([p.displayName, p.id.uuidString, maker] + services).compactMap { $0 }.contains { $0.matches(typed: q) }
     }
 
     private func comes(_ a: BLEPeripheralInfo, before b: BLEPeripheralInfo) -> Bool {

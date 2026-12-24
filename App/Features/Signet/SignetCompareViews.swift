@@ -320,7 +320,7 @@ struct SignetExpiryView: View {
             SignetPinMark(number: number, tier: tier)
             VStack(alignment: .leading, spacing: 3) {
                 Text(profile.name).typeStyle(.headline).foregroundStyle(t.ink)
-                Text(profile.expiryWords).typeStyle(.body).foregroundStyle(t.ink)
+                Text(profile.expiryWords()).typeStyle(.body).foregroundStyle(t.ink)
                 if let date = profile.expirationDate {
                     Text(date.formatted(date: .long, time: .shortened)).typeStyle(.sub).foregroundStyle(t.ink2)
                 }

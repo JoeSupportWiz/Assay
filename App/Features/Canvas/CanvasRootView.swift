@@ -35,7 +35,7 @@ import UniformTypeIdentifiers
 
     private static let sample = Bundle.main.url(forResource: "AssayCanvasSample", withExtension: "zip")
     private var isSample: Bool { project != nil && project == Self.sample }
-    private var images: [String] { (index?.images ?? []).filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) } }
+    private var images: [String] { (index?.images ?? []).filter { search.isEmpty || $0.matches(typed: search) } }
     private var replaceable: Bool { selected.map { CanvasIndex.ext($0) == "png" } ?? false }
 
     var body: some View {

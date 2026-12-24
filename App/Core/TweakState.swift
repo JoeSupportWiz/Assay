@@ -67,7 +67,10 @@ final class TweakState {
     func filtered(osVersion: String) -> [Tweak] {
         TweakCatalog.all.filter { t in
             (category == nil || t.category == category) &&
-            (search.isEmpty || (t.title + " " + t.detail + " " + t.target.key).localizedCaseInsensitiveContains(search))
+            (search.isEmpty || matches(t))
         }
     }
+
+    /// Whether the search finds this setting, whatever category is chosen.
+    func matches(_ t: Tweak) -> Bool { (t.title + " " + t.detail + " " + t.target.key).matches(typed: search) }
 }

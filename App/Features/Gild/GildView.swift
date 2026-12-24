@@ -117,9 +117,7 @@ struct GildView: View {
 
     private var nothing: some View {
         let ts = model.tweaks
-        let elsewhere = ts.category == nil ? 0 : TweakCatalog.all.filter { tweak in
-            (tweak.title + " " + tweak.detail + " " + tweak.target.key).localizedCaseInsensitiveContains(ts.search)
-        }.count
+        let elsewhere = ts.category == nil ? 0 : TweakCatalog.all.filter(ts.matches).count
         return EmptyPlate("No match.", detail: elsewhere == 0 ? "No setting has “\(ts.search)” in its name, description or key."
                           : "Nothing under \(ts.category?.rawValue ?? "All") matches “\(ts.search)”, but \(elsewhere) in the whole catalogue \(elsewhere == 1 ? "does" : "do").") {
             if elsewhere > 0 { Button("Search everything") { withAnimation(Motion.settle) { ts.category = nil } }.buttonStyle(SmallButtonStyle()) }

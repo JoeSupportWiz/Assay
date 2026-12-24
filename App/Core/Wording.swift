@@ -18,3 +18,11 @@ extension Int {
     /// "1 file", "3 files"
     func of(_ noun: String, _ plural: String? = nil) -> String { self == 1 ? "1 \(noun)" : "\(formatted()) \(plural ?? noun + "s")" }
 }
+
+extension String {
+    /// Whether this has what someone typed in it. An apostrophe counts whichever way their keyboard draws it.
+    func matches(typed: String) -> Bool {
+        straightened.localizedCaseInsensitiveContains(typed.straightened)
+    }
+    private var straightened: String { replacingOccurrences(of: "’", with: "'") }
+}

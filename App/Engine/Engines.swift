@@ -56,7 +56,7 @@ struct OnDeviceEngine: DeviceEngine {
     }
     func read(_ key: PrefKey) async -> PlistValue? { nil }
     func write(_ key: PrefKey, _ value: PlistValue?) async -> WriteResult {
-        WriteResult(outcome: .failed, note: "Engine not set up yet — nothing was written")
+        WriteResult(outcome: .failed, note: "Assay can’t write iPhone settings directly. Nothing was written.")
     }
     func check() async -> [Finding] { await standardCheck(snapshot: await snapshot()) }
     func snapshot() async -> DeviceSnapshot {
@@ -78,7 +78,7 @@ struct MacCompanionEngine: DeviceEngine {
     }
     func read(_ key: PrefKey) async -> PlistValue? { nil }
     func write(_ key: PrefKey, _ value: PlistValue?) async -> WriteResult {
-        WriteResult(outcome: .failed, note: "Mac not connected — nothing was written")
+        WriteResult(outcome: .failed, note: "Your Mac isn’t connected. Nothing was written.")
     }
     func check() async -> [Finding] { await standardCheck(snapshot: await snapshot()) }
     func snapshot() async -> DeviceSnapshot {

@@ -278,7 +278,7 @@ enum AIError: LocalizedError {
         case .emptyReply:
             return "The provider answered with no text. Try again or choose another model."
         case .malformed:
-            return "The provider's answer was not in the expected format."
+            return "The provider’s answer was not in the expected format."
         case .blocked:
             return "The provider declined to answer this request."
         case .rejected(let c):

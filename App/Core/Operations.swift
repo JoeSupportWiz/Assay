@@ -311,7 +311,7 @@ final class ReceiptStore {
                             .init(change: ch("Lock Screen footnote", sb, "LockScreenFootnote", nil, .string("Joe's iPhone"), .caution), outcome: .verified, note: nil)]),
             Receipt(id: 211, date: now.addingTimeInterval(-27 * 3600), title: "Restore after update", kind: .tweak, engine: .demo, dryRun: false,
                     items: [.init(change: ch("Status bar archive", sb, "SBStatusBarOverrides", nil, .string("reset"), .caution, known: false), outcome: .unverified,
-                                  note: "1 key couldn't be captured, so it can't be undone")]),
+                                  note: "1 key couldn’t be captured, so it can’t be undone")]),
             Receipt(id: 210, date: now.addingTimeInterval(-28 * 3600), title: "Fix: authentication line", kind: .fix, engine: .demo, dryRun: true,
                     items: [.init(change: ch("Turn off authentication line", sb, "SBShowAuthenticationEngineeringUI", .bool(true), nil, .reversible), outcome: .simulated, note: nil)]),
         ]

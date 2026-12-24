@@ -237,7 +237,7 @@ enum SignetDemo {
             frameworks: ["DemoKit.framework", "DemoCrypto.framework"],
             privacyTrackingDeclared: false,
             notes: ["Demo data. Nothing here came from a real file.",
-                    "Binary entitlements not read. The profile's allowed entitlements are shown; what the binary requests is Unknown."],
+                    "Binary entitlements not read. The profile’s allowed entitlements are shown; what the binary requests is Unknown."],
             isDemo: true)
     }
 }

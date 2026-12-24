@@ -360,7 +360,7 @@ private struct SignetTargetRow: View {
     private func state(_ problems: Int, _ warnings: Int) -> String {
         let found = problems > 0 ? problems.of("problem") : warnings > 0 ? "\(warnings) to look at" : "No problems"
         guard let profile = target.profile else { return problems > 0 ? "\(found), no profile" : "No profile" }
-        return "\(found). \(profile.expiryWords)"
+        return "\(found). \(profile.expiryWords())"
     }
 }
 
@@ -409,7 +409,7 @@ struct SignetTargetDetailView: View {
             Slab("Profile", demo: demo) {
                 Group {
                     SignetFactRow("Name", p.name, demo: demo)
-                    SignetFactRow("Expires", day(p.expirationDate).map { "\($0), \(p.expiryWords.loweredFirst)" }, demo: demo)
+                    SignetFactRow("Expires", day(p.expirationDate).map { "\($0), \(p.expiryWords().loweredFirst)" }, demo: demo)
                     SignetFactRow("Created", day(p.creationDate), demo: demo)
                     SignetFactRow("Type", p.kind.rawValue, source: .inferred)
                     SignetFactRow("Team", p.teamName, demo: demo)
@@ -629,14 +629,6 @@ extension [SignetCheck] {
 extension SignetCheckStatus {
     var kind: Notice.Kind {
         switch self { case .pass: .success; case .warn: .caution; case .fail: .problem; case .note: .info }
-    }
-}
-
-extension SignetProfile {
-    var expiryWords: String {
-        guard let days = daysLeft() else { return "No expiry date" }
-        if days < 0 { return "Expired \((-days).of("day")) ago" }
-        return days == 0 ? "Less than a day left" : "\(days.of("day")) left"
     }
 }
 

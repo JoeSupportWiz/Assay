@@ -16,7 +16,7 @@ enum AIPrivacyLabel: String, Equatable {
 
     var detail: String {
         switch self {
-        case .leavesPhone: return "Your messages are sent over the internet to a company's servers and handled under their terms."
+        case .leavesPhone: return "Your messages are sent over the internet to a company’s servers and handled under their terms."
         case .staysOnLAN: return "Your messages go to a device on your own network. They do not leave it unless that device forwards them."
         case .staysOnPhone: return "Your messages go to a server running on this phone. They are not sent anywhere else by Assay."
         }

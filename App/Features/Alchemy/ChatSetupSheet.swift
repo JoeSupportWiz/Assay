@@ -15,7 +15,7 @@ struct ChatSetupSheet: View {
         SheetPage {
             Page("With each question", second: ai.demoMode ? "In Demo, nothing is sent." : Self.summary(chat, snapshot: snapshot)) {
                 Slab("Who answers") {
-                    DemoToggle(detail: "Canned samples from Assay's own symptom list. No AI model is contacted and no key is needed.")
+                    DemoToggle(detail: "Canned samples from Assay’s own symptom list. No AI model is contacted and no key is needed.")
                     RowPush("AI settings", detail: provider) { AISettingsView() }
                 }
                 Slab("What goes along", note: ai.demoMode ? "Neither is used while Demo is on." : "The first time your words would leave the phone, you see exactly what is sent and confirm it.") {
@@ -25,7 +25,7 @@ struct ChatSetupSheet: View {
                             .typeStyle(.sub).foregroundStyle(t.ink2).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                NoteText("AI proposes, you approve. A change you choose to make goes through Assay's own review, where you can preview, apply and undo it.")
+                NoteText("AI proposes, you approve. A change you choose to make goes through Assay’s own review, where you can preview, apply and undo it.")
             }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
@@ -58,9 +58,9 @@ struct ChatSetupSheet: View {
     /// The state in one line, for the row that opens this sheet.
     static func summary(_ chat: AIChatModel, snapshot: DeviceSnapshot?) -> String {
         if chat.ai.demoMode { return "Demo is on, so nothing is sent." }
-        if !chat.includeContext { return "Assay's instructions. Nothing about your device." }
+        if !chat.includeContext { return "Assay’s instructions. Nothing about your device." }
         if snapshot == nil { return "Device context is on, but no device is connected." }
-        return "Assay's instructions, your model and iOS version."
+        return "Assay’s instructions, your model and iOS version."
     }
 }
 

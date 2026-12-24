@@ -83,7 +83,7 @@ enum AIDiagnosis {
 
     /// Turns the model's text into a validated result. Exposed for testing.
     static func interpret(_ raw: String, known: [Symptom] = Knowledge.symptoms) -> AIDiagnosisResult {
-        let fallback = "The assistant's answer could not be matched to a known symptom."
+        let fallback = "The assistant’s answer could not be matched to a known symptom."
         guard let json = firstJSONObject(in: raw),
               let data = json.data(using: .utf8),
               let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {

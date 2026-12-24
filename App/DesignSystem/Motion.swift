@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 import UIKit
 
@@ -16,7 +17,7 @@ enum Motion {
     private static var still: Bool { UIAccessibility.isReduceMotionEnabled }
 }
 
-enum Voice {
+@MainActor enum Voice {
     /// Has VoiceOver say how something went. It doesn't give way to whatever takes the focus next, which is often a sheet closing.
     static func say(_ words: String) {
         var line = AttributedString(words)

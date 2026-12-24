@@ -59,7 +59,7 @@ enum AIPrompts {
 // MARK: - Demo replies
 
 enum AIDemo {
-    static let label = "Demo reply: sample text from Assay's built-in knowledge list. No AI model was contacted."
+    static let label = "Demo reply: sample text from Assay’s built-in knowledge list. No AI model was contacted."
 
     /// Canned, clearly labelled. Uses Knowledge.symptoms so the sample is at least accurate to what Assay knows.
     static func reply(to text: String) -> String {
@@ -72,7 +72,7 @@ enum AIDemo {
             }
             return s
         }
-        return label + "\n\nI do not recognise that from Assay's list of known symptoms. In a real reply I would ask what you see, when it started and what you changed just before. I cannot change anything on your device."
+        return label + "\n\nI do not recognise that from Assay’s list of known symptoms. In a real reply I would ask what you see, when it started and what you changed just before. I cannot change anything on your device."
     }
 }
 
