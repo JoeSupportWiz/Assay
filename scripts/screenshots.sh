@@ -6,7 +6,7 @@
 #   states  what screens look like once something has happened, and the lower half of long pages
 #   themes  the other themes, and large text
 set -euo pipefail
-APP="$1"; OUT="$2"; SET="$SET"
+APP="$1"; OUT="$2"; SET="${ASSAY_CAPTURE_SET:-all}"
 BUNDLE=com.joesupportwiz.assay
 mkdir -p "$OUT"
 
