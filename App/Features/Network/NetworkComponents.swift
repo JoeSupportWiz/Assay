@@ -198,7 +198,8 @@ struct NetTests: View {
                 NetTimesResult(result: result, losses: probes.losses[key] ?? [])
             }
         }
-        .onChange(of: timing) { was, _ in if was, let result = probes.latency[key] { say(result.spoken) } }
+        // Focus is still on the button, and the answer appears below it.
+        .onChange(of: timing) { was, _ in if was, let result = probes.latency[key] { Voice.say(result.spoken) } }
     }
 
     private var certificate: some View {
@@ -221,14 +222,11 @@ struct NetTests: View {
         }
         .onChange(of: reading) { was, _ in
             guard was, let result = probes.cert[key] else { return }
-            guard let info = result.info else { return say("No certificate. \(result.error ?? "None was received.")") }
+            guard let info = result.info else { return Voice.say("No certificate. \(result.error ?? "None was received.")") }
             let found = NetCertDetails(info: info, chain: []).verdict
-            say([found.title, found.detail].compactMap { $0 }.joined(separator: ". "))
+            Voice.say([found.title, found.detail].compactMap { $0 }.joined(separator: ". "))
         }
     }
-
-    /// Focus is still on the button, and the answer appears below it.
-    private func say(_ words: String) { AccessibilityNotification.Announcement(words).post() }
 
     private func certificateNote(_ result: NetCertResult?) -> String? {
         guard let info = result?.info else { return nil }

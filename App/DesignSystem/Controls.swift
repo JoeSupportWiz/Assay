@@ -273,10 +273,11 @@ private struct Outcome: ViewModifier {
         content.id(spot).task(id: words) {
             // Coming back to the page is not news.
             guard said != words else { return }
-            said = words
-            AccessibilityNotification.Announcement(words).post()
             // It has its place on the page a moment after it appears.
             try? await Task.sleep(for: .milliseconds(80))
+            guard !Task.isCancelled else { return }
+            said = words
+            Voice.say(words)
             bringIntoView?(spot)
         }
     }

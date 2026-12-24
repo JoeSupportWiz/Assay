@@ -180,7 +180,7 @@ struct AlchemyRootView: View {
         var news: String?
         if let error = new.error, error != old.error { news = "No reply. " + error }
         else if new.count > old.count, chat.messages.last?.role == .assistant { news = "Alchemy replied." }
-        if let news { AccessibilityNotification.Announcement(news).post() }
+        if let news { Voice.say(news) }
     }
 
     // MARK: Screenshots

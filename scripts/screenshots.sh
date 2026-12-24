@@ -199,6 +199,12 @@ if [[ "$SET" == all || "$SET" == themes ]]; then
   shot "48-gild-large-text"   light -uiDemo -route gild
   shot "48-bluetooth-large-text" light -uiDemo -route bluetooth
   shot "48-signet-large-text" light -uiDemo -route signet
+  # The largest size of all, for the places where a button could be pushed off the screen.
+  xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
+  shot "49-locked-largest-text" light -uiDemo -state locked,lock-refused
+  shot "49-staged-largest-text" light -uiDemo -route gild-staged
+  WAIT=8 shot "49-result-largest-text" light -uiDemo -route fix:clock-941 -state fix-result
+  shot "49-more-largest-text" light -uiDemo -tab more -scroll 0.7
   xcrun simctl ui "$UDID" content_size large
 fi
 

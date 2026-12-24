@@ -482,7 +482,7 @@ struct FixSheet: View {
             }
             NoteText("Please keep Assay open. You can close this once it finishes.")
         }
-        .onChange(of: stage, initial: true) { _, now in AccessibilityNotification.Announcement(spoken(now)).post() }
+        .onChange(of: stage, initial: true) { _, now in Voice.say(spoken(now)) }
     }
     private func spoken(_ s: OperationRunner.Stage) -> String {
         switch s {

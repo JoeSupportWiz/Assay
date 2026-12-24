@@ -51,6 +51,9 @@ struct PrivacyCover: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var lock = AssayPrivacyLock.shared
     let locked: Bool, active: Bool
+    /// CI only: what a refused unlock says.
+    var sample: String?
+    private var note: String { sample ?? lock.note }
 
     var body: some View {
         let t = model.theme(for: scheme)
@@ -75,7 +78,7 @@ struct PrivacyCover: View {
                         Spacer(minLength: 24)
                     }
                     PageHeading("Assay is locked.", second: "Only you can open it.")
-                    if !lock.note.isEmpty { Slab { Notice(.info, "Still locked", detail: lock.note).outcome() }.padding(.top, 16) }
+                    if !note.isEmpty { Slab { Notice(.info, "Still locked", detail: note).outcome() }.padding(.top, 16) }
                 }
                 .padding(.horizontal, Metrics.margin).padding(.bottom, 12)
                 .frame(minHeight: space.size.height)

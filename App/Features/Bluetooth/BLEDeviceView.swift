@@ -39,7 +39,7 @@ struct BLEDeviceView: View {
                 if begun { withAnimation(still ? nil : Motion.settle) { proxy.scrollTo("link", anchor: .top) } }
             }
             .onChange(of: link) { _, now in
-                if now == .ready, !scanner.services.isEmpty { AccessibilityNotification.Announcement("Connected. \(scanner.services.count.of("service")).").post() }
+                if now == .ready, !scanner.services.isEmpty { Voice.say("Connected. \(scanner.services.count.of("service")).") }
             }
         }
         .pinned { if let d = device { action(d) } }
@@ -261,7 +261,7 @@ private struct BLECharacteristicRow: View {
             if !history.isEmpty || !info.descriptors.isEmpty { details }
         }
         .onChange(of: history.first?.date) { _, now in
-            if now != nil, let latest = history.first { AccessibilityNotification.Announcement("\(info.name ?? "Value"): \(latest.answer)").post() }
+            if now != nil, let latest = history.first { Voice.say("\(info.name ?? "Value"): \(latest.answer)") }
         }
     }
 

@@ -132,7 +132,7 @@ struct ToastHost: View {
                 .onTapGesture { model.toast = nil }
                 .accessibilityElement(children: .combine).accessibilityHint("Double-tap to dismiss.")
                 .task(id: toast.id) {
-                    AccessibilityNotification.Announcement([toast.title, toast.subtitle].compactMap { $0 }.joined(separator: ". ")).post()
+                    Voice.say([toast.title, toast.subtitle].compactMap { $0 }.joined(separator: ". "))
                     try? await Task.sleep(for: .seconds(4))
                     if model.toast?.id == toast.id { model.toast = nil }
                 }
