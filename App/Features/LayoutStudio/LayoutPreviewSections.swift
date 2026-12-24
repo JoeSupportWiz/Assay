@@ -1,60 +1,70 @@
 import SwiftUI
 
-/// Used in both the editor and snapshot review so they cannot disagree about placement.
-struct LayoutPreviewSections: View {
-    let recipe: LayoutRecipe
-    @ScaledMetric(relativeTo: .caption) private var cellHeight = 40.0
-    private let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 5), count: LayoutPlacement.columns)
+extension Theme {
+    /// Colours for a planned page. With a scene linked, its own colours are the wallpaper.
+    func page(_ wall: WallpaperPalette?) -> PageInk {
+        let art = art
+        var ink = PageInk(body: art.body, edge: .black.opacity(0.15), screen: Palette.sky, ink: Color(hex: 0x0A2740),
+                          icon: .white, iconInk: Palette.ink, line: .black.opacity(0.12), widget: .white, widgetInk: Palette.ink,
+                          next: Palette.butter, nextInk: Palette.ink, corner: art.corner, wall: wall?.hex ?? palette?.hex ?? [])
+        if isHomage {
+            ink.screen = .white; ink.icon = art.chip; ink.iconInk = art.chipInk
+            ink.widget = Color(hex: 0xF4F2E8); ink.line = cardBorder
+        }
+        return ink
+    }
+}
+
+/// The planned page, drawn the same way in the planner, the saved copy and the placement guide, so they cannot disagree.
+struct PageFigure: View {
+    @Environment(\.theme) private var t
+    let recipe: LayoutRecipe, width: CGFloat
+    var placed: Set<Int>? = nil, next: Int? = nil
+    init(_ recipe: LayoutRecipe, width: CGFloat, placed: Set<Int>? = nil, next: Int? = nil) { self.recipe = recipe; self.width = width; self.placed = placed; self.next = next }
 
     var body: some View {
-        let plan = LayoutPlacement(recipe)
-        Section {
-            LazyVGrid(columns: columns, spacing: 5) {
-                ForEach(plan.cells.indices, id: \.self) { i in
-                    tile(plan.cells[i])
-                        .frame(maxWidth: .infinity).frame(height: cellHeight)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Row \(i / LayoutPlacement.columns + 1), column \(i % LayoutPlacement.columns + 1): \(description(plan.cells[i]))")
-                }
-            }
-            .environment(\.layoutDirection, .leftToRight)
-            DisclosureGroup("App positions") {
-                ForEach(plan.cells.indices, id: \.self) { i in
-                    if case let .app(label) = plan.cells[i] {
-                        LabeledContent(label, value: "R\(i / LayoutPlacement.columns + 1) · C\(i % LayoutPlacement.columns + 1)")
-                    }
-                }
-            }
-        } header: { Text("Page preview · 4 × 6") } footer: {
-            Text("Dashed spaces stay clear for the wallpaper. Grid marks reserve one widget; dots are unused spaces.")
+        let plan = LayoutPlacement(recipe), size = PageDrawing.size, k = width / size.width
+        let ink = t.page(SceneLibraryStore.shared.state.scene(recipe.sceneID)?.appearance.palette)
+        Canvas { context, _ in
+            var g = context
+            g.scaleBy(x: k, y: k)
+            PageDrawing.draw(g, plan: plan, ink: ink, placed: placed, next: next, names: width >= 210)
         }
-        if !plan.unplaced.isEmpty {
-            Section {
-                ForEach(plan.unplaced.indices, id: \.self) { Text(plan.unplaced[$0]) }
-            } header: { Text("Unplaced (\(plan.unplaced.count))") } footer: {
-                Text("These labels do not fit on this page. They stay in your saved plan.")
+        .frame(width: width, height: size.height * k)
+        // Always left to right, like the page numbers in the list beside it.
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityChildren {
+            ForEach(plan.cells.indices, id: \.self) { index in
+                Text("\(LayoutPlacement.place(index)): \(describe(plan.cells[index]))")
             }
         }
     }
 
-    @ViewBuilder private func tile(_ cell: LayoutPlacement.Cell) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 7)
+    private func describe(_ cell: LayoutPlacement.Cell) -> String {
         switch cell {
-        case .app(let name):
-            shape.fill(Color.accentColor.opacity(0.16))
-                .overlay { Text(name).font(.caption.weight(.medium)).lineLimit(2).multilineTextAlignment(.center).padding(2) }
-        case .clear: shape.strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-        case .widget: shape.fill(.quaternary).overlay { Image(systemName: "square.grid.2x2.fill").foregroundStyle(.secondary) }
-        case .empty: Circle().fill(.secondary).frame(width: 4, height: 4)
+        case .app(let name): "App, \(name)"
+        case .clear: "Clear for wallpaper"
+        case .widget: "Reserved for widget"
+        case .empty: "Unused"
         }
     }
+}
 
-    private func description(_ cell: LayoutPlacement.Cell) -> String {
-        switch cell {
-        case .app(let name): return "App, \(name)"
-        case .clear: return "Clear for wallpaper"
-        case .widget: return "Reserved for widget"
-        case .empty: return "Unused"
+extension LayoutPlacement {
+    static func place(_ index: Int) -> String { "Row \(index / columns + 1), column \(index % columns + 1)" }
+    /// Every app with the cell it goes in.
+    var apps: [(cell: Int, name: String)] {
+        cells.enumerated().compactMap { index, cell in if case .app(let name) = cell { (index, name) } else { nil } }
+    }
+}
+
+/// Names that didn't fit, so nothing typed is lost without a word.
+struct UnplacedNote: View {
+    let recipe: LayoutRecipe
+    var body: some View {
+        let left = LayoutPlacement(recipe).unplaced
+        if !left.isEmpty {
+            Slab { Notice(.caution, left.count == 1 ? "1 app doesn’t fit" : "\(left.count) apps don’t fit", detail: "\(left.joined(separator: ", ")). They stay in your saved plan.") }
         }
     }
 }

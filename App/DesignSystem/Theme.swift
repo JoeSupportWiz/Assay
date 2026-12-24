@@ -136,6 +136,19 @@ extension Theme {
     }
 }
 
+extension ThemeID {
+    func theme(in scheme: ColorScheme, palette: WallpaperPalette) -> Theme {
+        switch self {
+        case .auto: scheme == .dark ? .dark : .light
+        case .light: .light
+        case .dark: .dark
+        case .millennium: .millennium
+        case .pinstripe: .pinstripe
+        case .wallpaper: .wallpaper(palette)
+        }
+    }
+}
+
 /// Five swatches sorted light → dark. Default: "Dusk".
 struct WallpaperPalette: Codable, Equatable {
     var hex: [UInt32]

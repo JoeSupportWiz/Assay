@@ -79,16 +79,7 @@ final class AppModel {
         }
     }
 
-    func theme(for scheme: ColorScheme) -> Theme {
-        switch themeID {
-        case .auto: scheme == .dark ? .dark : .light
-        case .light: .light
-        case .dark: .dark
-        case .millennium: .millennium
-        case .pinstripe: .pinstripe
-        case .wallpaper: .wallpaper(wallpaperPalette)
-        }
-    }
+    func theme(for scheme: ColorScheme) -> Theme { themeID.theme(in: scheme, palette: wallpaperPalette) }
 
     @MainActor func refresh() async {
         let g = engineGeneration, snap = await engine.snapshot()

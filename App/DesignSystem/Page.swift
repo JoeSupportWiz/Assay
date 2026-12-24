@@ -631,12 +631,15 @@ struct PinnedBar<Content: View>: View {
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         VStack(spacing: 8) { content }
-            .padding(.horizontal, Metrics.margin).padding(.top, 14).padding(.bottom, 10)
+            .padding(.horizontal, Metrics.margin).padding(.top, 12).padding(.bottom, 10)
             .frame(maxWidth: .infinity)
             .background {
-                LinearGradient(stops: [.init(color: t.bg.opacity(0), location: 0), .init(color: t.bg.opacity(0.94), location: 0.28), .init(color: t.bg, location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                // The fade ends where the bar's own words begin, so nothing shows through them.
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [t.bg.opacity(0), t.bg.opacity(0.97)], startPoint: .top, endPoint: .bottom).frame(height: 30)
+                    t.bg.opacity(0.97)
+                }
+                .padding(.top, -20).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
             }
     }
 }

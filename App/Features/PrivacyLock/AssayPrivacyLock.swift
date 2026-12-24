@@ -93,7 +93,7 @@ extension ThemeID {
 struct AssayPrivacyLockSettings: View {
     @ObservedObject private var lock = AssayPrivacyLock.shared
     var body: some View {
-        Page("Privacy lock", second: lock.enabled ? "Assay locks when you leave it." : "Off. Anyone holding this iPhone can open Assay.") {
+        Page("Privacy lock", second: lock.enabled ? "Assay locks when you leave it." : "Off. Assay opens for anyone.") {
             Slab(note: "Uses Face ID, Touch ID or your device passcode. Assay locks when backgrounded or relaunched. You will need working device authentication to turn this off.") {
                 RowAction("Assay lock", detail: lock.enabled ? "On" : "Off", glyph: .symbol(lock.enabled ? "lock" : "lock.open"), verb: lock.enabled ? "Turn off lock" : "Turn on lock") {
                     Task { await lock.authenticate(lock.enabled ? .disable : .enable) }

@@ -70,9 +70,9 @@ struct SignerPreflightView: View {
 
     private var files: some View {
         Slab(note: "No private key is needed. No .p12, keys, or passwords. Files are read here and not kept.") {
-            RowAction("Public certificate", detail: cert == nil ? "One .cer, or a certificate-only PEM. Up to 64 KiB." : "Read. Its details are below.",
+            RowAction("Public certificate", detail: cert == nil ? "A .cer, or a PEM with only certificates" : "Read. Its details are below.",
                       glyph: .symbol("checkmark.seal"), verb: cert == nil ? "Choose" : "Replace") { choose(.certificate) }.disabled(work != nil)
-            RowAction("Provisioning profiles", detail: profiles.isEmpty ? "Up to six .mobileprovision files, 2 MiB each." : "\(profiles.count.of("profile")) chosen.",
+            RowAction("Provisioning profiles", detail: profiles.isEmpty ? "One or more .mobileprovision files" : "\(profiles.count.of("profile")) chosen.",
                       glyph: .symbol("doc.text"), verb: profiles.isEmpty ? "Choose" : "Replace") { choose(.profiles) }.disabled(work != nil)
             if work != nil { WorkingRow("Reading locally…") }
             if let problem { Notice(.problem, "Not read", detail: problem) }

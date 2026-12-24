@@ -28,6 +28,9 @@ actor PaletteLabReader {
         return palette
     }
 
+    /// The picture itself, large enough to recognise beside its colours.
+    func preview(_ url: URL) throws -> CGImage { try StudioArtwork.readImage(url, pixels: 1000) }
+
     private struct EmptyImage: LocalizedError {
         var errorDescription: String? { "This image is fully transparent. Choose one with visible colours." }
     }

@@ -88,6 +88,17 @@ enum SceneDeck {
         MiniAssay.draw(face, ink: mini, reading: reading, greeting: greeting)
         pen.g.stroke(outline.applying(Fold.face()), with: .color(.black.opacity(0.18)), lineWidth: 0.8)
     }
+    /// The place where a scene would stand.
+    static func blank(_ context: GraphicsContext, ink: ArtInk, width: CGFloat, gap: CGFloat) {
+        let height = width / MiniAssay.size.width * MiniAssay.size.height, arm = width * 0.13
+        var pen = FoldPen(context, ink)
+        pen.g.translateBy(x: 1, y: 1 + width * 0.5 + gap * 2.5)
+        pen.ghost(.soft(0, 0, width, height, MiniAssay.radius * width / MiniAssay.size.width), width: 1.6)
+        var plus = Path()
+        plus.addLines([CGPoint(x: width / 2 - arm, y: height / 2), CGPoint(x: width / 2 + arm, y: height / 2)])
+        plus.move(to: CGPoint(x: width / 2, y: height / 2 - arm)); plus.addLine(to: CGPoint(x: width / 2, y: height / 2 + arm))
+        pen.g.stroke(plus.applying(Fold.face()), with: .color(ink.ink), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+    }
 }
 
 /// What a plan will change: that part of the phone, lifted off so it can be looked at.

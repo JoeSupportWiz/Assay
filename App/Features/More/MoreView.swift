@@ -52,7 +52,7 @@ struct MoreView: View {
 
     /// The current theme, as it looks on Home.
     private var appearanceArt: some View {
-        SceneFigure(theme: t, palette: model.wallpaperPalette, reading: DeviceReading(model.snapshot?.facts ?? []), greeting: model.greeting, width: 56, gap: model.themeID == .wallpaper ? 4 : 0)
+        SceneFigure(theme: t, sheets: t.deck, reading: DeviceReading(model.snapshot?.facts ?? []), greeting: model.greeting, width: 52, gap: 4)
     }
 }
 
@@ -88,13 +88,24 @@ struct AppearanceView: View {
     }
 
     private func choice(_ id: ThemeID) -> some View {
-        let selected = model.themeID == id
-        return Button {
-            guard !selected else { return }
+        ThemeChoice(id, palette: model.wallpaperPalette, selected: model.themeID == id) {
+            guard model.themeID != id else { return }
             model.themeID = id; Haptics.selection()
-        } label: {
+        }
+    }
+}
+
+/// A theme, shown as Assay wearing it.
+struct ThemeChoice: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var t
+    let id: ThemeID, palette: WallpaperPalette, selected: Bool, action: () -> Void
+    init(_ id: ThemeID, palette: WallpaperPalette, selected: Bool, action: @escaping () -> Void) { self.id = id; self.palette = palette; self.selected = selected; self.action = action }
+
+    var body: some View {
+        Button(action: action) {
             VStack(spacing: 9) {
-                preview(id)
+                preview
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(t.ink.opacity(0.16), lineWidth: 1) }
                     .padding(4)
@@ -111,16 +122,12 @@ struct AppearanceView: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
-    @ViewBuilder private func preview(_ id: ThemeID) -> some View {
-        switch id {
-        case .auto:
+    @ViewBuilder private var preview: some View {
+        if id == .auto {
             // Light on the left, dark on the right: whichever iOS is using.
             miniature(.light).overlay { miniature(.dark).mask(alignment: .trailing) { GeometryReader { Rectangle().frame(width: $0.size.width / 2).offset(x: $0.size.width / 2) } } }
-        case .light: miniature(.light)
-        case .dark: miniature(.dark)
-        case .millennium: miniature(.millennium)
-        case .pinstripe: miniature(.pinstripe)
-        case .wallpaper: miniature(.wallpaper(model.wallpaperPalette))
+        } else {
+            miniature(id.theme(in: .light, palette: palette))
         }
     }
     private func miniature(_ theme: Theme) -> ThemeMiniature {

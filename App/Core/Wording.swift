@@ -8,6 +8,8 @@ extension Date {
         if Calendar.current.isDateInYesterday(self) { return "Yesterday \(time)" }
         return formatted(date: .abbreviated, time: .shortened)
     }
+    /// The same, inside a sentence: "today 10:07".
+    var whenInline: String { Calendar.current.isDateInToday(self) || Calendar.current.isDateInYesterday(self) ? when.prefix(1).lowercased() + when.dropFirst() : when }
 }
 
 extension Int {

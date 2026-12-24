@@ -34,7 +34,12 @@ shot() { # name, appearance, args...
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
   sleep 4
-  xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null
+  # A cold simulator can still be showing the empty launch screen. That compresses to almost nothing, so look again.
+  for attempt in 1 2 3 4 5; do
+    xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null
+    [ "$(wc -c < "$OUT/$name.png")" -gt 90000 ] && break
+    sleep 4
+  done
   echo "  ✓ $name"
 }
 
