@@ -244,9 +244,11 @@ struct DeviceFigure: View {
     @Environment(\.theme) private var t
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.pageWidth) private var pageWidth
     let facts: [Fact]
     let open: Bool
-    var scale: CGFloat = 0.92
+    /// The names need about 125 pt beside the phone. What a wider screen has to spare goes to the drawing.
+    private var scale: CGFloat { min(1.1, 0.92 + max(0, pageWidth - 375) * 0.0028) }
 
     var body: some View {
         let notes = Note.all(facts), reading = DeviceReading(facts), amount: CGFloat = open ? 1 : 0
@@ -321,7 +323,7 @@ struct DeviceFigure: View {
                 let known = f.evidence != .unknown
                 notes.append(.init(part: .battery, title: known ? "Battery \(f.value)" : "Battery", detail: known ? fact("Charging state")?.value ?? "Level" : f.value, evidence: f.evidence))
             }
-            if let f = fact("Current wallpaper") { notes.append(.init(part: .wallpaper, title: "Wallpaper", detail: "Not shared", evidence: f.evidence)) }
+            if let f = fact("Wallpaper") { notes.append(.init(part: .wallpaper, title: "Wallpaper", detail: "Not shared", evidence: f.evidence)) }
             return notes
         }
     }

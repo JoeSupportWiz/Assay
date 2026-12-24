@@ -12,7 +12,7 @@ struct TweakDetailView: View {
     var body: some View {
         if let tweak = TweakCatalog.tweak(id) {
             let support = tweak.availability(osVersion: model.snapshot?.osVersion ?? "0")
-            Page(tweak.title, heading: false) {
+            Page("Setting", heading: false) {
                 VStack(alignment: .leading, spacing: 18) {
                     pictures(tweak)
                     VStack(alignment: .leading, spacing: 6) {
@@ -178,9 +178,13 @@ struct PresetView: View {
     var body: some View {
         if let preset = Preset.all.first(where: { $0.id == id }) {
             let left = preset.tweaks.filter { ts.effectiveValue($0) != $0.onValue }.count
-            Page(preset.title, second: preset.detail) {
-                Slab(note: "Staging changes nothing on the device. You review everything first.") {
-                    ForEach(preset.tweaks) { row($0) }
+            let staged = preset.tweaks.filter { ts.staged[$0.id] != nil && ts.effectiveValue($0) == $0.onValue }.count
+            Page(preset.title, second: left > 0 ? (staged > 0 ? "\(staged) of \(preset.tweaks.count) staged." : "Not staged.") : staged > 0 ? "Staged for review." : "Already set.") {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(preset.detail).typeStyle(.body).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true)
+                    Slab(note: "Staging changes nothing on the device. You review everything first.") {
+                        ForEach(preset.tweaks) { row($0) }
+                    }
                 }
                 HStack(spacing: 8) {
                     if model.engine.mode == .demo { DemoStamp() }

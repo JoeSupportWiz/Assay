@@ -214,7 +214,7 @@ struct BLEDeviceView: View {
                 Text(deviceID.uuidString).typeStyle(.monoSmall).foregroundStyle(t.ink2).textSelection(.enabled)
             }
             .fixedSize(horizontal: false, vertical: true)
-            if let d = device, !d.isDemo { LabeledContent("Last heard") { Text(d.lastSeen, format: .dateTime.hour().minute().second()).monospacedDigit() } }
+            if let d = device, !d.isDemo { ValueRow("Last heard", d.lastSeen.formatted(.dateTime.hour().minute().second())) }
         }
     }
 
@@ -372,10 +372,9 @@ struct BLEWriteSheet: View {
 
     var body: some View {
         SheetPage {
-            Page("Write to \(device)", second: "\(characteristic.name ?? "Unknown characteristic").") {
+            Page("Write a value", second: "To \(device).") {
                 Slab {
                     Notice(.caution, "Writing changes something on the other device", detail: "Assay cannot tell what a value does. Only write values you understand.")
-                    if characteristic.isDemo { HStack(spacing: 8) { Text("Demo device: nothing is sent").typeStyle(.body).foregroundStyle(t.ink); DemoStamp() } }
                     if !writable { Text("This characteristic does not support writing, so the controls are switched off.").typeStyle(.body).foregroundStyle(t.ink) }
                 }
                 value
@@ -384,7 +383,8 @@ struct BLEWriteSheet: View {
                     Slab { Toggle("I understand and want to send these bytes", isOn: $confirmed).disabled(!writable || bytes == nil || sent) }
                 }
                 Slab("Where it goes") {
-                    ValueRow("Characteristic", BLEUUID.display(characteristic.uuid), mono: true)
+                    ValueRow("Characteristic", characteristic.name ?? "Unknown")
+                    ValueRow("Its UUID", BLEUUID.display(characteristic.uuid), mono: true)
                     ValueRow("Method", characteristic.properties.write ? "Write with response" : characteristic.properties.writeNoResponse ? "Write without response" : "Not supported")
                 }
             }
@@ -419,7 +419,10 @@ struct BLEWriteSheet: View {
     /// The point of the sheet: exactly what leaves the phone.
     private var outgoing: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(sent ? "Bytes in this write" : "Bytes that will be sent").typeStyle(.sub).foregroundStyle(t.heroInk2).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 8) {
+                Text(sent ? "Bytes in this write" : "Bytes that will be sent").typeStyle(.sub).foregroundStyle(t.heroInk2).accessibilityAddTraits(.isHeader)
+                if characteristic.isDemo { DemoStamp(onDark: true) }
+            }
             switch result {
             case .success(let d):
                 Text(BLEHex.string(d)).font(d.count <= 16 ? Font.system(.title2, design: .monospaced).weight(.semibold) : t.font(.mono))
@@ -435,7 +438,7 @@ struct BLEWriteSheet: View {
     }
 
     private var confirmation: String {
-        if characteristic.isDemo { return "They stay on this phone." }
+        if characteristic.isDemo { return "A demo device, so they stay on this phone." }
         return characteristic.properties.write ? "The device answers whether it accepted them." : "The device does not confirm this kind of write."
     }
 

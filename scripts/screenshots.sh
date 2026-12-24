@@ -6,9 +6,12 @@
 #   states  what screens look like once something has happened, and the lower half of long pages
 #   themes  the other themes, and large text
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
+# A page that comes out empty is named at the end and fails the run. Its picture is kept.
 set -euo pipefail
 APP="$1"; OUT="$2"; SET="${ASSAY_CAPTURE_SET:-all}"
 BUNDLE=com.joesupportwiz.assay
+HERE=$(cd "$(dirname "$0")" && pwd)
+EMPTY=""
 mkdir -p "$OUT"
 
 RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]]; print(r[-1]["identifier"])')
@@ -41,21 +44,26 @@ print(found[-1] if sys.argv[1] == "usual" else found[0])' "$1")
   done
 }
 
+snap() { xcrun simctl io "$UDID" screenshot "$1" >/dev/null; }
+check() { python3 "$HERE/capture_check.py" "$@"; }
+
 shot() { # name, appearance, args...
-  local name="$1" look="$2"; shift 2
+  local name="$1" look="$2" now="$OUT/$1.png" before="$OUT/.before.png"; shift 2
   # The app remembers its theme between launches, so every shot names one.
   [[ " $* " == *" -theme "* ]] || set -- "$@" -theme auto
   xcrun simctl ui "$UDID" appearance "$look"
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
   sleep "${WAIT:-4}"
-  # A cold simulator can still be showing the empty launch screen. That compresses to almost nothing, so look again.
+  # Done once two pictures in a row are the same and show something. A cold simulator can still be on the empty launch screen.
+  # A page with a running clock never rests, so it gets a few tries and keeps the last one.
+  snap "$now"
   for attempt in 1 2 3 4 5; do
-    xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null
-    [ "$(wc -c < "$OUT/$name.png")" -gt 90000 ] && break
-    sleep 4
+    mv "$now" "$before"; sleep 0.7; snap "$now"
+    if check empty "$now"; then sleep 3; elif check same "$before" "$now"; then break; fi
   done
-  echo "  ✓ $name"
+  rm -f "$before"
+  if check empty "$now"; then EMPTY="$EMPTY $name"; echo "  ✗ $name is empty"; else echo "  ✓ $name"; fi
 }
 
 if [[ "$SET" == sizes ]]; then
@@ -229,6 +237,7 @@ if [[ "$SET" == all || "$SET" == themes ]]; then
     shot "47-receipt-$theme" "$look" -uiDemo -route receipt:213 -theme "$theme"
     shot "47-bluetooth-$theme" "$look" -uiDemo -route bluetooth -theme "$theme"
     shot "47-signet-$theme"  "$look" -uiDemo -route signet -theme "$theme"
+    shot "47-clock-$theme"   "$look" -uiDemo -route display-check -state clock-result -theme "$theme"
   done
   xcrun simctl ui "$UDID" content_size accessibility-extra-large
   shot "48-home-large-text"   light -uiDemo -tab home -state checked
@@ -242,7 +251,10 @@ if [[ "$SET" == all || "$SET" == themes ]]; then
   xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
   shot "49-locked-largest-text" light -uiDemo -state locked,lock-refused
   shot "49-staged-largest-text" light -uiDemo -route gild-staged
+  shot "49-review-largest-text" light -uiDemo -route fix:clock-941 -scroll 0.4
   WAIT=8 shot "49-result-largest-text" light -uiDemo -route fix:clock-941 -state fix-result
+  shot "49-receipt-largest-text" light -uiDemo -route receipt:213 -scroll 1
+  shot "49-clock-largest-text" light -uiDemo -route display-check -state clock-result
   shot "49-more-largest-text" light -uiDemo -tab more -scroll 0.7
   xcrun simctl ui "$UDID" content_size large
 fi
@@ -277,3 +289,4 @@ for title, names in groups.items():
 (out / "README.md").write_text(text)
 PY
 echo "Done: $(ls "$OUT"/*.png | wc -l) screenshots"
+if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi

@@ -157,7 +157,7 @@ struct Preset: Identifiable, Hashable {
                tweakIDs: ["SBHideLowPowerAlerts", "SBNeverBreadcrumb"]),
         Preset(id: "recording", title: "Screen recording", detail: "Touch dots on, for tutorials. Turn it off afterwards.",
                tweakIDs: ["BKDigitizerVisualizeTouches"]),
-        Preset(id: "desk", title: "Desk mode", detail: "Screen stays awake on the charger; Lock Screen stays on longer.",
+        Preset(id: "desk", title: "Desk mode", detail: "The screen stays awake on the charger, and the Lock Screen stays on longer.",
                tweakIDs: ["SBDontDimOrLockOnAC", "SBMinimumLockscreenIdleTime"]),
     ]
 }

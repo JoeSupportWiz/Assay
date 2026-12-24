@@ -17,7 +17,6 @@ enum ScenePalettes {
 /// A scene being made. The deck at the top wears every choice as it is made; Assay itself doesn't change.
 @MainActor struct SceneEditorView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var t
     @Environment(\.dynamicTypeSize) private var typeSize
     let initial: SavedScene
@@ -25,6 +24,7 @@ enum ScenePalettes {
     @State private var draft: SavedScene
     @State private var problem = ""
     @State private var leaving = false
+    @State private var finished = false
     @FocusState private var naming: Bool
 
     init(initial: SavedScene, creating: Bool) {
@@ -50,22 +50,23 @@ enum ScenePalettes {
                 notes
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if draft == initial { dismiss() } else { leaving = true } } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if draft == initial { finished = true } else { leaving = true } } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        do { try SceneLibraryStore.shared.save(draft, creating: creating); dismiss() }
+                        do { try SceneLibraryStore.shared.save(draft, creating: creating); finished = true }
                         catch { problem = error.localizedDescription }
                     }
                     .disabled(unnamed)
                 }
             }
             .confirmationDialog(creating ? "Discard this scene?" : "Discard your changes?", isPresented: $leaving, titleVisibility: .visible) {
-                Button("Discard", role: .destructive) { dismiss() }
+                Button("Discard", role: .destructive) { finished = true }
                 Button("Keep editing", role: .cancel) { }
             }
             .sceneProblem($problem)
         }
         .interactiveDismissDisabled(draft != initial)
+        .leaves(when: finished)
     }
 
     // MARK: The scene so far

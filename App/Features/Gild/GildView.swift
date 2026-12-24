@@ -228,6 +228,8 @@ struct SettingSwitch: View {
                     Text(staged ? "Change" : "Set").typeStyle(.sub).fontWeight(.semibold)
                     Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                 }
+                // One short word: whatever stands beside it makes room.
+                .fixedSize()
                 .foregroundStyle(staged ? t.accentInk : t.ink)
                 .padding(.horizontal, 12).frame(minHeight: 32)
                 .background { t.pill.fill((staged ? t.accentInk : t.ink).opacity(0.1)) }
@@ -266,7 +268,11 @@ struct ReviewBar: View {
         line {
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(ts.stagedCount) staged").typeStyle(.headline).foregroundStyle(t.heroInk).monospacedDigit()
-                Tag(style: ts.stagedTier.tag, text: "Highest: \(ts.stagedTier.title)", colour: t.heroInk2)
+                // Without the first word if they don't fit on one line.
+                ViewThatFits(in: .horizontal) {
+                    Tag(style: ts.stagedTier.tag, text: "Highest: \(ts.stagedTier.title)", colour: t.heroInk2)
+                    Tag(style: ts.stagedTier.tag, text: ts.stagedTier.title, colour: t.heroInk2)
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine).accessibilityLabel("\(ts.stagedCount.of("change")) staged. Highest risk: \(ts.stagedTier.title)")

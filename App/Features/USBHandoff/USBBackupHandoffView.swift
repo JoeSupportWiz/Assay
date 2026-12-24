@@ -115,7 +115,7 @@ import UniformTypeIdentifiers
         return Slab {
             HandoffStep("Save the request to Files", place: "On this iPhone", saved == true ? .passed : .current,
                         text: "Choose On My iPhone, then touch and hold the saved JSON in Files and choose Share, AirDrop. Or save it in a folder you share with your Mac.") {
-                Text("Made \(pending.created.when)").typeStyle(.note).foregroundStyle(t.ink2).monospacedDigit()
+                Text("Made \(pending.created.whenInline)").typeStyle(.note).foregroundStyle(t.ink2).monospacedDigit()
                 if saved != false { Button(saved == true ? "Save it again" : "Save request to Files") { export(pending) }.buttonStyle(SmallButtonStyle()) }
                 if let message, message.place == .request { notice(message) }
             }
@@ -141,7 +141,7 @@ import UniformTypeIdentifiers
                         Text(span(receipt)).typeStyle(.sub).foregroundStyle(t.ink2).monospacedDigit()
                     }
                     .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                    HStack(alignment: .top, spacing: 6) {
+                    HallmarkRow {
                         tool(receipt)
                         Hallmark(shape: .cut, sign: .symbol(receipt.manifestVerified ? "checkmark" : "questionmark"), caption: receipt.manifestVerified ? "Fresh manifest" : "Manifest not verified", finish: receipt.manifestVerified ? .ink : .open)
                         Hallmark(shape: .arch, sign: .symbol("arrow.uturn.backward"), caption: "Restore not tested", finish: .open)

@@ -370,7 +370,7 @@ struct FixSheet: View {
                 ToolbarItem(placement: .cancellationAction) { if receipt == nil, !running { Button("Cancel") { dismiss() } } }
                 ToolbarItem(placement: .confirmationAction) { if receipt != nil { Button("Done") { dismiss() } } }
             }
-            .pinned { bar }
+            .pinned(docked: saved.map(asks) == true && !typeSize.isAccessibilitySize) { bar }
         }
         .interactiveDismissDisabled(running)
         .task {

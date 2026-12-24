@@ -3,7 +3,7 @@ import SwiftUI
 /// The same helper as the one distributed with this build. It is shared only when the owner taps.
 struct MacBackupToolsView: View {
     @Environment(\.theme) private var t
-    @Environment(\.dismiss) private var dismiss
+    @State private var finished = false
     private let zip = Bundle.main.url(forResource: "Assay-USB-Backup-Mac", withExtension: "zip")
 
     var body: some View {
@@ -18,7 +18,7 @@ struct MacBackupToolsView: View {
                 MacStep(3, "Connect this iPhone by USB", "Approve Trust if prompted.")
                 MacStep(4, "Open Assay USB Backup.command", "Choose the request and confirm the backup there. The backup stays on the Mac; send only the result JSON back to Assay.")
             }
-            Slab { Button { dismiss() } label: { RowLabel("Back to the backup request", glyph: .symbol("externaldrive")) } }
+            Slab { Button { finished = true } label: { RowLabel("Back to the backup request", glyph: .symbol("externaldrive")) } }
         }
         .pinned {
             if let zip {
@@ -28,6 +28,7 @@ struct MacBackupToolsView: View {
                 Text("The helper is missing from this build.").typeStyle(.sub).foregroundStyle(t.ink2)
             }
         }
+        .leaves(when: finished)
     }
 
     /// What arrives on the Mac, with the one file to open picked out.

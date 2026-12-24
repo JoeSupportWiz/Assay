@@ -182,7 +182,7 @@ private struct TeamProfileDocument: FileDocument {
                     Text(grant.name).typeStyle(.title).foregroundStyle(t.ink)
                 }
                 .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                HStack(alignment: .top, spacing: 6) {
+                HallmarkRow {
                     Hallmark(shape: .shield, sign: .symbol("checkmark"), caption: "Returned by Apple", finish: .verified)
                     Hallmark(shape: .arch, sign: .symbol("square.and.arrow.down"), caption: "Not installed", finish: .open)
                     Hallmark(shape: .cut, sign: .symbol("signature"), caption: "Nothing signed", finish: .open)

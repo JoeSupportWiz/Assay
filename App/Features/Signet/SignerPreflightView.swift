@@ -86,8 +86,7 @@ struct SignerPreflightView: View {
             ValueRow(SignerPreflightRules.expiry(cert.expires, asOf: asOf) == .no ? "Expired" : "Expires", cert.expires.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Unknown")
             VStack(alignment: .leading, spacing: 3) {
                 Text("SHA-256 of the full DER").typeStyle(.note).foregroundStyle(t.ink2)
-                Text(cert.digest.map { String(format: "%02x", $0) }.joined()).typeStyle(.monoSmall).foregroundStyle(t.ink)
-                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                Fingerprint(cert.digest.map { String(format: "%02x", $0) }.joined())
             }
         }
     }
@@ -168,7 +167,7 @@ private struct ProfileAnswers: View {
             case .failure(let error):
                 Notice(.problem, "This file couldn’t be read", detail: "\(error.rawValue) Profile checks: Unknown.").outcome()
             case .success(let claims):
-                HStack(alignment: .top, spacing: 6) {
+                HallmarkRow {
                     mark(SignerPreflightRules.membership(cert?.digest, in: claims.certificates), "Includes the certificate", "Certificate not in it", cert == nil ? "No certificate chosen" : "Certificate unknown")
                     mark(SignerPreflightRules.expiry(claims.expires, asOf: asOf), "Not expired", "Expired", "Expiry unknown")
                     mark(SignerPreflightRules.target(target, allowedBy: claims.pattern), "Allows the target", "Not for this target", target == nil ? "Target not checked" : "Target unknown")

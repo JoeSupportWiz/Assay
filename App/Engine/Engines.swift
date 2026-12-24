@@ -39,7 +39,7 @@ struct DemoEngine: DeviceEngine {
                         Fact(label: "Model", value: "iPhone17,1", evidence: .observed, source: "Demo"),
                         Fact(label: "iOS", value: "26.1 (23B85)", evidence: .observed, source: "Demo"),
                         Fact(label: "Status bar override", value: override ? "Present" : "None", evidence: override ? .inferred(82) : .observed, source: "Demo"),
-                        Fact(label: "Current wallpaper", value: "Not shared with apps", evidence: .unknown, source: "iOS privacy"),
+                        Fact(label: "Wallpaper", value: "Not shared with apps", evidence: .unknown, source: "iOS privacy"),
                        ],
                        healthScore: nil, backup: nil)
     }

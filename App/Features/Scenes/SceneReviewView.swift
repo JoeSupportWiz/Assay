@@ -4,7 +4,6 @@ import SwiftUI
 @MainActor struct SceneReviewView: View {
     let sceneID: UUID
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var t
     @Environment(\.dynamicTypeSize) private var typeSize
     private let library = SceneLibraryStore.shared
@@ -17,8 +16,11 @@ import SwiftUI
     @State private var offerLinked = false
     /// Stays on screen while the page closes after a delete.
     @State private var removed: SavedScene?
+    @State private var finished = false
 
-    var body: some View {
+    var body: some View { page.leaves(when: finished) }
+
+    @ViewBuilder private var page: some View {
         if let scene = library.state.scene(sceneID) ?? removed {
             let before = SceneAppearance(model: model)
             let active = library.state.selectedID == scene.id && before == scene.appearance
@@ -32,7 +34,7 @@ import SwiftUI
                         .confirmationDialog("Delete \(scene.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button("Delete scene", role: .destructive) {
                                 removed = scene
-                                do { try library.delete(sceneID); dismiss() } catch { removed = nil; problem = error.localizedDescription }
+                                do { try library.delete(sceneID); finished = true } catch { removed = nil; problem = error.localizedDescription }
                             }
                             Button("Cancel", role: .cancel) { }
                         } message: { Text("This removes the saved scene and its notes. Your current appearance won’t change.") }
@@ -41,7 +43,7 @@ import SwiftUI
             .toolbar { ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = scene } } }
             .pinned(when: !active) {
                 Button("Activate scene") {
-                    do { try library.activate(scene, reviewedFrom: before, on: model); if linked != nil { offerLinked = true } else { dismiss() } }
+                    do { try library.activate(scene, reviewedFrom: before, on: model); if linked != nil { offerLinked = true } else { finished = true } }
                     catch { problem = error.localizedDescription }
                 }
                 .buttonStyle(PrimaryButtonStyle())
@@ -66,7 +68,7 @@ import SwiftUI
         } else {
             Page("Scene", heading: false) {
                 EmptyPlate("This scene is gone.", detail: "It was deleted from the library. Your current appearance hasn’t changed.") {
-                    Button("Back to Scenes") { dismiss() }.buttonStyle(SmallButtonStyle())
+                    Button("Back to Scenes") { finished = true }.buttonStyle(SmallButtonStyle())
                 }
             }
         }

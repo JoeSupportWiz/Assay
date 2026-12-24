@@ -174,11 +174,23 @@ struct StampShape: Shape {
     }
 }
 
+/// Struck marks side by side, or as a list once the text is too large for them to share a line.
+struct HallmarkRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 6))
+        layout { content }
+    }
+}
+
 /// One struck mark with its caption. `open` marks are dashed: that thing was not checked or not done.
 struct Hallmark: View {
     enum Sign { case symbol(String), text(String) }
     enum Finish { case ink, verified, caution, warning, open }
     @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
     let shape: StampShape
     let sign: Sign
     let caption: String
@@ -205,7 +217,9 @@ struct Hallmark: View {
     }
 
     var body: some View {
-        VStack(spacing: 6) {
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 6))
+        layout {
             ZStack {
                 shape.fill(fill)
                 if case .open = finish { shape.stroke(t.ink2, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2.6])) }
@@ -217,9 +231,9 @@ struct Hallmark: View {
             .foregroundStyle(signInk)
             .frame(width: size, height: size)
             Text(caption).typeStyle(.caption).fontWeight(.medium).foregroundStyle(t.ink2)
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(large ? .leading : .center).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: large ? .leading : .center)
         .accessibilityElement(children: .ignore).accessibilityLabel(caption)
     }
 }

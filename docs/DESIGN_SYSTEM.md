@@ -15,7 +15,7 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 1. One thing gets the top of the page and the most room: a picture of the setting, the signal on a ruler, the receipt, the two clock readings.
 2. At most one featured surface, for the page's own answer. Many pages need none.
 3. Rows sit in slabs with hairlines between them. Never a card inside a card.
-4. The main action is pinned above the tab bar and names what happens. When it can't be used, the reason stands beside it. When there is nothing to do, there is no bar.
+4. Rows fade out under the clock, under the navigation bar and above the main action. That action is pinned above the tab bar and names what happens. When it can't be used, the reason stands beside it. When there is nothing to do, there is no bar.
 5. A result appears next to the thing that caused it. Mark it with `.outcome()`: VoiceOver reads it out, and the page scrolls to it if it landed out of sight.
 6. An empty page says what goes there and offers the one action that fills it.
 
@@ -29,11 +29,13 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 | `RowLink`, `RowPush`, `RowAction`, `ValueRow`, `ChoiceRow`, `FieldRow`, `PickerRow`, `StepRow`, `Notice`, `WorkingRow` | The rows. Plain `Toggle` and `DisclosureGroup` pick up the same style |
 | `PictureLine { … }` | A picture beside its words, or above them once the text is too large to share the line |
 | `EmptyPlate` | An empty state with its one action |
-| `.pinned(when:) { … }` | The main action. Use `when:` to take it away. Branching around the page instead rebuilds it, which drops the keyboard and the scroll position |
+| `.pinned(when:, docked:) { … }` | The main action. Use `when:` to take it away. Branching around the page instead rebuilds it, which drops the keyboard and the scroll position. `docked` is for a bar that asks a question: a hairline ends the page above it |
+| `.leaves(when: done)` | Closing a page or sheet from code. Don't read `dismiss` in a pushed page: if the page also holds links, iOS can redraw it for ever and it never appears |
 | `PrimaryButtonStyle`, `SecondaryButtonStyle`, `SmallButtonStyle(tone:)`, `CardButtonStyle`, `ChipStyle` in a `ChipRow` | Buttons |
 | `.featureSurface()`, `.workSurface()`, `.tileSurface(hue)`, `.accentSurface()`, `.slabSurface()` | Ink with the offset sheet; the person's own picture on that sheet; a module's colour; butter for work in progress; plain paper |
 | `EvidenceMark`, `RiskMark`, `ValuePill`, `Tag`, `DemoStamp` | How Assay knows, how risky it is, what a value is. Each always has its word. A tick is only for something that was read back or verified |
-| `Slip` | A receipt, or a report on its way to being one. Dashed until it has happened |
+| `Slip`, with a `SlipHead` and a `HallmarkRow` of `Hallmark`s | A receipt, or a report on its way to being one. Dashed until it has happened. The head and the marks stack once the text is large |
+| `Fingerprint` | A long digest in groups of eight, copied by touching and holding |
 | `SettingPicture`, `SymptomPicture`, `ToolArt`, `ArtTile`, `SceneFigure`, `PageFigure` | The drawings. Enlarge them with `scale:` or a frame |
 | `.typeStyle(role)`, `.figureStyle(size)` | All text. Both follow Dynamic Type |
 

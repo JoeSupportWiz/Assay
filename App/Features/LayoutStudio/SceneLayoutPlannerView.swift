@@ -167,10 +167,10 @@ private struct PlannerBar: ViewModifier {
 }
 
 @MainActor private struct LayoutSnapshotReview: View {
-    @Environment(\.dismiss) private var dismiss
     let snapshot: LayoutSnapshot
     let restore: () -> Void
     @State private var confirming = false
+    @State private var restored = false
 
     var body: some View {
         Page(snapshot.recipe.title, second: "Saved \(snapshot.savedAt.whenInline).") {
@@ -184,12 +184,13 @@ private struct PlannerBar: ViewModifier {
                 }
                 RowAction("Restore as draft", detail: "Replaces what is in the planner", verb: "Restore") { confirming = true }
                     .confirmationDialog("Replace the current draft?", isPresented: $confirming, titleVisibility: .visible) {
-                        Button("Replace draft") { restore(); dismiss() }
+                        Button("Replace draft") { restore(); restored = true }
                         Button("Cancel", role: .cancel) { }
                     } message: { Text("Saved copies stay unchanged.") }
             }
         }
         .pinned { NavigationLink("Place it on your iPhone") { PlacementWalkthrough(snapshot: snapshot) }.buttonStyle(PrimaryButtonStyle()) }
+        .leaves(when: restored)
     }
 
     private var sceneLabel: String {

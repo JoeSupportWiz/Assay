@@ -69,6 +69,7 @@ jobs:
           swiftc -parse-as-library App/Features/CrashReview/CrashReview.swift tests/crash-review/Fixture.swift -o "$RUNNER_TEMP/crash-fixture"
           "$RUNNER_TEMP/crash-fixture"
           python3 scripts/check-fold-assets.py
+          python3 -m unittest discover -s tests/capture-check
           sh tests/supporter/run.sh
           swiftc -parse-as-library App/Features/Signet/SignetBinaryEvidence.swift tests/macho/Fixture.swift -o "$RUNNER_TEMP/mach-check"
           "$RUNNER_TEMP/mach-check"
@@ -92,13 +93,15 @@ jobs:
           grep -q 'BUILD SUCCEEDED' build/build.log || { echo '::group::compile errors'; grep -E 'error:' build/build.log | sort -u | head -80; echo '::endgroup::'; exit 1; }
 
       - name: Render screens
+        id: render
         env:
           ASSAY_CAPTURE_SET: ${{ inputs.capture_set }}
         if: inputs.mode == 'screenshots'
         run: bash scripts/screenshots.sh build/dd/Build/Products/Debug-iphonesimulator/Assay.app docs/app-screens
 
       - uses: actions/upload-artifact@v4
-        if: inputs.mode == 'screenshots'
+        # A page that came out empty fails the run. Its picture is still worth having.
+        if: ${{ !cancelled() && (steps.render.outcome == 'success' || steps.render.outcome == 'failure') }}
         with:
           name: Assay-screens
           path: docs/app-screens

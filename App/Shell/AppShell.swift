@@ -25,6 +25,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @State private var statusBar: CGFloat = 0
+    @State private var width: CGFloat = 375
 
     var body: some View {
         let theme = model.theme(for: scheme)
@@ -33,7 +34,9 @@ struct RootView: View {
             ToastHost()
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { statusBar = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .environment(\.statusBarHeight, statusBar)
+        .environment(\.pageWidth, width)
         .environment(\.theme, theme)
         .tint(theme.accentColor)
         .preferredColorScheme(model.themeID.scheme)

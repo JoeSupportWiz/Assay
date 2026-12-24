@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Everything that travels with a question, in one place: who answers, what is said about this iPhone, and Assay's own instructions.
 struct ChatSetupSheet: View {
-    @Environment(\.dismiss) private var dismiss
+    @State private var finished = false
     @Environment(\.theme) private var t
     let chat: AIChatModel
     let snapshot: DeviceSnapshot?
@@ -27,8 +27,9 @@ struct ChatSetupSheet: View {
                 }
                 NoteText("AI proposes, you approve. A change you choose to make goes through Assay’s own review, where you can preview, apply and undo it.")
             }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { finished = true } } }
         }
+        .leaves(when: finished)
     }
 
     private var provider: String {

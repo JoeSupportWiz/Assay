@@ -11,7 +11,7 @@ struct MoreView: View {
 
     var body: some View {
         @Bindable var model = model
-        Page("More", second: "\(model.engineMode?.title ?? "No engine chosen"), \(model.themeID.title.lowercased()) theme.", root: true) {
+        Page("More", second: "\(model.engineMode?.title ?? "No engine chosen"), \(look).", root: true) {
             let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.gap, alignment: .top), count: typeSize >= .xxLarge ? 1 : 2)
             LazyVGrid(columns: columns, spacing: Metrics.gap) {
                 NavigationLink(value: MoreRoute.appearance) { tile("Appearance", model.themeID.title, hue: .sky) { appearanceArt } }
@@ -48,6 +48,15 @@ struct MoreView: View {
         }
         .padding(.vertical, 16).frame(maxWidth: .infinity, alignment: .leading)
         .tileSurface(hue).accessibilityElement(children: .combine)
+    }
+
+    private var look: String {
+        switch model.themeID {
+        case .auto: "follows iOS"
+        case .light, .dark: model.themeID.title.lowercased() + " theme"
+        case .millennium, .pinstripe: model.themeID.title + " theme"
+        case .wallpaper: model.themeID.title
+        }
     }
 
     /// The current theme, as it looks on Home.
@@ -99,10 +108,13 @@ struct AppearanceView: View {
 struct ThemeChoice: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
     let id: ThemeID, palette: WallpaperPalette, selected: Bool, action: () -> Void
     init(_ id: ThemeID, palette: WallpaperPalette, selected: Bool, action: @escaping () -> Void) { self.id = id; self.palette = palette; self.selected = selected; self.action = action }
 
     var body: some View {
+        // One line, so a long name doesn't leave a gap under the others. It may reach a little past its picture, and then gets smaller.
+        let single = typeSize <= .xLarge
         Button(action: action) {
             VStack(spacing: 9) {
                 preview
@@ -114,6 +126,7 @@ struct ThemeChoice: View {
                     if selected { Image(systemName: "checkmark").font(.footnote.weight(.bold)) }
                     Text(id.title).typeStyle(.sub).fontWeight(selected ? .semibold : .regular)
                 }
+                .lineLimit(single ? 1 : nil).minimumScaleFactor(single ? 0.75 : 1).padding(.horizontal, single ? -8 : 0)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).foregroundStyle(t.ink)
             }
         }

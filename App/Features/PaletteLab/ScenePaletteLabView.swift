@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 /// Five colours out of a picture, laid out as paint chips to check and change before a scene uses them.
 @MainActor struct ScenePaletteLabView: View {
     @Environment(\.theme) private var t
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let current: WallpaperPalette
     let onUse: (WallpaperPalette) -> Void
     @State private var picking = false
@@ -14,6 +14,7 @@ import UniformTypeIdentifiers
     @State private var selected = 0
     /// Only for this page. It is never written anywhere.
     @State private var picture: CGImage?
+    @State private var used = false
 
     init(current: WallpaperPalette, onUse: @escaping (WallpaperPalette) -> Void) { self.current = current; self.onUse = onUse }
 
@@ -23,12 +24,24 @@ import UniformTypeIdentifiers
 
     var body: some View {
         Page("Palette Lab", second: slots.isEmpty ? "Five colours from a picture." : "Lightest first.") {
-            if let picture {
-                Image(decorative: picture, scale: 1).resizable().scaledToFit().workSurface(radius: 16).frame(maxWidth: .infinity, maxHeight: 220, alignment: .leading)
-            }
+            // An upright picture leaves room beside it for the colours that came out of it.
+            let beside = picture.map { $0.height > $0.width } == true && !typeSize.isAccessibilitySize
+            if let picture, !beside { print(picture).frame(maxWidth: .infinity, maxHeight: 220, alignment: .leading) }
             if let problem { Slab { Notice(.problem, "No colours taken", detail: problem).outcome() } }
             if slots.indices.contains(selected) {
-                chips
+                VStack(alignment: .leading, spacing: 10) {
+                    if let picture, beside {
+                        HStack(alignment: .top, spacing: 16) {
+                            print(picture)
+                            VStack(spacing: 6) { ForEach(order, id: \.self) { chip($0, sideways: true) } }
+                        }
+                        .frame(height: 248)
+                    } else {
+                        HStack(alignment: .top, spacing: 6) { ForEach(order, id: \.self) { chip($0, sideways: false) } }
+                    }
+                    NoteText("Pull one out to check or change it. Derived tones fill gaps when a picture has fewer than five distinct colours.")
+                }
+                .animation(Motion.settle, value: selected)
                 ChipEditor(swatch: $slots[selected]).id(selected)
             } else {
                 Slab("In the draft now", note: "Colours from a picture replace these in the draft. The scene is saved separately.") { SwatchCard(current, height: 64) }
@@ -39,8 +52,9 @@ import UniformTypeIdentifiers
         .animation(Motion.settle, value: slots)
         .toolbar { ToolbarItem(placement: .primaryAction) { if !slots.isEmpty { Button("New picture", systemImage: "photo") { picking = true } } } }
         .modifier(PaletteBar(ready: !slots.isEmpty, reading: pending != nil, distinct: distinct, pick: { picking = true }, use: {
-            onUse(WallpaperPalette(hex: order.map { slots[$0].hex })); dismiss()
+            onUse(WallpaperPalette(hex: order.map { slots[$0].hex })); used = true
         }))
+        .leaves(when: used)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.jpeg, .png, .heic]) { result in
             do { pending = try result.get(); problem = nil }
             catch { if (error as NSError).code != NSUserCancelledError { problem = error.localizedDescription } }
@@ -67,28 +81,28 @@ import UniformTypeIdentifiers
         do { try data.write(to: copy); pending = copy } catch { }
     }
 
-    /// The chosen chip is pulled out of the row.
-    private var chips: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 6) {
-                ForEach(order, id: \.self) { index in
-                    let swatch = slots[index], on = index == selected
-                    let shape = RoundedRectangle(cornerRadius: min(t.tileRadius, 14), style: .continuous)
-                    Button { selected = index; Haptics.selection() } label: {
-                        shape.fill(Color(hex: swatch.hex)).overlay { shape.strokeBorder(t.ink.opacity(0.18), lineWidth: 1) }
-                            .overlay(alignment: .bottom) {
-                                if swatch.locked { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(PaletteLabCore.suggestsBlack(on: swatch.hex) ? Color.black : .white).padding(.bottom, 12) }
-                            }
-                            .frame(height: 128).padding(.top, on ? 14 : 0).padding(.bottom, on ? 0 : 14)
+    private func print(_ picture: CGImage) -> some View { Image(decorative: picture, scale: 1).resizable().scaledToFit().workSurface(radius: 16) }
+
+    /// One colour as a paint chip. The chosen one is pulled out of the pile: down from a row, sideways from a stack.
+    private func chip(_ index: Int, sideways: Bool) -> some View {
+        let swatch = slots[index], on = index == selected, hex = String(format: "#%06X", swatch.hex)
+        let shape = RoundedRectangle(cornerRadius: min(t.tileRadius, sideways ? 11 : 14), style: .continuous)
+        return Button { selected = index; Haptics.selection() } label: {
+            shape.fill(Color(hex: swatch.hex)).overlay { shape.strokeBorder(t.ink.opacity(0.18), lineWidth: 1) }
+                .overlay(alignment: sideways ? .leading : .bottom) {
+                    HStack(spacing: 7) {
+                        if sideways { Text(hex).typeStyle(.monoSmall).lineLimit(1) }
+                        if swatch.locked { Image(systemName: "lock.fill").font(.footnote) }
                     }
-                    .buttonStyle(CardButtonStyle())
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(String(format: "#%06X", swatch.hex)).accessibilityValue(swatch.origin.rawValue + (swatch.locked ? ", locked" : ""))
-                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    .foregroundStyle(PaletteLabCore.suggestsBlack(on: swatch.hex) ? Color.black : .white).padding(sideways ? .leading : .bottom, 12)
                 }
-            }
-            NoteText("Pull one out to check or change it. Derived tones fill gaps when a picture has fewer than five distinct colours.")
+                .frame(height: sideways ? nil : 128)
+                .padding(sideways ? .trailing : .top, on == sideways ? 0 : 14).padding(.bottom, sideways || on ? 0 : 14)
         }
+        .buttonStyle(CardButtonStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(hex).accessibilityValue(swatch.origin.rawValue + (swatch.locked ? ", locked" : ""))
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 }
 

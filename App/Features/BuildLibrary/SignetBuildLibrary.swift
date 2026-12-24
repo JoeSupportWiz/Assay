@@ -111,7 +111,7 @@ struct SignetBuildLibrary: View {
                     Text("With \(v.parts.of("extension")), unsigned").typeStyle(.sub).foregroundStyle(t.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                HStack(alignment: .top, spacing: 6) {
+                HallmarkRow {
                     Hallmark(shape: .shield, sign: .symbol("gearshape"), caption: "GitHub workflow", finish: .verified)
                     Hallmark(shape: .arch, sign: .symbol("arrow.triangle.branch"), caption: "Source revision", finish: .verified)
                     Hallmark(shape: .cut, sign: .symbol("checkmark"), caption: "SHA-256", finish: .verified)
@@ -127,7 +127,7 @@ struct SignetBuildLibrary: View {
     private func digest(_ name: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(name).typeStyle(.note).foregroundStyle(t.ink2)
-            Text(value).typeStyle(.monoSmall).foregroundStyle(t.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Fingerprint(value)
         }
     }
 

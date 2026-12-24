@@ -152,9 +152,8 @@ struct AssayToggleStyle: ToggleStyle {
                     configuration.label.typeStyle(.body).foregroundStyle(t.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                 }
-                // From iOS 26 the system switch draws the label it was given even when labels are hidden, so it is given none.
                 Toggle(isOn: configuration.$isOn) { EmptyView() }
-                    .toggleStyle(SwitchToggleStyle(tint: Palette.on)).labeledContentStyle(.automatic).labelsHidden().fixedSize()
+                    .toggleStyle(SwitchToggleStyle(tint: Palette.on)).labelsHidden().fixedSize()
             }
             .accessibilityRepresentation { Toggle(configuration).toggleStyle(.switch) }
         }

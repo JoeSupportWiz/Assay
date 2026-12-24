@@ -49,6 +49,25 @@ struct SlipShape: Shape {
     }
 }
 
+/// Who printed the slip, and what it is called.
+struct SlipHead: View {
+    @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let name: String, demo: Bool
+    init(_ name: String, demo: Bool) { self.name = name; self.demo = demo }
+    var body: some View {
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            FoldMark().fill(t.ink).frame(width: 15, height: 21).accessibilityHidden(true)
+            if !large { Spacer(minLength: 0) }
+            if demo { DemoStamp() }
+            Text(name).typeStyle(.headline).monospacedDigit().foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// One operation, printed. The stub at the bottom is the way back: it tears off once it has been used,
 /// and it is never printed when there is no way back.
 struct Slip<Content: View, Stub: View>: View {

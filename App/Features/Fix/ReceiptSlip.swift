@@ -29,6 +29,7 @@ extension Theme {
 /// One change, before and after, with the name of the setting behind it.
 struct ChangeLines: View {
     @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
     let change: Change
     /// False when the page already carries the change's name.
     var named = true
@@ -42,17 +43,14 @@ struct ChangeLines: View {
                     if item == nil { Tag(style: change.tier.tag) }
                 }
             }
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 7) {
-                GridRow {
-                    Text("Before").typeStyle(.sub).foregroundStyle(t.ink2)
-                    if !change.beforeKnown { ValuePill("unknown", .unknown) }
-                    else if let before = change.before { ValuePill(before.display, .present) }
-                    else { ValuePill("not set", .absent) }
-                }
-                GridRow {
-                    Text(item == nil || item?.outcome == .simulated ? "After" : item?.outcome == .verified ? "Read back" : "Asked for").typeStyle(.sub).foregroundStyle(t.ink2)
-                    if let after = change.after { ValuePill(after.display, .present) }
-                    else { ViewThatFits(in: .horizontal) { HStack(spacing: 8) { removed; hint }; VStack(alignment: .leading, spacing: 4) { removed; hint } } }
+            if typeSize.isAccessibilitySize {
+                // Each value stands under its name, so neither has to break.
+                VStack(alignment: .leading, spacing: 4) { name("Before"); before }
+                VStack(alignment: .leading, spacing: 4) { name(outcome); after }
+            } else {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 7) {
+                    GridRow { name("Before"); before }
+                    GridRow { name(outcome); after }
                 }
             }
             if let item { OutcomeLine(item: item) }
@@ -63,6 +61,17 @@ struct ChangeLines: View {
         .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
     }
 
+    private func name(_ text: String) -> some View { Text(text).typeStyle(.sub).foregroundStyle(t.ink2) }
+    private var outcome: String { item == nil || item?.outcome == .simulated ? "After" : item?.outcome == .verified ? "Read back" : "Asked for" }
+    @ViewBuilder private var before: some View {
+        if !change.beforeKnown { ValuePill("unknown", .unknown) }
+        else if let value = change.before { ValuePill(value.display, .present) }
+        else { ValuePill("not set", .absent) }
+    }
+    @ViewBuilder private var after: some View {
+        if let value = change.after { ValuePill(value.display, .present) }
+        else { ViewThatFits(in: .horizontal) { HStack(spacing: 8) { removed; hint }; VStack(alignment: .leading, spacing: 4) { removed; hint } } }
+    }
     private var removed: some View { ValuePill("removed", .absent) }
     private var hint: some View { Text("iOS uses its default").typeStyle(.note).foregroundStyle(t.ink2) }
     private var spoken: String {
@@ -119,12 +128,7 @@ struct ReceiptSlip: View {
 
     private var head: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                FoldMark().fill(t.ink).frame(width: 15, height: 21).accessibilityHidden(true)
-                Spacer(minLength: 0)
-                if r.engine == .demo { DemoStamp() }
-                Text(model.receipts.receipts.contains { $0.id == r.id } ? "Receipt #\(r.id)" : "Not saved").typeStyle(.headline).monospacedDigit().foregroundStyle(t.ink)
-            }
+            SlipHead(model.receipts.receipts.contains { $0.id == r.id } ? "Receipt #\(r.id)" : "Not saved", demo: r.engine == .demo)
             VStack(alignment: .leading, spacing: 3) {
                 Text(r.title).typeStyle(.sub).foregroundStyle(t.ink2)
                 Text(r.headline).typeStyle(.title).foregroundStyle(t.ink)
@@ -137,7 +141,7 @@ struct ReceiptSlip: View {
 
     /// What was established, struck like the marks on silver. A dashed one was not checked.
     private var marks: some View {
-        HStack(alignment: .top, spacing: 6) {
+        HallmarkRow {
             Hallmark(shape: .shield, sign: .text("\(r.items.count)"), caption: r.items.count == 1 ? "change" : "changes")
             Hallmark(shape: .arch, sign: .symbol("tray.and.arrow.down"), caption: known ? (r.dryRun ? "Read first" : "Saved first") : "Not saved", finish: known ? .verified : .open)
             proof

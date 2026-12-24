@@ -121,29 +121,33 @@ private struct CrashPage: View {
     }
 }
 
-/// Every thread in the report as a line. The one that crashed is cut short.
+/// Every thread in the report as a line: a few lie across the card, many stand side by side. The one that crashed is cut short.
 private struct ThreadStrip: View {
     @Environment(\.theme) private var t
     let total: Int, stopped: Int?
     private var shown: Int { min(total, 48) }
 
     var body: some View {
+        let few = shown <= 8
         VStack(alignment: .leading, spacing: 8) {
             Canvas { context, size in
-                let pitch = min(14, size.width / CGFloat(shown)), width = max(1.5, min(3, pitch * 0.34))
+                let long = few ? size.width : size.height, pitch = few ? size.height / CGFloat(shown) : min(24, size.width / CGFloat(shown))
+                let width = max(1.5, min(3, pitch * 0.34)), quiet = GraphicsContext.Shading.color(t.heroInk.opacity(0.34))
                 for index in 0..<shown {
-                    let x = pitch * (CGFloat(index) + 0.5), hit = index + 1 == stopped
-                    var line = Path()
-                    line.move(to: CGPoint(x: x, y: 0)); line.addLine(to: CGPoint(x: x, y: hit ? size.height * 0.52 : size.height))
-                    context.stroke(line, with: .color(hit ? t.heroArt.sheet : t.heroInk.opacity(0.34)), style: StrokeStyle(lineWidth: hit ? width + 1.5 : width, lineCap: .round))
-                    if hit {
-                        var rest = Path()
-                        rest.move(to: CGPoint(x: x, y: size.height * 0.68)); rest.addLine(to: CGPoint(x: x, y: size.height))
-                        context.stroke(rest, with: .color(t.heroInk.opacity(0.34)), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [1, width * 2.4]))
+                    let across = pitch * (CGFloat(index) + 0.5), hit = index + 1 == stopped
+                    func line(_ from: CGFloat, _ to: CGFloat) -> Path {
+                        var path = Path()
+                        path.move(to: few ? CGPoint(x: from, y: across) : CGPoint(x: across, y: from))
+                        path.addLine(to: few ? CGPoint(x: to, y: across) : CGPoint(x: across, y: to))
+                        return path
                     }
+                    // Round ends stay inside the drawing.
+                    let end = long - 3
+                    context.stroke(line(3, hit ? long * 0.52 : end), with: hit ? .color(t.heroArt.sheet) : quiet, style: StrokeStyle(lineWidth: hit ? width + 1.5 : width, lineCap: .round))
+                    if hit { context.stroke(line(long * (few ? 0.58 : 0.68), end), with: quiet, style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [1, width * 2.4])) }
                 }
             }
-            .frame(height: 54).accessibilityHidden(true)
+            .frame(height: few ? CGFloat(shown) * 13 : 54).accessibilityHidden(true)
             Text(words).typeStyle(.sub).foregroundStyle(t.heroInk2).fixedSize(horizontal: false, vertical: true)
         }
     }

@@ -158,7 +158,7 @@ enum LocalFacts {
             f.append(Fact(label: "Free storage", value: ByteCountFormatter.string(fromByteCount: free, countStyle: .file), evidence: .observed, source: "URLResourceValues"))
         }
         f.append(Fact(label: "Uptime", value: uptime(), evidence: .observed, source: "ProcessInfo"))
-        f.append(Fact(label: "Current wallpaper", value: "Not shared with apps", evidence: .unknown, source: "iOS privacy"))
+        f.append(Fact(label: "Wallpaper", value: "Not shared with apps", evidence: .unknown, source: "iOS privacy"))
         return f
     }
 

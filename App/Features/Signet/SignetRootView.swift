@@ -128,7 +128,6 @@ struct SignetRootView: View {
         } else if let err = store.errorText {
             Slab(note: store.current.map { "Below is still \($0.app.name)." }) {
                 Notice(.problem, "File not inspected", detail: err).outcome()
-                if store.current == nil { Button("Choose another file") { showImporter = true } }
             }
         }
     }
@@ -586,6 +585,21 @@ struct SignetCodeText: View {
             if c == "." || c == "/" || c == "-" || c == "_" { out.append("\u{200B}") }
         }
         return out
+    }
+}
+
+/// A long hexadecimal digest in groups of eight, so two of them can be compared by eye and no line ends in a made-up hyphen.
+struct Fingerprint: View {
+    @Environment(\.theme) private var t
+    let hex: String
+    init(_ hex: String) { self.hex = hex }
+
+    var body: some View {
+        Text(stride(from: 0, to: hex.count, by: 8).map { hex.dropFirst($0).prefix(8) }.joined(separator: " "))
+            .typeStyle(.monoSmall).foregroundStyle(t.ink).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(hex).contentShape(Rectangle())
+            // Selecting the text would copy the spaces too.
+            .contextMenu { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = hex } }
     }
 }
 

@@ -75,9 +75,12 @@ enum PageDrawing {
         let x = o.x + (cell.width - side) / 2, y = o.y + (names ? 2 : (cell.height - side) / 2)
         let tile = Path.soft(x, y, side, side, 8.6 * ink.corner)
         let onWall = ink.text(at: CGPoint(x: x + side / 2, y: y + side / 2))
+        // The one to place now stands out, as far as the name under it allows.
+        let grow: CGFloat = names ? 1.8 : 3.5
         if next {
-            g.fill(.soft(x - 3.5, y - 3.5, side + 7, side + 7, 11.5 * ink.corner), ink.next)
-            g.stroke(.soft(x - 3.5, y - 3.5, side + 7, side + 7, 11.5 * ink.corner), with: .color(ink.nextInk), lineWidth: 1.6)
+            let raised = Path.soft(x - grow, y - grow, side + grow * 2, side + grow * 2, (8.6 + grow) * ink.corner)
+            g.fill(raised, ink.next)
+            g.stroke(raised, with: .color(ink.nextInk), lineWidth: 1.6)
         } else if placed {
             g.fill(tile, ink.icon)
             g.stroke(tile, with: .color(ink.line), lineWidth: 0.8)
@@ -86,6 +89,6 @@ enum PageDrawing {
         }
         let letter = next ? ink.nextInk : placed ? ink.iconInk : onWall
         if let first = name.first { g.write(String(first).uppercased(), 15, .semibold, letter, at: CGPoint(x: x + side / 2, y: y + side / 2)) }
-        if names { g.write(name.count > 9 ? name.prefix(8) + "…" : name, 7.6, .medium, ink.text(at: CGPoint(x: o.x + cell.width / 2, y: y + side + 7)), at: CGPoint(x: o.x + cell.width / 2, y: y + side + 7)) }
+        if names { g.write(name.count > 9 ? name.prefix(8) + "…" : name, 7.6, next ? .bold : .medium, ink.text(at: CGPoint(x: o.x + cell.width / 2, y: y + side + 7)), at: CGPoint(x: o.x + cell.width / 2, y: y + side + 7)) }
     }
 }

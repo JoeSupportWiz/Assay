@@ -109,12 +109,7 @@ struct MinisReviewView: View {
     private var slip: some View {
         Slip(tail: .none, draft: ready == nil) {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 8) {
-                    FoldMark().fill(t.ink).frame(width: 15, height: 21).accessibilityHidden(true)
-                    Spacer(minLength: 8)
-                    if mode == .demo { DemoStamp() }
-                    Text("For Minis").typeStyle(.headline).foregroundStyle(t.ink)
-                }
+                SlipHead("For Minis", demo: mode == .demo)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(ready != nil ? "Reviewed by you" : current != nil ? "Read it before it goes" : "What it will hold").typeStyle(.section).foregroundStyle(t.ink)
                     Text(sourceName + ". " + limits).typeStyle(.sub).foregroundStyle(t.ink2)

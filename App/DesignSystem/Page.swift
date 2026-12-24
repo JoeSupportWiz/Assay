@@ -24,7 +24,10 @@ struct Page<Content: View>: View {
     private let heading: Bool
     private let desk: CGFloat
     private let content: Content
-    @State private var scrolled = false
+    @State private var under = AssayPreviewArguments.scroll == nil ? Under.heading : .page
+
+    /// What has reached the navigation bar.
+    private enum Under { case heading, field, page }
 
     /// - Parameters:
     ///   - hue: gives the page the module's own colour behind its heading.
@@ -41,7 +44,7 @@ struct Page<Content: View>: View {
     private var reach: CGFloat { hue.flatMap { t.field($0) } == nil ? 0 : desk }
 
     var body: some View {
-        let named = scrolled || t.isHomage || !heading
+        let named = under != .heading || t.isHomage || !heading
         ScrollViewReader { proxy in
             ScrollView {
                 // The homage themes tint what sits in the bar differently from what sits on the page.
@@ -52,7 +55,7 @@ struct Page<Content: View>: View {
         }
         .pageControls()
         .background(ThemedBackground())
-        .modifier(PageTop(title: title, root: root))
+        .modifier(PageTop(title: title, root: root, ground: named ? (under == .field ? hue.flatMap { t.field($0) } : nil) ?? t.bg : nil))
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(root ? .hidden : .automatic, for: .navigationBar)
@@ -66,9 +69,10 @@ struct Page<Content: View>: View {
     private var page: some View {
         VStack(alignment: .leading, spacing: Metrics.section) {
             if heading {
-                head.onGeometryChange(for: Bool.self) { [reach] in $0.frame(in: .scrollView).maxY - reach < 12 } action: { gone in
-                    withAnimation(.easeOut(duration: 0.18)) { scrolled = gone }
-                }
+                head.onGeometryChange(for: Under.self) { [reach] in
+                    let end = $0.frame(in: .scrollView).maxY
+                    return end - reach >= 12 ? .heading : end >= -16 ? .field : .page
+                } action: { now in withAnimation(.easeOut(duration: 0.18)) { under = now } }
             }
             if reach > 0 {
                 VStack(alignment: .leading, spacing: Metrics.section) { content }.padding(.top, -(reach + Metrics.section))
@@ -97,7 +101,7 @@ struct Page<Content: View>: View {
 extension View {
     /// Control styles shared by pages and sheets.
     func pageControls() -> some View {
-        toggleStyle(AssayToggleStyle()).labeledContentStyle(RowValueStyle()).disclosureGroupStyle(RowDisclosureStyle())
+        toggleStyle(AssayToggleStyle()).disclosureGroupStyle(RowDisclosureStyle())
     }
 }
 
@@ -179,7 +183,10 @@ private struct ToolHeading: View {
 // MARK: - Top of the page
 
 private struct StatusBarHeight: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+private struct PageWidth: EnvironmentKey { static let defaultValue: CGFloat = 375 }
 extension EnvironmentValues {
+    /// Width of the window, for drawings that grow with the phone.
+    var pageWidth: CGFloat { get { self[PageWidth.self] } set { self[PageWidth.self] = newValue } }
     /// Height of the system status bar. Zero inside a sheet.
     var statusBarHeight: CGFloat { get { self[StatusBarHeight.self] } set { self[StatusBarHeight.self] = newValue } }
 }
@@ -195,11 +202,13 @@ struct BarTitle: View {
     }
 }
 
-/// Keeps scrolled text from running behind the clock, and draws the homage themes' title bars.
+/// Keeps scrolled rows out from behind the clock and the bar's title, and draws the homage themes' title bars.
 private struct PageTop: ViewModifier {
     @Environment(\.theme) private var t
     let title: String
     let root: Bool
+    /// The colour behind the bar once it carries the title. Nil while the page's own heading is there.
+    let ground: Color?
 
     func body(content: Content) -> some View {
         if t.isHomage, root {
@@ -218,13 +227,31 @@ private struct PageTop: ViewModifier {
             // iOS 17 and 18 lay their own pale bar over the painted one once the page scrolls.
             content.overlay(alignment: .top) { SystemBarCover() }.toolbarBackground(.hidden, for: .navigationBar)
         } else if root {
-            content.overlay(alignment: .top) {
-                Color.clear.frame(height: 0).frame(maxWidth: .infinity)
-                    .background { ThemedBackground() }.accessibilityHidden(true)
-            }
+            content.overlay(alignment: .top) { BarGround(color: t.bg, up: 8, down: 10) }
         } else {
-            content
+            content.overlay(alignment: .top) { BarGround(color: ground ?? t.bg, up: 16).opacity(ground == nil ? 0 : 1) }
         }
+    }
+}
+
+/// The page's own ground at the top of the screen. Rows fade out beneath it, as they do above the main action.
+/// iOS only blurs them, which leaves a dark title on a dark card.
+private struct BarGround: View {
+    let color: Color
+    /// How far the fade reaches up into the bar, and down into the space above the page's first line.
+    let up: CGFloat
+    var down: CGFloat = 0
+    var body: some View {
+        GeometryReader { proxy in
+            // The clock on a phone with a Home button sits close to the edge, so the fade starts below it.
+            let top = proxy.safeAreaInsets.top, up = min(up, top * 0.2)
+            VStack(spacing: 0) {
+                color.frame(height: top - up)
+                LinearGradient(colors: [color, color.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: up + down)
+            }
+            .offset(y: -top)
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -632,17 +659,6 @@ struct PickerRow<Selection: Hashable, Options: View>: View {
     }
 }
 
-struct RowValueStyle: LabeledContentStyle {
-    @Environment(\.theme) private var t
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            configuration.label.typeStyle(.body).foregroundStyle(t.ink)
-            Spacer(minLength: 8)
-            configuration.content.typeStyle(.body).foregroundStyle(t.ink2).multilineTextAlignment(.trailing)
-        }
-    }
-}
-
 struct RowDisclosureStyle: DisclosureGroupStyle {
     @Environment(\.theme) private var t
     func makeBody(configuration: Configuration) -> some View {
@@ -666,28 +682,44 @@ struct RowDisclosureStyle: DisclosureGroupStyle {
 /// The main action, always within reach. Rows fade out beneath it instead of being cut by a bar.
 struct PinnedBar<Content: View>: View {
     @Environment(\.theme) private var t
+    /// A bar that asks something is a page of its own: a hairline ends the one above it.
+    private let docked: Bool
     private let content: Content
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    init(docked: Bool = false, @ViewBuilder content: () -> Content) { self.docked = docked; self.content = content() }
     var body: some View {
         VStack(spacing: 8) { content }
             .tint(t.accentColor)
-            .padding(.horizontal, Metrics.margin).padding(.top, 12).padding(.bottom, 10)
+            .padding(.horizontal, Metrics.margin).padding(.top, docked ? 18 : 12).padding(.bottom, 10)
             .frame(maxWidth: .infinity)
             .background {
-                // The fade ends where the bar's own words begin, so nothing shows through them.
-                VStack(spacing: 0) {
-                    ThemedBackground().frame(height: 30).mask { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom) }
-                    ThemedBackground()
+                if docked {
+                    ThemedBackground().overlay(alignment: .top) { Hairline() }.allowsHitTesting(false)
+                } else {
+                    // The fade ends where the bar's own words begin, so nothing shows through them.
+                    VStack(spacing: 0) {
+                        ThemedBackground().frame(height: 30).mask { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom) }
+                        ThemedBackground()
+                    }
+                    .padding(.top, -20).allowsHitTesting(false)
                 }
-                .padding(.top, -20).allowsHitTesting(false)
             }
     }
 }
 
 extension View {
     /// `when` takes the bar away without rebuilding the page behind it, so the page keeps its place and its keyboard.
-    func pinned<Bar: View>(when shown: Bool = true, @ViewBuilder _ bar: () -> Bar) -> some View {
-        let content = PinnedBar(content: bar)
+    func pinned<Bar: View>(when shown: Bool = true, docked: Bool = false, @ViewBuilder _ bar: () -> Bar) -> some View {
+        let content = PinnedBar(docked: docked, content: bar)
         return safeAreaInset(edge: .bottom, spacing: 0) { if shown { content } }
     }
+
+    /// Goes back, or closes the sheet, once `done` turns true.
+    /// A pushed page must not read `dismiss` itself. iOS renews that value whenever a link is built, so a page that also holds links rebuilds for ever and never appears.
+    func leaves(when done: Bool) -> some View { background { Leaver(done: done) } }
+}
+
+private struct Leaver: View {
+    @Environment(\.dismiss) private var dismiss
+    let done: Bool
+    var body: some View { Color.clear.onChange(of: done) { _, now in if now { dismiss() } }.accessibilityHidden(true) }
 }
