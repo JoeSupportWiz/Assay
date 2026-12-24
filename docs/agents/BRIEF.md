@@ -5,25 +5,27 @@ You work in a sandbox shell on a phone. There is NO Xcode and NO full type-check
 
 ## Hard boundaries
 - Create files ONLY inside your own folder: App/Features/<YourFeature>/ and, if you need models, App/Core/<YourFeature>*.swift (prefix every type with your feature name to avoid collisions).
-- DO NOT edit any existing file. Do not touch AppModel.swift, AppShell.swift, StudioView.swift, LabView.swift, MoreView.swift, Components.swift, Theme.swift, Catalog.swift, project.yml, scripts or docs outside docs/features/<yourfeature>.md.
+- DO NOT edit any existing file. Do not touch AppModel.swift, AppShell.swift, StudioView.swift, LabView.swift, MoreView.swift, anything in App/DesignSystem or SharedSurfaces, Catalog.swift, project.yml, scripts or docs outside docs/features/<yourfeature>.md.
 - DO NOT run git. The lead merges your files.
 - Never print or store secrets. Never claim a capability that iOS doesn't allow. No fake data presented as real: anything simulated must carry a visible "Demo" tag.
 
 ## How to check your work (fast, ~1s)
     /usr/local/swift/bin/swift-frontend -frontend -parse -swift-version 5 <files...>
-This only parses. Be extra careful with types, optionals, and API names you can't compile. Prefer simple, well-known SwiftUI APIs (List, Section, LabeledContent, Toggle, Button, NavigationLink(value:), TextField, Picker, Stepper, ProgressView). Avoid anything iOS 18+ only. Avoid macros/@Previewable.
+This only parses. Be extra careful with types, optionals, and API names you can't compile. Prefer simple, well-known SwiftUI APIs (Toggle, Button, NavigationLink(value:), TextField, Picker, DisclosureGroup) inside the pieces in docs/DESIGN_SYSTEM.md. Avoid anything iOS 18+ only. Avoid macros/@Previewable.
 
-## Design rules (this is a "quiet native" UI; the user disliked decoration)
-- Native grouped lists. Use `.themedList()` on the List and `.rowCard()` on every Section. No gradients, glows, shadows, blur, blend modes, springs, repeatForever animations, floating tiles, shimmer.
-- Pinned primary action: `.safeAreaInset(edge: .bottom) { Button { } label: { Text("…") }.buttonStyle(PrimaryButtonStyle()).padding(.horizontal, 20).padding(.vertical, 10).background(.bar) }`.
+## Design rules
+Read [docs/DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md) before you write a view. In short:
+- Build every screen from `Page`, `Slab` and the rows in `App/DesignSystem/Page.swift`. `Page` is a scroll view, so nothing inside it is a `List`, `Form` or `Section`.
+- The one main action goes in `.pinned(when:) { Button("Do the thing") { }.buttonStyle(PrimaryButtonStyle()) }`. Never branch around the page to add or remove it.
+- One featured surface per page at most. No glows, shadows on cards, blur, blend modes, bounce, looping animation, floating tiles or shimmer.
 - Plain labels. No cute greetings. UK English.
-- Always pair colour with text. Evidence tags: `Tag(style: .observed | .inferred(Int?) | .unknown)`. Risk tags: `Tag(style: tier.tag)`.
-- Text colours: `@Environment(\.theme) private var t` then t.ink, t.ink2, t.ink3, t.card, t.accentColor. Never hardcode black/white for text.
-- Anything the real device or network might not provide must say so ("Not available", "Needs …"), never invent values.
+- Always pair colour with text. Evidence: `EvidenceMark` or `Tag(style: .observed | .inferred(Int?) | .unknown)`. Risk: `RiskMark(tier)` or `Tag(style: tier.tag)`.
+- Text: `.typeStyle(role)` with `t.ink` or `t.ink2` from `@Environment(\.theme) private var t`. `t.ink3` is for chevrons and rules, never for words.
+- Anything the real device or network might not provide must say so ("Not available", "Needs …"), never invent values. Sample data is stamped Demo.
 
 ## Existing APIs you may CALL (read the files for exact signatures)
-- App/DesignSystem/Components.swift: Tag, TagStyle, IconTile(symbol:hue:size:), PrimaryButtonStyle, SecondaryButtonStyle, FactRow, FindingRow, ThemedBackground, .themedList(), .rowCard(), Haptics, Motion, Wordmark, FoldMark.
-- App/DesignSystem/Theme.swift: Theme, ModuleHue (.lilac .sky .mint .butter .peach), Palette.
+- App/DesignSystem/Page.swift: Page, SheetPage, Slab, every row, EmptyPlate, .pinned(when:). Controls.swift: button and chip styles, SearchField. Marks.swift: EvidenceMark, RiskMark, Tag, DemoStamp. Surfaces.swift, Typography.swift, Motion.swift (Motion, Haptics), Receipt.swift (Slip), Artwork.swift and Drawings/ for pictures.
+- App/DesignSystem/Theme.swift: Theme. SharedSurfaces/Brand.swift: Palette, ModuleHue (.lilac .sky .mint .butter .peach), FoldMark.
 - App/Core/Models.swift: Fact, Evidence (.observed/.inferred(Int)/.unknown), DeviceSnapshot.
 - App/Core/Operations.swift: PlistValue, PrefKey, Tier, Change, OperationPlan, Receipt, ReceiptStore.
 - App/Core/AppModel.swift: `@Environment(AppModel.self) private var model` gives model.engine, model.snapshot, model.receipts, model.activePlan (set it to an OperationPlan to open the standard review/apply/undo sheet — USE THIS for anything that changes the device), model.show(Toast(...)), model.userName, model.expertMode.

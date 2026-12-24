@@ -6,11 +6,14 @@ import UIKit
 
 enum Motion {
     /// Something moving to its new place.
-    static let settle = Animation.smooth(duration: 0.32)
+    static var settle: Animation { still ? instant : .smooth(duration: 0.32) }
     /// A finger going down on a control.
     static let press = Animation.easeOut(duration: 0.14)
     /// The phone opening, or a part of it lifting off.
-    static let open = Animation.smooth(duration: 0.7)
+    static var open: Animation { still ? instant : .smooth(duration: 0.7) }
+
+    private static let instant = Animation.linear(duration: 0)
+    private static var still: Bool { UIAccessibility.isReduceMotionEnabled }
 }
 
 enum Haptics {
