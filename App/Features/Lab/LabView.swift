@@ -64,6 +64,10 @@ struct LabView: View {
                         row(finding, opens: false)
                     }
                 }
+                if model.findings.contains(where: { $0.setting != nil }) {
+                    Text("These settings can explain what you see. Assay reads the settings, not your screen.").typeStyle(.note).foregroundStyle(t.heroInk2)
+                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(.bottom, 16)
+                }
                 if model.findings.isEmpty {
                     Rectangle().fill(t.heroInk.opacity(0.14)).frame(height: 1).padding(.leading, 16)
                     Label("Nothing found", systemImage: "checkmark").typeStyle(.body).foregroundStyle(t.heroInk).padding(16)
@@ -89,7 +93,10 @@ struct LabView: View {
                 Spacer(minLength: 0)
                 if opens { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(t.heroInk2).accessibilityHidden(true) }
             }
-            Text(finding.reason).typeStyle(.note).foregroundStyle(t.heroInk2).fixedSize(horizontal: false, vertical: true)
+            Group {
+                if let setting = finding.setting { Text(setting).typeStyle(.monoSmall) } else { Text(finding.reason).typeStyle(.note) }
+            }
+            .foregroundStyle(t.heroInk2).fixedSize(horizontal: false, vertical: true)
         }
         .multilineTextAlignment(.leading)
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -150,5 +157,13 @@ struct HeroRowStyle: ButtonStyle {
     @Environment(\.theme) private var t
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.background(t.heroInk.opacity(configuration.isPressed ? 0.09 : 0)).contentShape(Rectangle())
+    }
+}
+
+private extension Finding {
+    /// The one setting that was read for this, as "Name = value". Findings about the phone itself have none.
+    var setting: String? {
+        guard symptomID != nil, let fact = evidence.first, let key = fact.label.components(separatedBy: " › ").last else { return nil }
+        return "\(key) = \(fact.value)"
     }
 }

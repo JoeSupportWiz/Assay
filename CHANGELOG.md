@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased · A new interface
+Every screen has been redrawn around one idea: open the real thing and show what is known about it. Solid means Assay read it, half solid means it was worked out, dashed means iOS doesn't say. [How it is built](docs/DESIGN_SYSTEM.md).
+
+- **New** Drawings made from real values: your iPhone taken apart on Home, a picture of each setting in Gild, signal strength on a ruler, certificates on a time axis, a Home Screen page that fills in as you type.
+- **New** Receipts look like receipts. A review or a dry run is a dashed draft until something has been written and read back.
+- **New** Scenes library with your saved looks side by side, a scene review that shows before and after, and a Paper design for exported wallpapers next to the gradient.
+- **New** The clock check counts down the minute it needs, puts the two readings next to each other and says what the difference means. A check nobody finishes expires after ten minutes.
+- **New** Widgets, the Lock Screen activity and the Dynamic Island in Assay's own colours. A tick appears only for a verified ending.
+- **Better** One main action per screen, always within reach, with the reason beside it when it can't be used yet.
+- **Better** Millennium and Pinstripe have their own type, title bars and controls. Wallpaper match keeps text readable whatever the picture.
+- **Better** Large text gets a layout of its own instead of cut-off rows, and Reduce Motion stops every animation Assay adds.
+- **Changed** Bluetooth devices are pinned by touching and holding, or with the pin button on the device page. Characteristics are read and written only after discovery, and a write says whether the device confirmed it.
+- **Changed** Resetting network permission also clears what was found. The certificate check no longer goes online for missing issuers.
+- **Changed** Assay asks before it throws away an unfinished scene, an Alchemy chat, a replaced picture that hasn't been exported, or a clock reading.
+- **Fixed** A status tick no longer appears in widgets when nothing has been checked.
+
 ## 0.3.0 (8) — readiness review candidate
 - Home and Studio use the supplied Fold glyphs and scalable text. Demo no longer advertises an active backup or a fixed health score.
 - Receipt history now refuses to overwrite corrupt or unreadable data; the write gate checks risk and capability, and an unverified write stops the batch.

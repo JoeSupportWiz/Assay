@@ -399,8 +399,9 @@ extension Symptom {
 }
 
 struct SymptomPicture: View {
-    let symptom: Symptom, scale: CGFloat
-    init(_ symptom: Symptom, scale: CGFloat = 1) { self.symptom = symptom; self.scale = scale }
+    let symptom: Symptom, scale: CGFloat?
+    /// Nil fills the width it is given.
+    init(_ symptom: Symptom, scale: CGFloat? = 1) { self.symptom = symptom; self.scale = scale }
     var body: some View { SettingPicture(symptom.pictureID, on: true, tier: symptom.tier, scale: scale) }
 }
 

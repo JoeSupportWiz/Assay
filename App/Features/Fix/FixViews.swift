@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DiagnoseView: View {
     @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var text = ""
     @State private var pending: AIPendingSend?
     @State private var requesting = false
@@ -35,7 +36,12 @@ struct DiagnoseView: View {
             }
             if !prompt.isEmpty { secondOpinion }
             if !others.isEmpty {
-                Slab(searching && !found.isEmpty ? "Other problems" : "Common problems") { ForEach(others) { row($0) } }
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionTitle(searching && !found.isEmpty ? "Other problems" : "Common problems")
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.gap, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Metrics.gap) {
+                        ForEach(others) { card($0) }
+                    }
+                }
             }
         }
         .onChange(of: text) { old, new in
@@ -62,6 +68,19 @@ struct DiagnoseView: View {
             RoundedRectangle(cornerRadius: t.listCorner, style: .continuous).strokeBorder(focused ? t.ink.opacity(0.5) : .clear, lineWidth: 1).allowsHitTesting(false)
         }
         .contentShape(Rectangle()).onTapGesture { focused = true }
+    }
+
+    /// What it looks like, then its name. People recognise the picture before they have read the words.
+    private func card(_ s: Symptom) -> some View {
+        NavigationLink(value: LabRoute.symptom(s.id)) {
+            VStack(alignment: .leading, spacing: 10) {
+                SymptomPicture(s, scale: nil)
+                Text(s.title).typeStyle(.sub).fontWeight(.semibold).foregroundStyle(t.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).slabSurface()
+        }
+        .buttonStyle(CardButtonStyle())
+        .accessibilityElement(children: .ignore).accessibilityLabel(s.title).accessibilityValue(s.detail).accessibilityAddTraits(.isButton)
     }
 
     private func row(_ s: Symptom) -> some View {
