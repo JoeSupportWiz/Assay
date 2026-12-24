@@ -6,6 +6,7 @@
 #   states  what screens look like once something has happened, and the lower half of long pages
 #   themes  the other themes, and large text
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
+# ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS.
 # A page that comes out empty is named at the end and fails the run. Its picture is kept.
 set -euo pipefail
 APP="$1"; OUT="$2"; SET="${ASSAY_CAPTURE_SET:-all}"
@@ -14,7 +15,11 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 EMPTY=""
 mkdir -p "$OUT"
 
-RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]]; print(r[-1]["identifier"])')
+RUNTIME=$(xcrun simctl list runtimes -j | python3 -c '
+import json, sys
+want = sys.argv[1]
+found = [x["identifier"] for x in json.load(sys.stdin)["runtimes"] if x["platform"] == "iOS" and x["isAvailable"] and want in ("", x["version"].split(".")[0])]
+print(found[-1]) if found else sys.exit(f"No iOS {want} simulator on this Mac")' "${ASSAY_IOS:-}")
 UDID=""
 finish() {
   [ -n "$UDID" ] || return 0

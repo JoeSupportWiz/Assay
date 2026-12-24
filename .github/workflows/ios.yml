@@ -15,6 +15,11 @@ on:
         type: choice
         options: [all, pages, states, themes, sizes, four-utilities, studio, acceptance, brand-audit, device-workflows]
         default: all
+      system:
+        description: "Which iOS to photograph. 18 uses the older Mac image, which still has it."
+        type: choice
+        options: [newest, "18"]
+        default: newest
       commit_screens:
         description: "Legacy input; captures are artifacts only. No commits are made."
         type: boolean
@@ -25,7 +30,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.system == '18' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -96,6 +101,7 @@ jobs:
         id: render
         env:
           ASSAY_CAPTURE_SET: ${{ inputs.capture_set }}
+          ASSAY_IOS: ${{ inputs.system == '18' && '18' || '' }}
         if: inputs.mode == 'screenshots'
         run: bash scripts/screenshots.sh build/dd/Build/Products/Debug-iphonesimulator/Assay.app docs/app-screens
 

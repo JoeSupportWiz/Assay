@@ -4,7 +4,8 @@
 1. GitHub › **Actions** › **Assay iOS CI** › **Run workflow**, mode `screenshots`.
 2. Wait ~10 min. Open the run › **Artifacts** › `Assay-screens`.
 3. Pick a smaller `capture_set` (`pages`, `states` or `themes`) to photograph one part of the app sooner, or `sizes` for the smallest and the largest iPhone. Copies of the latest set are kept in [`docs/app-screens/`](app-screens/README.md).
-4. Each picture is taken once the screen has stopped changing. A page that comes out empty fails the run and is named at the end of the log. The pictures are uploaded either way.
+4. Set `system` to `18` to see the app on iOS 18, where the bars look different.
+5. Each picture is taken once the screen has stopped changing. A page that comes out empty fails the run and is named at the end of the log. The pictures are uploaded either way.
 
 ## Install on your iPhone
 1. Run the workflow with mode `ipa`.
