@@ -39,7 +39,7 @@ struct SignerPreflightView: View {
     }
 
     var body: some View {
-        Page("Signer preflight", second: second) {
+        Page("Signer preflight", second: second, hue: .butter, art: .preflight) {
             files
             Slab(note: target.map { "Checked: \($0)" }) {
                 FieldRow("Target bundle ID") {
@@ -70,9 +70,9 @@ struct SignerPreflightView: View {
 
     private var files: some View {
         Slab(note: "No private key is needed. No .p12, keys, or passwords. Files are read here and not kept.") {
-            RowAction("Public certificate", detail: cert == nil ? "A .cer or a certificate-only PEM, up to 64 KB" : "Read. Its details are below.",
+            RowAction("Public certificate", detail: cert == nil ? "A .cer or .pem file, up to 64 KB" : "Read. Its details are below.",
                       glyph: .symbol("checkmark.seal"), verb: cert == nil ? "Choose" : "Replace") { choose(.certificate) }.disabled(work != nil)
-            RowAction("Provisioning profiles", detail: profiles.isEmpty ? "Up to six .mobileprovision files, 2 MB each" : "\(profiles.count.of("profile")) chosen.",
+            RowAction("Provisioning profiles", detail: profiles.isEmpty ? "Up to six files, 2 MB each" : "\(profiles.count.of("profile")) chosen.",
                       glyph: .symbol("doc.text"), verb: profiles.isEmpty ? "Choose" : "Replace") { choose(.profiles) }.disabled(work != nil)
             if work != nil { WorkingRow("Reading locally…") }
             if let problem { Notice(.problem, "Not read", detail: problem).outcome() }

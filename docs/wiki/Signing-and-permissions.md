@@ -13,7 +13,7 @@
 | Decision | Authority and limit |
 | --- | --- |
 | May this target be signed for development? | Apple provisioning and a matching signing identity, per target. Signet preflight does not check Apple’s profile signature, private-key possession or device eligibility. It does not sign or install. |
-| Does Assay change the developer team? | Not during inspection. In **Apple developer team**, loading inventory is a read; confirming **Create development profile** is a real Apple account write for one target. Skip this route for review. A team API key is not a code-signing identity. |
+| Does Assay change the developer team? | Not during inspection. In **Developer team**, loading inventory is a read; confirming **Create development profile** is a real Apple account write for one target. Skip this route for review. A team API key is not a code-signing identity. |
 | May the installed app use a private resource? | The user decides at the iOS prompt for the feature, such as Bluetooth or Local Network. If denied, leave access off or revisit Assay’s permissions in Settings. Re-signing does not grant consent or unlock system preference writes. |
 
 **For a later device build:** the owner handles signing in Apple’s toolchain (for example, Xcode’s **Signing & Capabilities** for both app and widget). Signet’s inspection receipt is not a signing or installation receipt.

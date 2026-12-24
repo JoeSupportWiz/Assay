@@ -33,7 +33,7 @@ struct SignetBuildLibrary: View {
     }
 
     var body: some View {
-        Page("Assay builds", second: second) {
+        Page("Assay builds", second: second, hue: .butter, art: .builds) {
             if verified == nil { access }
             if !builds.isEmpty, verified == nil { list }
             if let selected, verified == nil { archive(selected) }

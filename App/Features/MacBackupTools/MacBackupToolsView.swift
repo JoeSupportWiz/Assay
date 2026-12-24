@@ -7,7 +7,7 @@ struct MacBackupToolsView: View {
     private let zip = Bundle.main.url(forResource: "Assay-USB-Backup-Mac", withExtension: "zip")
 
     var body: some View {
-        Page("Mac helper", second: zip == nil ? "Missing from this build." : "One small folder. Your Mac needs it once.") {
+        Page("Mac helper", second: zip == nil ? "Missing from this build." : "One small folder. Your Mac needs it once.", hue: .peach, art: .folder) {
             VStack(alignment: .leading, spacing: 9) {
                 folder
                 NoteText("Only the launcher, two scripts and instructions. Sending it does not start a backup.")

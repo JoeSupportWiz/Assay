@@ -216,7 +216,7 @@ struct MinisReviewView: View {
                     Slab("In short", note: limits, demo: mode == .demo) {
                         ForEach(report.facts, id: \.name) { evidenceRow($0.name, $0.value, $0.evidence) }
                         ForEach(report.findings, id: \.id) { finding in
-                            evidenceRow(model.findings.first { $0.id == finding.id }?.title ?? finding.id, finding.evidence.capitalized, finding.evidence)
+                            evidenceRow(name(of: finding.id), finding.evidence.capitalized, finding.evidence)
                         }
                         ValueRow("Receipts", report.receipts.isEmpty ? (includeReceipts ? "None yet" : "Not included") : "\(report.receipts.count)")
                     }
@@ -233,6 +233,12 @@ struct MinisReviewView: View {
             }
         }
     }
+
+    /// The report names a finding by its code. People get its title, whether or not Assay has checked since it was made.
+    private func name(of id: String) -> String {
+        model.findings.first { $0.id == id }?.title ?? Knowledge.symptoms.first { $0.id == id }?.title ?? id
+    }
+
     /// The report says how each thing is known but not how sure Assay is, so no percentage is shown or spoken.
     private func evidenceRow(_ name: String, _ value: String, _ word: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {

@@ -28,7 +28,8 @@ struct DisplayCheckView: View {
     private var done: Bool { clock.samples.count == 2 }
 
     var body: some View {
-        Page("Clock & Lock Screen", second: done ? "Two readings recorded." : first != nil ? "One reading recorded." : "Two readings, a minute apart.") {
+        Page("Clock & Lock Screen", second: done ? "Two readings recorded." : first != nil ? "One reading recorded." : "Two readings, a minute apart.",
+             hue: .sky, desk: 120) {
             now
             if done { result } else { readings }
             line

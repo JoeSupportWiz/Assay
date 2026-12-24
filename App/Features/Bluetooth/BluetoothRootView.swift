@@ -311,7 +311,12 @@ private struct BLEDeviceRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if device.isDemo { DemoStamp() }
                 if device.guess != nil { EvidenceMark(kind: .inferred) }
-                Text(detail).typeStyle(.sub).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                // On one line if it fits. Otherwise what it is stands above whether it connects.
+                ViewThatFits(in: .horizontal) {
+                    Text("\(what) · \(link)").lineLimit(1)
+                    VStack(alignment: .leading, spacing: 1) { Text(what); Text(link.prefix(1).uppercased() + link.dropFirst()) }
+                }
+                .typeStyle(.sub).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(t.ink2)
             if let dbm = device.smoothedRSSI { BLESignalBar(dbm: dbm, stale: stale != nil).padding(.top, 2) }
@@ -345,12 +350,12 @@ private struct BLEDeviceRow: View {
         }
     }
 
-    private var detail: String {
-        let link = device.connectable.map { $0 ? "connectable" : "not connectable" } ?? "connectable: unknown"
-        if let guess = device.guess { return "\(guess.label), inferred · \(link)" }
-        if let id = device.companyID { return "\(BLECompany.name(id) ?? "Unknown maker") · \(link)" }
-        if let s = device.serviceUUIDs.first { return "\(BLEUUID.serviceName(s) ?? "Service \(BLEUUID.display(s))") · \(link)" }
-        return "No details advertised · \(link)"
+    private var link: String { device.connectable.map { $0 ? "connectable" : "not connectable" } ?? "connectable: unknown" }
+    private var what: String {
+        if let guess = device.guess { return "\(guess.label), inferred" }
+        if let id = device.companyID { return BLECompany.name(id) ?? "Unknown maker" }
+        if let s = device.serviceUUIDs.first { return BLEUUID.serviceName(s) ?? "Service \(BLEUUID.display(s))" }
+        return "No details advertised"
     }
 }
 

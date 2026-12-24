@@ -215,11 +215,14 @@ if [[ "$SET" == all || "$SET" == states ]]; then
   shot "66-clock-wait"       light -uiDemo -route display-check -state clock-wait
   shot "66-clock-result"     light -uiDemo -route display-check -state clock-result
   shot "67-usb-handoff"      light -uiIPhone -route usb-backup
+  shot "67-mac-helper"       light -uiIPhone -route usb-backup -state mac-helper
   shot "67-display-preset"   light -uiIPhone -route display-preset
   shot "67-preset-read"      light -uiDemo -route display-preset -state preset-read
   shot "68-crash-review"     light -uiDemo -route crash-review
+  shot "68-crash-dark"       dark  -uiDemo -route crash-review
   shot "68-crash-example"    light -uiDemo -route crash-review -state crash-example
   shot "69-bench"            light -uiDemo -route bench
+  shot "69-bench-dark"       dark  -uiDemo -route bench
   shot "69-bench-run"        light -uiDemo -route bench -state bench-run
   shot "95-minis-reviewed"   light -uiDemo -route minis-report -minisReportPreview -state minis-reviewed
   shot "96-onboarding-engine" light -onboarding -state engine-step

@@ -23,7 +23,7 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 
 | Use | For |
 |---|---|
-| `Page("Title", second:, hue:, art:, desk:)` | Every screen: the ground, margins, two-line heading and toolbar title. `hue` and `art` give a tool its colour and drawing; `desk` runs that colour down behind the first thing on the page |
+| `Page("Title", second:, hue:, art:, desk:)` | Every screen: the ground, margins, two-line heading and toolbar title. `hue` and `art` give a tool its colour and drawing; `desk` runs that colour down behind the first thing on the page. A tool shares the colour of the one it belongs to: everything for signing is butter. Settings, sheets and pages deeper inside a tool stay plain |
 | `SheetPage { Page… }` | A page in a sheet. Present it with `.environment(\.theme, t)`, because sheets don't inherit the theme |
 | `Slab("Title", note:, demo:)` | A group of rows with its small print and, once per card, its Demo stamp |
 | `RowLink`, `RowPush`, `RowAction`, `ValueRow`, `ChoiceRow`, `FieldRow`, `PickerRow`, `StepRow`, `Notice`, `WorkingRow` | The rows. Plain `Toggle` and `DisclosureGroup` pick up the same style |

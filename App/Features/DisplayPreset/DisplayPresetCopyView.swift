@@ -20,7 +20,7 @@ struct DisplayPresetCopyView: View {
     }
 
     var body: some View {
-        Page("Display preset", second: second) {
+        Page("Display preset", second: second, hue: .lilac, art: .copied) {
             if let problem { Slab { Notice(.problem, problem.title, detail: problem.detail).outcome() } }
             Slab(file ?? "The two switches", note: review == nil ? nil : "Review any other selections separately.") {
                 line(DisplayPresetCopy.clock, "Recording clock override", "Keeps the status bar at 9:41")

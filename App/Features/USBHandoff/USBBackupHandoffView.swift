@@ -51,6 +51,7 @@ import UniformTypeIdentifiers
         }
         .disabled(reading)
         .pinned { action }
+        .previewPage("mac-helper") { MacBackupToolsView() }
         .onAppear {
             reload()
             if AssayPreviewArguments.state("usb-pending") { seed(nil) }

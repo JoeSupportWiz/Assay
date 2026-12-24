@@ -163,7 +163,7 @@ struct SignetRootView: View {
     private var related: some View {
         Slab("Related tools", note: "Signet reads apps. It does not sign them.") {
             RowLink("Assay builds", detail: "Get a compiled, unsigned IPA and verify its digest", to: StudioRoute.buildLibrary)
-            RowLink("Apple developer team", detail: "Read your targets and request a development profile", to: StudioRoute.appleTeam)
+            RowLink("Developer team", detail: "Read your targets and request a development profile", to: StudioRoute.appleTeam)
             RowLink("Signer preflight", detail: "Check your own certificate against its profiles", to: StudioRoute.signerPreflight)
         }
     }

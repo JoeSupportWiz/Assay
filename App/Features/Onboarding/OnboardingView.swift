@@ -40,9 +40,10 @@ struct OnboardingView: View {
                     .typeStyle(.body).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Slab {
-                FieldRow("Your name", hint: "Optional. Only used to greet you on Home.") {
-                    TextField("Your name", text: $name, prompt: Text("Name").foregroundStyle(t.ink2))
+                FieldRow("Your name, only to greet you on Home") {
+                    TextField("Your name", text: $name, prompt: Text("Optional").foregroundStyle(t.ink2))
                         .textContentType(.givenName).autocorrectionDisabled().submitLabel(.done).focused($naming)
+                        .accessibilityHint("Only used to greet you on Home.")
                 }
             }
         }

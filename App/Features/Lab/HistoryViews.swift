@@ -8,7 +8,7 @@ struct HistoryView: View {
     private var store: ReceiptStore { model.receipts }
 
     var body: some View {
-        Page("Undo history", second: second) {
+        Page("Undo history", second: second, hue: .lilac, art: .receipts) {
             if let issue = store.storageIssue {
                 Slab {
                     Notice(.problem, "Undo history is paused", detail: issue.message)

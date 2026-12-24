@@ -41,7 +41,7 @@ private struct TeamProfileDocument: FileDocument {
     }
 
     var body: some View {
-        Page("Apple developer team", second: second) {
+        Page("Developer team", second: second, hue: .butter, art: .team) {
             if let message { Slab { Notice(message.kind, message.title, detail: message.detail).outcome() } }
             if credential == nil { connect; promises }
             else if let made, exported != nil { profile(made) }

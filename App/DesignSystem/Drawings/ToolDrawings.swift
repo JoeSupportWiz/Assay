@@ -2,7 +2,10 @@ import SwiftUI
 
 /// The object on each Studio tile: what the tool works on, standing in the Fold's projection.
 enum ToolDrawing {
-    enum Subject: Hashable { case canvas, gild, cards, alchemy, signet, bluetooth, network, mac, vault, phone, sample }
+    enum Subject: Hashable {
+        case canvas, gild, cards, alchemy, signet, bluetooth, network, mac, vault, phone, sample
+        case preflight, team, builds, presets, copied, folder, crash, bench, receipts, open, covered
+    }
 
     /// Size of the drawing in its own units.
     static func size(_ subject: Subject) -> CGSize {
@@ -16,6 +19,16 @@ enum ToolDrawing {
         case .mac: CGSize(width: 204, height: 142)
         case .vault: CGSize(width: 88, height: 124)
         case .phone, .sample: CGSize(width: 104, height: 158)
+        case .preflight: CGSize(width: 104, height: 128)
+        case .team: CGSize(width: 116, height: 128)
+        case .builds: CGSize(width: 110, height: 134)
+        case .presets: CGSize(width: 94, height: 132)
+        case .copied: CGSize(width: 98, height: 134)
+        case .crash: CGSize(width: 90, height: 134)
+        case .folder: CGSize(width: 100, height: 126)
+        case .bench: CGSize(width: 98, height: 132)
+        case .receipts: CGSize(width: 84, height: 136)
+        case .open, .covered: CGSize(width: 94, height: 146)
         }
     }
 
@@ -33,6 +46,17 @@ enum ToolDrawing {
         case .vault: pen.g.translateBy(x: 3, y: 31); vault(pen)
         case .phone: pen.g.translateBy(x: 8, y: 34); phone(pen, real: true)
         case .sample: pen.g.translateBy(x: 8, y: 34); phone(pen, real: false)
+        case .preflight: pen.g.translateBy(x: 3, y: 31); preflight(pen)
+        case .team: pen.g.translateBy(x: 3, y: 31); team(pen)
+        case .builds: pen.g.translateBy(x: 3, y: 31); builds(pen)
+        case .presets: pen.g.translateBy(x: 4, y: 33); presets(pen)
+        case .copied: pen.g.translateBy(x: 4, y: 33); copied(pen)
+        case .folder: pen.g.translateBy(x: 4, y: 50); folder(pen)
+        case .crash: pen.g.translateBy(x: 4, y: 33); crash(pen)
+        case .bench: pen.g.translateBy(x: 4, y: 35); bench(pen)
+        case .receipts: pen.g.translateBy(x: 3, y: 28); receipts(pen)
+        case .open: pen.g.translateBy(x: 6, y: 30); cover(pen, shut: false)
+        case .covered: pen.g.translateBy(x: 6, y: 30); cover(pen, shut: true)
         }
     }
 
@@ -181,16 +205,11 @@ enum ToolDrawing {
     }
     /// Three checkpoints of the same file.
     private static func vault(_ pen: FoldPen) {
-        let ink = pen.ink, w: CGFloat = 56, h: CGFloat = 70
-        var outline = Path()
-        outline.addLines([CGPoint(x: 0, y: 4), CGPoint(x: 4, y: 0), CGPoint(x: w - 16, y: 0), CGPoint(x: w, y: 16), CGPoint(x: w, y: h), CGPoint(x: 0, y: h)])
-        outline.closeSubpath()
+        let ink = pen.ink, w: CGFloat = 56, h: CGFloat = 70, outline = document(w, h)
         for i in 0..<3 {
             pen.sheet(outline, z: CGFloat(i) * 19, depth: 1.6, fill: i == 2 ? ink.known : i == 1 ? ink.knownFill : ink.body, edge: i == 0 ? ink.bodyEdge : ink.knownEdge) { g in
                 guard i == 2 else { return }
-                var fold = Path()
-                fold.addLines([CGPoint(x: w - 16, y: 0), CGPoint(x: w, y: 16), CGPoint(x: w - 16, y: 16)]); fold.closeSubpath()
-                g.fill(fold, ink.knownEdge)
+                dogEar(g, w, ink.knownEdge)
                 for (y, length) in [(CGFloat(28), CGFloat(36)), (37, 28), (46, 32)] { g.fill(.pill(9, y, length, 4), ink.chip) }
             }
         }

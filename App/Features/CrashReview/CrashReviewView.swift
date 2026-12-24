@@ -12,7 +12,8 @@ struct CrashReviewView: View {
     @State private var sharing = false
 
     var body: some View {
-        Page("Crash review", second: evidence == nil ? "How an app stopped, in plain words." : sample ? "A made-up report." : "Read from your file.") {
+        Page("Crash review", second: evidence == nil ? "How an app stopped, in plain words." : sample ? "A made-up report." : "Read from your file.",
+             hue: .peach, art: .crash) {
             if let notice { Slab { Notice(.problem, "Report not read", detail: notice).outcome() } }
             if let evidence {
                 CrashPage(evidence: evidence, sample: sample)

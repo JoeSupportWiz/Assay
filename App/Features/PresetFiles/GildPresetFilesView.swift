@@ -21,7 +21,7 @@ struct GildPresetFilesView: View {
     }
 
     var body: some View {
-        Page("Preset files", second: pending == nil ? "Share a set of settings." : "Read it before you stage it.") {
+        Page("Preset files", second: pending == nil ? "Share a set of settings." : "Read it before you stage it.", hue: .lilac, art: .presets) {
             if let pending { review(pending) } else {
                 bringIn
                 writeOut
