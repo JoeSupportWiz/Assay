@@ -181,7 +181,7 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for mode in ("light", "dark"):
         cover(mode, f"cover-{mode}.webp")
-        row(mode, "make", "peach", ["60-scenes-saved" if mode == "light" else "60-scenes-active", "09-gild", "23-canvas", "24-cards"])
+        row(mode, "make", "peach", ["60-scenes-saved" if mode == "light" else "60-scenes-saved-dark", "09-gild", "23-canvas", "24-cards"])
         row(mode, "inspect", "mint", ["42-lab-checked", "12-bluetooth", "18-clock-evidence", "14-signet"])
         row(mode, "receipts", "butter", ["04-symptom", "05-fix-review", "43-fix-result", "06-history"])
     looks()

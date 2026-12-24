@@ -1,6 +1,6 @@
 # Assay design gallery
 
-Static renders from the owner-supplied design bundles, for visual review only. Sample values are illustrative; no screen here is a live capability or an IPA build. Name is a working name, not cleared.
+Drawings of what Assay might be, from November 2026. The values are made up, and no screen here is the app. [See the app itself](../app-screens/README.md).
 
 ## Brand
 

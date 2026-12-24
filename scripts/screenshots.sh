@@ -241,6 +241,7 @@ if [[ "$SET" == all || "$SET" == states ]]; then
   shot "93-builds"           light -uiDemo -route build-library -state build-verified
   shot "94-team"             light -uiDemo -route apple-team -state team-review
   shot "60-scenes-saved"     light -uiDemo -tab scenes -state scenes-saved
+  shot "60-scenes-saved-dark" dark -uiDemo -tab scenes -state scenes-saved
   shot "60-scenes-active"    dark  -uiDemo -tab scenes -state scenes-saved,scene-active
   shot "61-scene-editor"     light -uiDemo -tab scenes -state scene-draft
   shot "61-scene-review"     light -uiDemo -tab scenes -state scenes-saved,scene-review
@@ -317,24 +318,6 @@ if [[ "$SET" == "brand-audit" ]]; then
   xcrun simctl ui "$UDID" content_size large
 fi
 # Contact sheet for quick review
-python3 - "$OUT" <<'PY'
-import sys, pathlib
-out = pathlib.Path(sys.argv[1])
-groups = {"Every screen": [], "Once something has happened": [], "Themes": [], "Large text": [], "The smallest and the largest iPhone": []}
-for path in sorted(out.glob("*.png")):
-    name = path.stem
-    if name.startswith("99-"): group = "The smallest and the largest iPhone"
-    elif name.endswith(("-millennium", "-pinstripe", "-wallpaper")): group = "Themes"
-    elif name.endswith(("-large-text", "-largest-text", "-accessibility")): group = "Large text"
-    else: group = "Every screen" if name[:2] < "41" else "Once something has happened"
-    groups[group].append(name)
-text = "# App screenshots\n\nRendered by CI in the iOS Simulator, which is why the clock says 9:41. Values come from the sample device unless a screen says otherwise.\n"
-for title, names in groups.items():
-    if not names: continue
-    cells = [f'<td align="center"><img src="{n}.png" width="200" alt="{n}"><br><sub>{n}</sub></td>' for n in names]
-    rows = "\n".join("<tr>" + "".join(cells[i:i + 4]) + "</tr>" for i in range(0, len(cells), 4))
-    text += f"\n## {title}\n\n<table>\n{rows}\n</table>\n"
-(out / "README.md").write_text(text)
-PY
+python3 "$(dirname "$0")/screens_page.py" "$OUT"
 echo "Done: $(ls "$OUT"/*.png | wc -l) screenshots"
 if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi

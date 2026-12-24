@@ -102,12 +102,17 @@ import SwiftUI
     /// CI only: a library with something in it, or a scene half made.
     private func preview() {
         if AssayPreviewArguments.state("scene-draft"), draft == nil { draft = SavedScene(name: "Harbour", appearance: SceneAppearance(theme: .wallpaper, palette: ScenePalettes.options[1].value)) }
-        guard AssayPreviewArguments.state("scenes-saved"), scenes.isEmpty else { return }
-        let sample = [SavedScene(name: "Evening desk", appearance: SceneAppearance(theme: .wallpaper, palette: .dusk), wallpaperNote: "The orange dusk photo", widgetNote: "Calendar at the top"),
-                      SavedScene(name: "Harbour", appearance: SceneAppearance(theme: .light, palette: ScenePalettes.options[1].value)),
-                      SavedScene(name: "Studio night", appearance: SceneAppearance(theme: .dark, palette: ScenePalettes.options[2].value))]
-        for scene in sample { try? library.save(scene, creating: true) }
-        if AssayPreviewArguments.state("scene-active") { try? library.activate(sample[0], reviewedFrom: SceneAppearance(model: model), on: model) }
+        guard AssayPreviewArguments.state("scenes-saved") else { return }
+        // The library outlives a launch, so an earlier shot may have filled it.
+        if scenes.isEmpty {
+            let sample = [SavedScene(name: "Evening desk", appearance: SceneAppearance(theme: .wallpaper, palette: .dusk), wallpaperNote: "The orange dusk photo", widgetNote: "Calendar at the top"),
+                          SavedScene(name: "Harbour", appearance: SceneAppearance(theme: .light, palette: ScenePalettes.options[1].value)),
+                          SavedScene(name: "Studio night", appearance: SceneAppearance(theme: .dark, palette: ScenePalettes.options[2].value))]
+            for scene in sample { try? library.save(scene, creating: true) }
+        }
+        if AssayPreviewArguments.state("scene-active"), library.state.selectedID == nil, let first = scenes.first {
+            try? library.activate(first, reviewedFrom: SceneAppearance(model: model), on: model)
+        }
     }
 }
 

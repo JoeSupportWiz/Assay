@@ -18,10 +18,10 @@ Open a full-height original: [Light](screens/00-launch-light.png) · [Dark](scre
 
 Click a title to play its MP4. They do not autoplay.
 
-1. **[Fold launch · 7 s](motion/logo-launch.mp4)** — light and dark marks give way to Home.
-2. **[The five appearances · 13 s](motion/themes.mp4)** — compare a single Home layout across themes.
-3. **[Home & Alchemy · 8 s](motion/home-alchemy.mp4)** — the wallpaper comparison and its review callouts.
-4. **[Diagnose and review a fix · 10 s](motion/fix-flow.mp4)** — from an observation to a review sheet, then a receipt.
-5. **[Home & Alchemy, alternate cut · 8 s](identity/repo/home-alchemy-alternate.mp4)** — the second supplied rendering of the two-screen composition.
+1. **[Fold launch · 7 s](motion/logo-launch.mp4)**: light and dark marks give way to Home.
+2. **[The five appearances · 13 s](motion/themes.mp4)**: one Home layout across the themes.
+3. **[Home & Alchemy · 8 s](motion/home-alchemy.mp4)**: the wallpaper comparison and its callouts.
+4. **[Diagnose and review a fix · 10 s](motion/fix-flow.mp4)**: from an observation to a review sheet, then a receipt.
+5. **[Home & Alchemy, alternate cut · 8 s](identity/repo/home-alchemy-alternate.mp4)**: a second version of the same film.
 
 [Back to where Assay started](README.md) · [The original design specification](DESIGN_SPEC.md)
