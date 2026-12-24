@@ -6,7 +6,7 @@ New here? Open Assay, choose **Explore with a demo device**, and try [Diagnose, 
 
 ## Look closer
 
-| | |
+| Guide | What it covers |
 | --- | --- |
 | [Device check](features/device-check.md) | What iOS shares about this iPhone, and what needs a look |
 | [Diagnose, fix and undo](features/diagnose.md) | From a symptom to a reviewed change, with a receipt |
@@ -19,7 +19,7 @@ New here? Open Assay, choose **Explore with a demo device**, and try [Diagnose, 
 
 ## Make something
 
-| | |
+| Guide | What it covers |
 | --- | --- |
 | [Scenes](features/scenes.md) | Save a look, compare it, switch to it, switch back |
 | [Layout planner](features/layout-planner.md) | Plan a Home Screen page and place it icon by icon |
@@ -31,7 +31,7 @@ New here? Open Assay, choose **Explore with a demo device**, and try [Diagnose, 
 
 ## Before you sign
 
-| | |
+| Guide | What it covers |
 | --- | --- |
 | [Signet](features/signet.md) | Open an `.ipa` and see what each target asks for |
 | [Signer preflight](features/signer-preflight.md) | Does this certificate match these profiles? |
@@ -40,7 +40,7 @@ New here? Open Assay, choose **Explore with a demo device**, and try [Diagnose, 
 
 ## Keep a copy
 
-| | |
+| Guide | What it covers |
 | --- | --- |
 | [File Vault](features/file-vault.md) | Exact copies of files you choose, checked by hash |
 | [USB backup with a Mac](features/usb-backup.md) | Hand a standard backup to your Mac |

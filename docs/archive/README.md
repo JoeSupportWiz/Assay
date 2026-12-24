@@ -8,7 +8,7 @@ For the app as it is, see [the screens](../app-screens/README.md) and [the guide
   <img src="showcase/themes.png" width="820" alt="A concept board: one Home screen in five themes.">
 </p>
 
-| | |
+| Open | What it is |
 | --- | --- |
 | [Gallery](GALLERY.md) | Every concept screen |
 | [Films](FILMS.md) | Launch screens and five short films |

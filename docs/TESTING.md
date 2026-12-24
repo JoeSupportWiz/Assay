@@ -4,7 +4,7 @@ What has been tried, what each result proves, and how to repeat it.
 
 ## What’s been tested
 
-| | |
+| What | So far |
 | --- | --- |
 | The rules behind the tools | 26 checks on made-up files, on every pull request and every push to `main` |
 | The interface | Photographed in the iOS Simulator in light and dark, in all five themes, with the largest text, on the smallest and the largest iPhone, and on iOS 17, 18 and 26 |

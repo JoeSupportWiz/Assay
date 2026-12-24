@@ -231,6 +231,9 @@ if [[ "$SET" == all || "$SET" == states ]]; then
   shot "88-network-expired"  dark  -uiDemo -route network -state network-expired -scroll 1
   shot "89-network-typed"    light -uiDemo -route network -state network-typed -scroll 0.7
   shot "90-file-vault"       light -uiDemo -route file-vault -state vault-saved
+  # Assay remembers a request, so the page without one comes first.
+  shot "67-usb-handoff"      light -uiIPhone -route usb-backup
+  shot "67-mac-helper"       light -uiIPhone -route usb-backup -state mac-helper
   shot "91-usb-pending"      light -uiIPhone -route usb-backup -state usb-pending
   shot "91-usb-completed"    dark  -uiIPhone -route usb-backup -state usb-completed
   shot "91-usb-failed"       light -uiIPhone -route usb-backup -state usb-failed
@@ -252,8 +255,6 @@ if [[ "$SET" == all || "$SET" == states ]]; then
   shot "65-card-picture"     light -uiDemo -route cards -state card-picture
   shot "66-clock-wait"       light -uiDemo -route display-check -state clock-wait
   shot "66-clock-result"     light -uiDemo -route display-check -state clock-result
-  shot "67-usb-handoff"      light -uiIPhone -route usb-backup
-  shot "67-mac-helper"       light -uiIPhone -route usb-backup -state mac-helper
   shot "67-display-preset"   light -uiIPhone -route display-preset
   shot "67-preset-read"      light -uiDemo -route display-preset -state preset-read
   shot "68-crash-review"     light -uiDemo -route crash-review

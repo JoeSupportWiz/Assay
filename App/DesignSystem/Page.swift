@@ -52,7 +52,7 @@ struct Page<Content: View>: View {
                 // The homage themes tint what sits in the bar differently from what sits on the page.
                 page.tint(t.accentColor)
                     .overlay(alignment: .top) { BarGround(color: ground, root: root) }
-                    .onOutcome { spot in withAnimation(Motion.settle) { proxy.scrollTo(spot) } }
+                    .onOutcome { spot in withAnimation(Motion.settle) { proxy.show(spot) } }
                     .previewScroll(proxy)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -116,6 +116,13 @@ extension View {
         #else
         self
         #endif
+    }
+}
+
+private extension ScrollViewProxy {
+    /// Moves the page only as far as the result needs. iOS 17 ignores a scroll without an anchor, so there the result goes to the middle.
+    func show(_ spot: UUID) {
+        if #available(iOS 18, *) { scrollTo(spot) } else { scrollTo(spot, anchor: .center) }
     }
 }
 

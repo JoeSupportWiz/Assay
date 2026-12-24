@@ -16,7 +16,7 @@
   <img src="icons/AppIcon-pinstripe.png" width="120" alt="The Pinstripe icon: a white mark on black, framed in stripes.">
 </p>
 
-| | |
+| Where | What’s in it |
 | --- | --- |
 | `svg` | The mark, the wordmark, two lockups and the tool glyphs |
 | `icons` | The app icon and its variants, as SVG and PNG |

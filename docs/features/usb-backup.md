@@ -5,8 +5,8 @@ Hands a standard iPhone backup to your Mac over USB and brings the result back.
 **Where:** **Lab → USB backup with a Mac**. It isn’t there in Demo: choose **iPhone only** or **Mac companion** under **More → Engine** first.
 
 <p align="center">
-  <img src="../app-screens/67-usb-handoff.png" width="240" alt="Three steps: save a request, run the backup, bring the result back.">
-  <img src="../app-screens/91-usb-pending.png" width="240" alt="A request is waiting for the Mac’s result.">
+  <img src="../app-screens/91-usb-pending.png" width="240" alt="A request is saved. The page explains what to do on the Mac and waits for its result.">
+  <img src="../app-screens/67-mac-helper.png" width="240" alt="Sending the helper to the Mac, once.">
   <img src="../app-screens/91-usb-completed.png" width="240" alt="The Mac reports a completed backup with a fresh manifest. No restore was tested.">
 </p>
 

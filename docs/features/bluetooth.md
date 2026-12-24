@@ -22,7 +22,7 @@ No Bluetooth to hand? **Show sample devices** has five made-up devices. Nothing 
 
 ## What you see
 
-| | |
+| What | How Assay knows |
 | --- | --- |
 | Name, signal, services, maker data, transmit power | Observed. The signal is smoothed so the marks don’t jitter, with up to 60 samples kept, one a second. |
 | Kind of device | Inferred from the services and maker it advertises, with how sure Assay is, between 25% and 85%. |
