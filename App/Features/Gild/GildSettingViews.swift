@@ -188,7 +188,9 @@ struct PresetView: View {
                 }
             }
             .animation(Motion.settle, value: left)
-            .modifier(StageBar(left: left) { stage(preset, left) })
+            // One bar at a time: stage first, then review.
+            .pinned(when: left > 0) { Button("Stage \(left.of("setting"))") { stage(preset, left) }.buttonStyle(PrimaryButtonStyle()) }
+            .reviewBar(when: left == 0)
             .task { if !ts.loaded { await ts.load(engine: model.engine) } }
         } else {
             Page("Preset", heading: false) { EmptyPlate("Preset not found.", detail: "This version of Assay doesn’t have it.") }
@@ -226,14 +228,3 @@ struct PresetView: View {
     }
 }
 
-/// One bar at a time: stage first, then review.
-private struct StageBar: ViewModifier {
-    let left: Int, stage: () -> Void
-    func body(content: Content) -> some View {
-        if left > 0 {
-            content.pinned { Button("Stage \(left.of("setting"))", action: stage).buttonStyle(PrimaryButtonStyle()) }
-        } else {
-            content.reviewBar()
-        }
-    }
-}

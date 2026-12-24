@@ -2,10 +2,12 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+/// A report for Minis, another app. It is only an outline until the person has read it and said yes.
 /// Push inside the existing NavigationStack. Preparing a report does not hand it off.
 @MainActor
 struct MinisReviewView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var t
     @Environment(\.openURL) private var openURL
     @State private var choosingLog = false
     @State private var logSummary: MinisTransport?
@@ -15,10 +17,12 @@ struct MinisReviewView: View {
     @State private var includeReceipts = false
     @State private var request: Request?
     @State private var document: MinisDocument?
+    /// The same report before it became text, for the summary beside it.
+    @State private var report: MinisReport?
     @State private var showingPreview = false
     @State private var reviewed = false
     @State private var exporting = false
-    @State private var notice: String?
+    @State private var notice: (kind: Notice.Kind, title: String, detail: String)?
     @State private var usedDemoHook = false
 
     private struct Inputs: Equatable {
@@ -37,67 +41,27 @@ struct MinisReviewView: View {
     private var mode: EngineMode { model.engineMode ?? .demo }
 
     var body: some View {
-        List {
-            Section {
-                source
+        Page("Minis report", second: ready != nil ? "Reviewed. Ready to hand over." : current != nil ? "Waiting for your review." : preparing ? "Reading a snapshot." : "Not prepared yet.") {
+            if let notice { Slab { Notice(notice.kind, notice.title, detail: notice.detail) } }
+            slip
+            Slab("Choose what goes in", note: "Changing this starts a new report.") {
                 Toggle("Include receipt summaries", isOn: $includeReceipts)
-                if mode != .demo {
-                    if let summary = logSummary {
-                        Text("Imported log: \(summary.heartbeatSamples) backup samples · \(summary.explicitResetLines) reset lines")
-                        Button("Remove log summary") { logSummary = nil }
-                    } else {
-                        Button(loadingLog ? "Reading log…" : "Add backup log summary (optional)") { choosingLog = true }.disabled(loadingLog)
+                if mode != .demo { logRow }
+            }
+            handover
+            Slab(note: "Separate from the report. Paste into your chat if useful.") {
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(verbatim: Self.prompt).typeStyle(.sub).foregroundStyle(t.ink2).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        Button("Copy prompt only") { copy(Self.prompt); model.show(Toast(kind: .success, title: "Prompt copied", subtitle: "Without report data")) }.buttonStyle(SmallButtonStyle())
                     }
-                }
-                Button(action: prepare) {
-                    if preparing { ProgressView("Preparing JSON…") }
-                    else { Label(current == nil ? "Prepare report" : "Prepare a new report", systemImage: "doc.text") }
-                }
-                .disabled(preparing || loadingLog)
-                if current != nil {
-                    Button("Review JSON", systemImage: "doc.text.magnifyingglass") { showingPreview = true }
-                }
-            } header: { Text("Report contents") } footer: {
-                Text("Preparing reads a snapshot. It doesn’t change settings, save a file or send anything to Minis or an AI provider.")
-            }.rowCard()
-
-            Section {
-                Button("Copy report and open Minis", systemImage: "arrow.up.forward.app") {
-                    guard let ready, let url = URL(string: "minis://action/new_chat") else { return }
-                    copy(Self.prompt + "\n\n" + ready.text)
-                    openURL(url) { ok in if !ok { notice = "Report copied. Open Minis manually and paste it into a chat." } }
-                }
-                ShareLink(item: ready?.text ?? "") { Label("Share reviewed JSON", systemImage: "square.and.arrow.up") }
-                Button("Copy reviewed JSON", systemImage: "doc.on.doc") {
-                    guard let ready else { return }
-                    copy(ready.text)
-                    notice = "Reviewed JSON copied. Paste it into the chat you choose."
-                }
-            } header: { Text("Share with Minis") } footer: {
-                Text("Copy and open starts a Minis chat; paste and send when ready. Alternatively, share to Minis or attach the saved file to this chat. Your chosen Minis model may be hosted. No automatic upload.")
-            }.disabled(ready == nil).rowCard()
-
-            Section {
-                Button("Save JSON to Files", systemImage: "folder") { exporting = ready != nil }
-                    .disabled(ready == nil)
-            } header: { Text("Files export") } footer: {
-                Text("For optional read-only MCP access, choose the Assay Reports folder you set up in Minis. Otherwise, save anywhere you choose. Assay runs no live server or background sync. A file is exported only when you save it.")
-            }.rowCard()
-
-            Section {
-                DisclosureGroup("Optional analysis prompt") {
-                    Text(verbatim: Self.prompt).font(.callout).textSelection(.enabled)
-                    Button("Copy prompt only", systemImage: "doc.on.doc") {
-                        copy(Self.prompt)
-                        notice = "Prompt copied without report data."
-                    }
-                }
-            } footer: { Text("Separate from the report. Paste into your chat if useful.") }.rowCard()
+                } label: { Text("Optional analysis prompt").typeStyle(.body) }
+            }
         }
-        .listStyle(.insetGrouped)
-        .themedList()
-        .navigationTitle("Minis report")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .primaryAction) { if current != nil { Button("Prepare a new report", systemImage: "arrow.clockwise", action: prepare).disabled(preparing || loadingLog) } } }
+        .pinned { action }
+        .animation(Motion.settle, value: reviewed)
+        .animation(Motion.settle, value: current == nil)
         .onChange(of: model.engineMode) { logGeneration = UUID(); logSummary = nil; loadingLog = false; invalidate() }
         .onChange(of: inputs) { invalidate() }
         .task(id: request) { [request] in
@@ -112,7 +76,7 @@ struct MinisReviewView: View {
             }
         }
         .sheet(isPresented: $showingPreview) {
-            if let current { preview(current) }
+            if let current { preview(current).environment(\.theme, t) }
         }
         .fileImporter(isPresented: $choosingLog, allowedContentTypes: [.data]) { result in
             guard case .success(let url) = result else { return }
@@ -121,31 +85,76 @@ struct MinisReviewView: View {
                 let summary = await Task.detached(priority: .utility) { try? MinisTransport.fromFile(url) }.value
                 guard token == logGeneration, mode != .demo else { return }
                 loadingLog = false; logSummary = summary
-                if summary == nil { notice = "No recognised backup events. Choose a UTF-8 app or minimuxer log of 8 MB or less. Nothing was saved or shared." }
+                if summary == nil { notice = (.problem, "No recognised backup events", "Choose a UTF-8 app or minimuxer log of 8 MB or less. Nothing was saved or shared.") }
             }
         }
         .fileExporter(isPresented: $exporting, document: ready, contentType: .json,
                       defaultFilename: exportName) { result in
             switch result {
-            case .success: notice = "Reviewed JSON saved to Files."
+            case .success: model.show(Toast(kind: .success, title: "Report saved", subtitle: "The reviewed JSON is in Files"))
             case .failure(let error):
                 let nsError = error as NSError
                 guard nsError.domain != NSCocoaErrorDomain || nsError.code != NSUserCancelledError else { return }
-                notice = "Couldn’t save the file. Try another folder, share the JSON or copy it into your chat."
+                notice = (.problem, "File not saved", "Try another folder, share the JSON or copy it into your chat.")
             }
         }
-        .alert("Minis report", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
-            Button("OK", role: .cancel) { }
-        } message: { Text(notice ?? "") }
     }
 
-    private var source: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Tag(style: .neutral, text: mode == .demo ? "Demo · sample data" : "Real · local iPhone data")
-            Text(limits).font(.subheadline).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 3)
+    // MARK: The report
+
+    private var slip: some View {
+        Slip(tail: .none, draft: ready == nil) {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 8) {
+                    FoldMark().fill(t.ink).frame(width: 15, height: 21).accessibilityHidden(true)
+                    Spacer(minLength: 8)
+                    if mode == .demo { DemoStamp() }
+                    Text("For Minis").typeStyle(.headline).foregroundStyle(t.ink)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(ready != nil ? "Reviewed by you" : current != nil ? "Read it before it goes" : "What it will hold").typeStyle(.section).foregroundStyle(t.ink)
+                    Text(sourceName + ". " + limits).typeStyle(.sub).foregroundStyle(t.ink2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 13) {
+                    let shown = current == nil ? nil : report
+                    part("Device facts", shown.map { $0.facts.map(\.name).joined(separator: ", ") } ?? "iOS version, battery, power and heat", count: shown?.facts.count)
+                    part("Check findings", "By name, with how sure each one is", count: shown?.findings.count)
+                    part("Receipts", includeReceipts ? "Up to 20, by number, date and outcome" : "Not included", count: includeReceipts ? shown?.receipts.count : nil, included: includeReceipts)
+                    if mode != .demo { part("Backup log", logSummary.map(Self.counts) ?? "Not included", count: nil, included: logSummary != nil) }
+                }
+                Hairline()
+                Text("Never in it: your name, identifiers, file paths, log lines or the values inside a receipt.").typeStyle(.note).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+        } stub: { EmptyView() }
     }
+
+    private func part(_ name: String, _ detail: String, count: Int?, included: Bool = true) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: included ? "checkmark" : "minus").font(.footnote.weight(.bold)).foregroundStyle(included ? t.ink : t.ink2).frame(width: 18).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).typeStyle(.body).foregroundStyle(included ? t.ink : t.ink2)
+                Text(detail).typeStyle(.sub).foregroundStyle(t.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            if let count { Text("\(count)").typeStyle(.headline).foregroundStyle(t.ink).monospacedDigit() }
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private static func counts(_ log: MinisTransport) -> String { "Counts only: \(log.heartbeatSamples.of("backup sample")), \(log.explicitResetLines.of("reset line"))" }
+
+    @ViewBuilder private var logRow: some View {
+        if loadingLog {
+            WorkingRow("Reading the log")
+        } else if let summary = logSummary {
+            RowAction("Backup log", detail: Self.counts(summary), verb: "Remove") { logSummary = nil }
+        } else {
+            RowAction("Backup log", detail: "Optional. Only counts are kept.", verb: "Add") { choosingLog = true }
+        }
+    }
+
+    private var sourceName: String { mode == .demo ? "Demo, sample data" : "Real, local iPhone data" }
 
     private var limits: String {
         switch mode {
@@ -155,30 +164,82 @@ struct MinisReviewView: View {
         }
     }
 
-    private func preview(_ document: MinisDocument) -> some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    source
-                    Text("This is the complete JSON. Sharing and copying use this text; Files saves the same bytes.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    Divider()
-                    Text(verbatim: document.text)
-                        .font(.system(.footnote, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }.padding()
+    // MARK: Handing it over
+
+    @ViewBuilder private var action: some View {
+        if preparing {
+            WorkingRow("Preparing the report").frame(minHeight: 52)
+        } else if let ready {
+            Button("Copy report and open Minis") {
+                guard let url = URL(string: "minis://action/new_chat") else { return }
+                copy(Self.prompt + "\n\n" + ready.text)
+                openURL(url) { ok in if !ok { notice = (.caution, "Minis didn’t open", "Report copied. Open Minis manually and paste it into a chat.") } }
             }
-            .navigationTitle("Review JSON")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { showingPreview = false } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Use this report") { reviewed = current != nil; showingPreview = false }
+            .buttonStyle(PrimaryButtonStyle())
+        } else if current != nil {
+            Button("Review the report") { showingPreview = true }.buttonStyle(PrimaryButtonStyle())
+        } else {
+            Text("Reads a snapshot. Nothing is changed, saved or sent.").typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center)
+            Button("Prepare report", action: prepare).buttonStyle(PrimaryButtonStyle()).disabled(loadingLog)
+        }
+    }
+
+    private var handover: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Slab("Other ways to hand it over", note: (ready == nil ? "These open up once you’ve reviewed the report. " : "")
+                 + "Minis is a separate app. Your chosen Minis model may be hosted. No automatic upload.") {
+                ShareLink(item: ready?.text ?? "") { RowLabel("Share reviewed JSON", glyph: .symbol("square.and.arrow.up")) }.hairline(from: Metrics.glyphInset)
+                RowAction("Reviewed JSON", detail: "Clears from the clipboard after three minutes", glyph: .symbol("doc.on.doc"), verb: "Copy") {
+                    guard let ready else { return }
+                    copy(ready.text)
+                    model.show(Toast(kind: .success, title: "Report copied", subtitle: "Paste it into the chat you choose"))
                 }
+                RowAction("A file of it", detail: "The same bytes, in a folder you choose", glyph: .symbol("folder"), verb: "Save") { exporting = ready != nil }
+            }
+            .disabled(ready == nil)
+            NoteText("For optional read-only MCP access, choose the Assay Reports folder you set up in Minis. Assay runs no live server or background sync. A file is exported only when you save it.")
+        }
+    }
+
+    // MARK: Review
+
+    private func preview(_ document: MinisDocument) -> some View {
+        SheetPage {
+            Page("Review report", heading: false) {
+                if let report {
+                    Slab("In short", note: limits, demo: mode == .demo) {
+                        ForEach(report.facts, id: \.name) { evidenceRow($0.name, $0.value, $0.evidence) }
+                        ForEach(report.findings, id: \.id) { finding in
+                            evidenceRow(model.findings.first { $0.id == finding.id }?.title ?? finding.id, finding.evidence.capitalized, finding.evidence)
+                        }
+                        ValueRow("Receipts", report.receipts.isEmpty ? (includeReceipts ? "None yet" : "Not included") : "\(report.receipts.count)")
+                    }
+                }
+                Slab("The whole report", note: "This is the complete JSON. Sharing and copying use this text; Files saves the same bytes.") {
+                    Text(verbatim: document.text).typeStyle(.monoSmall).foregroundStyle(t.ink).lineSpacing(3).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(.vertical, 4)
+                }
+            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingPreview = false } } }
+            .pinned {
+                Text("This opens up copying and sharing. Nothing is sent yet.").typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center)
+                Button("Use this report") { reviewed = current != nil; showingPreview = false }.buttonStyle(PrimaryButtonStyle())
             }
         }
     }
+    /// The report says how each thing is known but not how sure Assay is, so no percentage is shown or spoken.
+    private func evidenceRow(_ name: String, _ value: String, _ word: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            EvidenceMark(kind: word == "observed" ? .observed : word == "inferred" ? .inferred : .unknown).foregroundStyle(t.ink)
+            Text(name).typeStyle(.body).foregroundStyle(t.ink2)
+            Spacer(minLength: 8)
+            Text(value).typeStyle(.body).foregroundStyle(t.ink).multilineTextAlignment(.trailing).monospacedDigit()
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine).accessibilityValue(word.capitalized)
+    }
+
+    // MARK: Work
 
     private func prepare() {
         invalidate()
@@ -188,6 +249,7 @@ struct MinisReviewView: View {
     private func invalidate() {
         request = nil
         document = nil
+        report = nil
         reviewed = false
         showingPreview = false
         exporting = false
@@ -203,16 +265,17 @@ struct MinisReviewView: View {
     private func capture(_ candidate: Request) async {
         guard accepts(candidate) else { return }
         do {
-            var report = try await MinisReport.capture(from: model, includeReceipts: candidate.inputs.receipts)
+            var captured = try await MinisReport.capture(from: model, includeReceipts: candidate.inputs.receipts)
             guard accepts(candidate) else { return }
-            report.importedLogSummary = candidate.inputs.mode == .demo ? nil : candidate.inputs.log
-            exportName = "assay-minis-report-" + String(Int(report.capturedAt.timeIntervalSince1970)) + "-" + String(UUID().uuidString.prefix(6))
-            document = try MinisDocument(data: report.encoded())
-            showingPreview = true
+            captured.importedLogSummary = candidate.inputs.mode == .demo ? nil : candidate.inputs.log
+            exportName = "assay-minis-report-" + String(Int(captured.capturedAt.timeIntervalSince1970)) + "-" + String(UUID().uuidString.prefix(6))
+            document = try MinisDocument(data: captured.encoded())
+            report = captured
+            if AssayPreviewArguments.state("minis-reviewed") { reviewed = true } else { showingPreview = true }
         } catch {
             guard accepts(candidate) else { return }
             invalidate()
-            notice = "Couldn’t prepare the report. Nothing was shared. Check the selected engine and try again."
+            notice = (.problem, "Report not prepared", "Nothing was shared. Check the selected engine and try again.")
         }
     }
 

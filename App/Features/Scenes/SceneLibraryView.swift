@@ -39,6 +39,8 @@ import SwiftUI
             }
         }
         .onAppear { library.attach(to: model); preview() }
+        .previewPage("scene-review") { if let scene = scenes.last { SceneReviewView(sceneID: scene.id) } }
+        .previewPage("palette-lab") { ScenePaletteLabView(current: live.palette) { _ in } }
         .sheet(item: $draft) { SceneEditorView(initial: $0, creating: true).environment(\.theme, t) }
         .sceneProblem($problem)
     }
@@ -94,8 +96,9 @@ import SwiftUI
         .accessibilityElement(children: .combine)
     }
 
-    /// CI only: a library with something in it.
+    /// CI only: a library with something in it, or a scene half made.
     private func preview() {
+        if AssayPreviewArguments.state("scene-draft"), draft == nil { draft = SavedScene(name: "Harbour", appearance: SceneAppearance(theme: .wallpaper, palette: ScenePalettes.options[1].value)) }
         guard AssayPreviewArguments.state("scenes-saved"), scenes.isEmpty else { return }
         let sample = [SavedScene(name: "Evening desk", appearance: SceneAppearance(theme: .wallpaper, palette: .dusk), wallpaperNote: "The orange dusk photo", widgetNote: "Calendar at the top"),
                       SavedScene(name: "Harbour", appearance: SceneAppearance(theme: .light, palette: ScenePalettes.options[1].value)),

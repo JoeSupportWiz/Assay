@@ -39,10 +39,13 @@ import SwiftUI
                 }
             }
             .toolbar { ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = scene } } }
-            .modifier(ActivateBar(show: !active) {
-                do { try library.activate(scene, reviewedFrom: before, on: model); if linked != nil { offerLinked = true } else { dismiss() } }
-                catch { problem = error.localizedDescription }
-            })
+            .pinned(when: !active) {
+                Button("Activate scene") {
+                    do { try library.activate(scene, reviewedFrom: before, on: model); if linked != nil { offerLinked = true } else { dismiss() } }
+                    catch { problem = error.localizedDescription }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+            }
             .sheet(item: $editing) { SceneEditorView(initial: $0, creating: false).environment(\.theme, t) }
             .task(id: sceneID) {
                 do { linked = try LayoutArchive.local().load().first { $0.recipe.sceneID == sceneID }; planIssue = false } catch { planIssue = true }
@@ -140,14 +143,6 @@ import SwiftUI
             }
             if planIssue { Notice(.problem, "The linked plan can’t be read", detail: "Saved layout history could not be read.") }
         }
-    }
-}
-
-private struct ActivateBar: ViewModifier {
-    let show: Bool, activate: () -> Void
-    init(show: Bool, activate: @escaping () -> Void) { self.show = show; self.activate = activate }
-    func body(content: Content) -> some View {
-        if show { content.pinned { Button("Activate scene", action: activate).buttonStyle(PrimaryButtonStyle()) } } else { content }
     }
 }
 

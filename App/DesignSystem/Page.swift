@@ -22,6 +22,7 @@ struct Page<Content: View>: View {
     private let art: ToolArt.Subject?
     private let root: Bool
     private let heading: Bool
+    private let desk: CGFloat
     private let content: Content
     @State private var scrolled = false
 
@@ -30,20 +31,28 @@ struct Page<Content: View>: View {
     ///   - art: the tool's drawing, standing beside its heading.
     ///   - root: a tab's first page. It has no navigation bar.
     ///   - heading: pass false when the content brings its own.
+    ///   - desk: how far the module's colour runs down behind the first thing on the page, for tools whose work lies on it.
     init(_ title: String, second: String? = nil, hue: ModuleHue? = nil, art: ToolArt.Subject? = nil, root: Bool = false, heading: Bool = true,
-         @ViewBuilder content: () -> Content) {
-        self.title = title; self.second = second; self.hue = hue; self.art = art; self.root = root; self.heading = heading; self.content = content()
+         desk: CGFloat = 0, @ViewBuilder content: () -> Content) {
+        self.title = title; self.second = second; self.hue = hue; self.art = art; self.root = root; self.heading = heading; self.desk = desk; self.content = content()
     }
+
+    /// Themes without a colour field have no desk to lie on.
+    private var reach: CGFloat { hue.flatMap { t.field($0) } == nil ? 0 : desk }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.section) {
                 if heading {
-                    head.onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY < 12 } action: { gone in
+                    head.onGeometryChange(for: Bool.self) { [reach] in $0.frame(in: .scrollView).maxY - reach < 12 } action: { gone in
                         withAnimation(.easeOut(duration: 0.18)) { scrolled = gone }
                     }
                 }
-                content
+                if reach > 0 {
+                    VStack(alignment: .leading, spacing: Metrics.section) { content }.padding(.top, -(reach + Metrics.section))
+                } else {
+                    content
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Metrics.margin)
@@ -67,7 +76,7 @@ struct Page<Content: View>: View {
 
     @ViewBuilder private var head: some View {
         if hue != nil || art != nil {
-            ToolHeading(title: title, second: second, hue: hue ?? .lilac, art: art).padding(.horizontal, -Metrics.margin)
+            ToolHeading(title: title, second: second, hue: hue ?? .lilac, art: art, desk: reach).padding(.horizontal, -Metrics.margin)
         } else if t.isHomage {
             // The title bar already carries the name.
             if let second { PageHeading(second, role: .section) }
@@ -131,7 +140,7 @@ extension View {
 private struct ToolHeading: View {
     @Environment(\.theme) private var t
     @Environment(\.dynamicTypeSize) private var typeSize
-    let title: String, second: String?, hue: ModuleHue, art: ToolArt.Subject?
+    let title: String, second: String?, hue: ModuleHue, art: ToolArt.Subject?, desk: CGFloat
 
     var body: some View {
         let field = t.field(hue)
@@ -151,8 +160,8 @@ private struct ToolHeading: View {
                 ToolArt(art, on: field == nil ? nil : hue).frame(width: 138, height: 118).padding(.trailing, -4)
             }
         }
-        .padding(.horizontal, Metrics.margin).padding(.top, field == nil ? 0 : 6).padding(.bottom, field == nil ? 0 : 18)
-        .frame(maxWidth: .infinity, minHeight: field == nil ? 0 : 128, alignment: .bottomLeading)
+        .padding(.horizontal, Metrics.margin).padding(.top, field == nil ? 0 : 6).padding(.bottom, field == nil ? 0 : 18 + desk)
+        .frame(maxWidth: .infinity, minHeight: field == nil || desk > 0 ? 0 : 128, alignment: .bottomLeading)
         .background(alignment: .bottom) {
             // Runs up past the navigation bar and stays put when the page is pulled down.
             if let field { Rectangle().fill(field).frame(height: 1400) }
@@ -645,8 +654,9 @@ struct PinnedBar<Content: View>: View {
 }
 
 extension View {
-    func pinned<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+    /// `when` takes the bar away without rebuilding the page behind it, so the page keeps its place and its keyboard.
+    func pinned<Bar: View>(when shown: Bool = true, @ViewBuilder _ bar: () -> Bar) -> some View {
         let content = PinnedBar(content: bar)
-        return safeAreaInset(edge: .bottom, spacing: 0) { content }
+        return safeAreaInset(edge: .bottom, spacing: 0) { if shown { content } }
     }
 }

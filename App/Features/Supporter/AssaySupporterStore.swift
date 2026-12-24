@@ -2,6 +2,13 @@ import Combine
 import Foundation
 import StoreKit
 
+/// How the last App Store request ended. Only a verified transaction counts as a success.
+struct SupporterNotice: Equatable {
+    enum Outcome { case verified, nothingChanged, waiting, failed }
+    let outcome: Outcome, title: String
+    var detail: String? = nil
+}
+
 @MainActor final class AssaySupporterStore: ObservableObject {
     static let shared = AssaySupporterStore()
     private init() {}
@@ -14,7 +21,7 @@ import StoreKit
     @Published private(set) var hasLifetime = false
     @Published private(set) var annualUntil: Date?
     @Published private(set) var busy = false
-    @Published private(set) var notice: String?
+    @Published private(set) var notice: SupporterNotice?
     var hasAnnual: Bool { annualUntil.map { $0 > Date() } ?? false }
     var isSupporter: Bool { hasLifetime || hasAnnual }
 
@@ -117,15 +124,15 @@ import StoreKit
         }
     }
 
-    private func consume(_ result: VerificationResult<Transaction>) async -> String? {
+    private func consume(_ result: VerificationResult<Transaction>) async -> SupporterNotice? {
         switch result {
-        case .unverified: verificationIssue = true; return "Purchase not verified. No supporter status granted."
+        case .unverified: verificationIssue = true; return SupporterNotice(outcome: .failed, title: "Purchase not verified", detail: "No supporter status granted.")
         case .verified(let tx):
             guard let sku = Self.contract(tx.productID, tx.productType) else { return nil }
             let status = rule(tx, sku)
             await refreshEntitlements()
             await tx.finish()
-            return status == .current ? "Supporter entitlement verified." : "Supporter status refreshed."
+            return status == .current ? SupporterNotice(outcome: .verified, title: "Supporter entitlement verified") : SupporterNotice(outcome: .nothingChanged, title: "Supporter status refreshed")
         }
     }
     func purchase(_ product: Product) async {
@@ -134,15 +141,15 @@ import StoreKit
         do {
             switch try await product.purchase() {
             case .success(let result): notice = await consume(result)
-            case .userCancelled: notice = "Purchase cancelled."
-            case .pending: notice = "Awaiting App Store approval. No entitlement granted yet."
-            @unknown default: notice = "Status not confirmed. Check your App Store purchase history."
+            case .userCancelled: notice = SupporterNotice(outcome: .nothingChanged, title: "Purchase cancelled", detail: "Nothing was bought.")
+            case .pending: notice = SupporterNotice(outcome: .waiting, title: "Awaiting App Store approval", detail: "No entitlement granted yet.")
+            @unknown default: notice = SupporterNotice(outcome: .failed, title: "Status not confirmed", detail: "Check your App Store purchase history.")
             }
-        } catch { notice = "Could not complete the purchase. Check the App Store before trying again." }
+        } catch { notice = SupporterNotice(outcome: .failed, title: "Could not complete the purchase", detail: "Check the App Store before trying again.") }
     }
     func restore() async {
         guard !busy else { return }; busy = true; defer { busy = false }
-        do { try await AppStore.sync(); await refreshEntitlements(); notice = isSupporter ? "Supporter status restored." : "No verified current supporter purchase found." }
-        catch { notice = "Restore was cancelled or unavailable. No access changed." }
+        do { try await AppStore.sync(); await refreshEntitlements(); notice = isSupporter ? SupporterNotice(outcome: .verified, title: "Supporter status restored") : SupporterNotice(outcome: .nothingChanged, title: "Nothing to restore", detail: "No verified current supporter purchase found.") }
+        catch { notice = SupporterNotice(outcome: .failed, title: "Not restored", detail: "Restore was cancelled or unavailable. No access changed.") }
     }
 }

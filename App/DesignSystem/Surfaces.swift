@@ -70,6 +70,20 @@ private struct FeatureSurface: ViewModifier {
     }
 }
 
+/// Something the person is making: its own picture, cut to a corner, lying on the crisp offset sheet.
+private struct WorkSurface: ViewModifier {
+    @Environment(\.theme) private var t
+    let radius: CGFloat
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: t.isHomage ? min(radius, t.cardRadius) : radius, style: .continuous)
+        content
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(t.ink.opacity(0.14), lineWidth: 1).allowsHitTesting(false) }
+            .background { if let plane = t.plane { shape.fill(plane).offset(x: 5, y: 6) } }
+            .padding(.trailing, t.plane == nil ? 0 : 5).padding(.bottom, t.plane == nil ? 0 : 6)
+    }
+}
+
 private struct TileSurface: ViewModifier {
     @Environment(\.theme) private var t
     let hue: ModuleHue
@@ -111,6 +125,8 @@ private struct SlabSurface: ViewModifier {
 extension View {
     /// The one featured surface on a page: ink with an offset sheet, or the theme's own hero material.
     func featureSurface() -> some View { modifier(FeatureSurface()) }
+    /// Artwork in the making, with the featured card's offset sheet under it.
+    func workSurface(radius: CGFloat = 18) -> some View { modifier(WorkSurface(radius: radius)) }
     /// A module's own colour.
     func tileSurface(_ hue: ModuleHue, radius: CGFloat? = nil) -> some View { modifier(TileSurface(hue: hue, radius: radius)) }
     /// Butter, or the theme's equivalent: things in progress or waiting to be carried on.

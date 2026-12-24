@@ -59,13 +59,11 @@ private struct PlaceBar: ViewModifier {
     let next: (cell: Int, name: String)?, done: (Int) -> Void
     init(next: (cell: Int, name: String)?, done: @escaping (Int) -> Void) { self.next = next; self.done = done }
     func body(content: Content) -> some View {
-        if let next {
-            content.pinned {
+        content.pinned(when: next != nil) {
+            if let next {
                 Text("Next: \(Text(verbatim: next.name).fontWeight(.semibold)), \(LayoutPlacement.place(next.cell).lowercased())").typeStyle(.sub).foregroundStyle(t.ink)
                 Button("\(next.name) is in place") { done(next.cell) }.buttonStyle(PrimaryButtonStyle())
             }
-        } else {
-            content
         }
     }
 }

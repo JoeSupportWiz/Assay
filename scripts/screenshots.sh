@@ -33,7 +33,7 @@ shot() { # name, appearance, args...
   xcrun simctl ui "$UDID" appearance "$look"
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
-  sleep 4
+  sleep "${WAIT:-4}"
   # A cold simulator can still be showing the empty launch screen. That compresses to almost nothing, so look again.
   for attempt in 1 2 3 4 5; do
     xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null
@@ -105,7 +105,7 @@ if [[ "$SET" == all || "$SET" == states ]]; then
   for look in light dark; do
     shot "41-home-checked-$look" "$look" -uiDemo -tab home -state checked
     shot "42-lab-checked-$look"  "$look" -uiDemo -tab lab -state checked
-    shot "43-fix-result-$look"   "$look" -uiDemo -route fix:clock-941 -state fix-result
+    WAIT=8 shot "43-fix-result-$look" "$look" -uiDemo -route fix:clock-941 -state fix-result
     shot "44-receipt-$look"      "$look" -uiDemo -route receipt:213
     shot "45-appearance-$look"   "$look" -uiDemo -route appearance
   done
@@ -147,6 +147,29 @@ if [[ "$SET" == all || "$SET" == states ]]; then
   shot "92-preflight"        light -uiDemo -route signer-preflight -state preflight-read
   shot "93-builds"           light -uiDemo -route build-library -state build-verified
   shot "94-team"             light -uiDemo -route apple-team -state team-review
+  shot "60-scenes-saved"     light -uiDemo -tab scenes -state scenes-saved
+  shot "60-scenes-active"    dark  -uiDemo -tab scenes -state scenes-saved,scene-active
+  shot "61-scene-editor"     light -uiDemo -tab scenes -state scene-draft
+  shot "61-scene-review"     light -uiDemo -tab scenes -state scenes-saved,scene-review
+  shot "62-palette-lab"      light -uiDemo -tab scenes -state palette-lab
+  shot "63-layout"           light -uiDemo -route layout-planner -layoutSample
+  shot "63-layout-saved"     dark  -uiDemo -route layout-planner -state layout-saved -scroll 1
+  shot "63-layout-review"    light -uiDemo -route layout-planner -state layout-saved,layout-review
+  shot "63-layout-guide"     light -uiDemo -route layout-planner -state layout-saved,layout-guide
+  shot "64-scene-transfer"   light -uiDemo -route scene-transfer
+  shot "64-scene-import"     light -uiDemo -route scene-transfer -state scene-import
+  shot "65-canvas-replaced"  light -uiDemo -route canvas -canvasSample -state canvas-replaced
+  shot "65-card-picture"     light -uiDemo -route cards -state card-picture
+  shot "66-clock-wait"       light -uiDemo -route display-check -state clock-wait
+  shot "66-clock-result"     light -uiDemo -route display-check -state clock-result
+  shot "67-usb-handoff"      light -uiIPhone -route usb-backup
+  shot "67-display-preset"   light -uiIPhone -route display-preset
+  shot "67-preset-read"      light -uiDemo -route display-preset -state preset-read
+  shot "68-crash-review"     light -uiDemo -route crash-review
+  shot "68-crash-example"    light -uiDemo -route crash-review -state crash-example
+  shot "69-bench"            light -uiDemo -route bench
+  shot "69-bench-run"        light -uiDemo -route bench -state bench-run
+  shot "95-minis-reviewed"   light -uiDemo -route minis-report -minisReportPreview -state minis-reviewed
   shot "96-onboarding-engine" light -onboarding -state engine-step
   shot "97-locked"           light -uiDemo -state locked
   shot "97-locked-dark"      dark  -uiDemo -state locked

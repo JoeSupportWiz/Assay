@@ -21,13 +21,7 @@ import UniformTypeIdentifiers
             incoming
         }
         .disabled(reading)
-        .modifier(ReviewExportBar(ready: library.state.scene(selected) != nil) {
-            guard let scene = library.state.scene(selected) else { return }
-            do {
-                review = try TransferReview(ScenePacket(scene: scene, includeNotes: includeNotes), importing: false)
-                includeNotes = false
-            } catch { sent = Outcome(kind: .problem, title: "Not ready to export", detail: error.localizedDescription) }
-        })
+        .pinned(when: library.state.scene(selected) != nil) { Button("Review export", action: reviewExport).buttonStyle(PrimaryButtonStyle()) }
         .animation(Motion.settle, value: selected)
         .onChange(of: selected) { _, _ in includeNotes = false; sent = nil }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json], onCompletion: read)
@@ -105,6 +99,14 @@ import UniformTypeIdentifiers
         }
     }
 
+    private func reviewExport() {
+        guard let scene = library.state.scene(selected) else { return }
+        do {
+            review = try TransferReview(ScenePacket(scene: scene, includeNotes: includeNotes), importing: false)
+            includeNotes = false
+        } catch { sent = Outcome(kind: .problem, title: "Not ready to export", detail: error.localizedDescription) }
+    }
+
     private func read(_ result: Result<URL, Error>) {
         switch result {
         case .failure(let error):
@@ -125,14 +127,6 @@ import UniformTypeIdentifiers
 
     fileprivate static func cancelled(_ error: Error) -> Bool {
         (error as NSError).domain == NSCocoaErrorDomain && (error as NSError).code == NSUserCancelledError
-    }
-}
-
-private struct ReviewExportBar: ViewModifier {
-    let ready: Bool, review: () -> Void
-    init(ready: Bool, review: @escaping () -> Void) { self.ready = ready; self.review = review }
-    func body(content: Content) -> some View {
-        if ready { content.pinned { Button("Review export", action: review).buttonStyle(PrimaryButtonStyle()) } } else { content }
     }
 }
 

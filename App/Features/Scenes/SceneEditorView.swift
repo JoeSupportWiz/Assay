@@ -66,7 +66,6 @@ enum ScenePalettes {
             .sceneProblem($problem)
         }
         .interactiveDismissDisabled(draft != initial)
-        .task { if AssayPreviewArguments.state("scene-draft") { draft.name = "Harbour"; draft.appearance = SceneAppearance(theme: .wallpaper, palette: ScenePalettes.options[1].value) } }
     }
 
     // MARK: The scene so far

@@ -24,8 +24,7 @@ import UniformTypeIdentifiers
     var body: some View {
         Page("Palette Lab", second: slots.isEmpty ? "Five colours from a picture." : "Lightest first.") {
             if let picture {
-                Image(decorative: picture, scale: 1).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 210, alignment: .leading)
-                    .clipShape(RoundedRectangle(cornerRadius: t.tileRadius, style: .continuous))
+                Image(decorative: picture, scale: 1).resizable().scaledToFit().workSurface(radius: 16).frame(maxWidth: .infinity, maxHeight: 220, alignment: .leading)
             }
             if let problem { Slab { Notice(.problem, "No colours taken", detail: problem) } }
             if slots.indices.contains(selected) {
@@ -57,6 +56,15 @@ import UniformTypeIdentifiers
             } catch { if !Task.isCancelled { problem = error.localizedDescription } }
             if !Task.isCancelled { pending = nil }
         }
+        .onAppear(perform: sample)
+    }
+
+    /// CI only: a picture from the bundled sample project.
+    private func sample() {
+        guard AssayPreviewArguments.state("palette-lab"), slots.isEmpty, pending == nil, let project = Bundle.main.url(forResource: "AssayCanvasSample", withExtension: "zip"),
+              let name = try? CanvasArchive.inspect(project).images.last, let data = try? CanvasArchive.asset(project, name) else { return }
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("palette-sample.png")
+        do { try data.write(to: copy); pending = copy } catch { }
     }
 
     /// The chosen chip is pulled out of the row.

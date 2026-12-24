@@ -55,6 +55,8 @@ import SwiftUI
             Button("Cancel", role: .cancel) { awaitingStarter = nil }
         } message: { Text("Saved layouts stay unchanged.") }
         .onChange(of: draft) { _, draft in Self.kept = draft }
+        .previewPage("layout-guide") { if let snapshot = history.first { PlacementWalkthrough(snapshot: snapshot) } }
+        .previewPage("layout-review") { if let snapshot = history.first { LayoutSnapshotReview(snapshot: snapshot) { } } }
         .onAppear {
             reload()
             if AssayPreviewArguments.values.contains("-layoutSample"), draft == LayoutRecipe() { draft = LayoutStarter.onePage.recipe }
@@ -149,18 +151,14 @@ private struct PlannerBar: ViewModifier {
     @Environment(\.theme) private var t
     let saved: LayoutSnapshot?, blank: Bool, reason: String?, save: () -> Void
     func body(content: Content) -> some View {
-        if let saved {
-            content.pinned {
+        content.pinned(when: saved != nil || !blank) {
+            if let saved {
                 Text("Saved. Your Home Screen hasn’t changed.").typeStyle(.sub).foregroundStyle(t.ink2)
                 NavigationLink("Place it on your iPhone") { PlacementWalkthrough(snapshot: saved) }.buttonStyle(PrimaryButtonStyle())
-            }
-        } else if !blank {
-            content.pinned {
+            } else {
                 if let reason { Text(reason).typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
                 Button("Save layout", action: save).buttonStyle(PrimaryButtonStyle()).disabled(reason != nil)
             }
-        } else {
-            content
         }
     }
 }

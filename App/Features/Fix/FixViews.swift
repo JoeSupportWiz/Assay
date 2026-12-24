@@ -206,7 +206,7 @@ struct SymptomView: View {
                 }
                 more(s)
             }
-            .modifier(ProblemAction(shown: usesCopy || canFix(s)) { action(s) })
+            .pinned(when: usesCopy || canFix(s)) { action(s) }
             .task(id: "\(model.receipts.receipts.count) \(model.lastCheck?.timeIntervalSince1970 ?? 0)") {
                 let value = if let key = s.culprit { await model.engine.read(key) } else { PlistValue?.none }
                 withAnimation(Motion.settle) { current = value; loaded = true }
@@ -302,15 +302,6 @@ struct SymptomView: View {
             Button(model.engine.canWritePreferences ? "Review the fix" : "Preview the fix") { model.activePlan = s.plan(current: current) }
                 .buttonStyle(PrimaryButtonStyle())
         }
-    }
-}
-
-/// Keeps the pinned bar away entirely when there is nothing to fix, instead of dimming it.
-private struct ProblemAction<Bar: View>: ViewModifier {
-    let shown: Bool
-    @ViewBuilder let bar: () -> Bar
-    func body(content: Content) -> some View {
-        if shown { content.pinned(bar) } else { content }
     }
 }
 

@@ -155,15 +155,13 @@ private struct PresetFileBar: ViewModifier {
     let pending: Int?, staged: Int, nameIssue: String?
     let stage: () -> Void, discard: () -> Void, export: () -> Void
     func body(content: Content) -> some View {
-        if let pending {
-            content.pinned {
+        content.pinned(when: pending != nil || staged > 0) {
+            if let pending {
                 Button("Stage \(pending.of("change"))", action: stage).buttonStyle(PrimaryButtonStyle())
                 Button("Discard import", action: discard).buttonStyle(SecondaryButtonStyle())
+            } else {
+                Button("Export \(staged.of("staged change"))", action: export).buttonStyle(PrimaryButtonStyle()).disabled(nameIssue != nil)
             }
-        } else if staged > 0 {
-            content.pinned { Button("Export \(staged.of("staged change"))", action: export).buttonStyle(PrimaryButtonStyle()).disabled(nameIssue != nil) }
-        } else {
-            content
         }
     }
 }

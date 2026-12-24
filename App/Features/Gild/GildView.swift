@@ -189,9 +189,18 @@ struct SettingTile: View {
     }
 }
 
+/// Paper, then butter once it is staged. One view for both, so the switch inside finishes its own slide.
 private struct StagedSurface: ViewModifier {
+    @Environment(\.theme) private var t
     let staged: Bool
-    func body(content: Content) -> some View { if staged { content.accentSurface() } else { content.slabSurface() } }
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: t.listCorner, style: .continuous)
+        content
+            .background { ZStack { t.card; Rectangle().fill(t.accent).opacity(staged ? 1 : 0) } }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(staged ? t.accentEdge : t.cardBorder, lineWidth: 1).allowsHitTesting(false) }
+            .background { if t.id == .pinstripe { shape.fill(.white.opacity(0.8)).offset(y: 1) } }
+    }
 }
 
 /// A switch always claims a position. Where nothing could be read, this is a menu that names what it will do instead.
@@ -275,11 +284,13 @@ struct ReviewBar: View {
 
 private struct ReviewBarInset: ViewModifier {
     @Environment(AppModel.self) private var model
+    let allowed: Bool
     func body(content: Content) -> some View {
+        let shown = allowed && model.tweaks.stagedCount > 0
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if model.tweaks.stagedCount > 0 { PinnedBar { ReviewBar() }.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            if shown { PinnedBar { ReviewBar() }.transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
-        .animation(Motion.settle, value: model.tweaks.stagedCount > 0)
+        .animation(Motion.settle, value: shown)
     }
 }
-extension View { func reviewBar() -> some View { modifier(ReviewBarInset()) } }
+extension View { func reviewBar(when allowed: Bool = true) -> some View { modifier(ReviewBarInset(allowed: allowed)) } }

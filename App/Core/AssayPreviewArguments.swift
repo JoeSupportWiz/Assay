@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// Simulator captures may set a route or seed sample data. Production launches never read these switches.
 enum AssayPreviewArguments {
@@ -21,3 +21,26 @@ enum AssayPreviewArguments {
     /// `-scroll 0.5` starts a page part-way down: 0 is the top, 1 the bottom.
     static var scroll: Double? { value("-scroll").flatMap(Double.init) }
 }
+
+extension View {
+    /// CI only: `-state name` opens a page that is otherwise behind a tap. Release builds carry none of it.
+    func previewPage<Destination: View>(_ name: String, @ViewBuilder _ destination: @escaping () -> Destination) -> some View {
+        #if DEBUG
+        return modifier(PreviewPage(name: name, destination: destination))
+        #else
+        return self
+        #endif
+    }
+}
+
+#if DEBUG
+private struct PreviewPage<Destination: View>: ViewModifier {
+    @State private var shown = false
+    let name: String
+    let destination: () -> Destination
+    func body(content: Content) -> some View {
+        content.navigationDestination(isPresented: $shown) { destination() }
+            .task { if AssayPreviewArguments.state(name) { shown = true } }
+    }
+}
+#endif
