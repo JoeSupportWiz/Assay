@@ -55,6 +55,12 @@ final class NetBonjourService {
     private(set) var permission: NetPermission = .notChecked
     private(set) var lastError: String?
     private(set) var startedAt: Date?
+    /// Service types iOS refused to browse this time. The other types still work.
+    private(set) var failedTypes: [String] = []
+    /// Whether Wi-Fi was up during the last look. nil until iOS has said.
+    private(set) var wifiUp: Bool?
+    /// The app left the screen while looking. It carries on when the app comes back.
+    private(set) var paused = false
 
     private(set) var demoEnabled = false
     private(set) var demoServices: [NetFoundService] = []
@@ -65,6 +71,7 @@ final class NetBonjourService {
     }
 
     @ObservationIgnored private var browsers: [String: NWBrowser] = [:]
+    @ObservationIgnored private var wifi: NWPathMonitor?
     @ObservationIgnored private var visibleScreens = 0
     @ObservationIgnored private var endpoints: [String: NWEndpoint] = [:]
 
@@ -91,9 +98,12 @@ final class NetBonjourService {
     func start() {
         guard !isBrowsing else { return }
         isBrowsing = true
+        paused = false
         permission = .checking
         lastError = nil
+        failedTypes = []
         startedAt = Date()
+        watchWiFi()
         for kind in NetServiceKind.all {
             let type = kind.type
             let browser = NWBrowser(for: .bonjourWithTXTRecord(type: type, domain: "local."), using: .tcp)
@@ -111,9 +121,35 @@ final class NetBonjourService {
     func stop() {
         for (_, b) in browsers { b.cancel() }
         browsers.removeAll()
+        wifi?.cancel(); wifi = nil
         isBrowsing = false
+        paused = false
         if permission == .checking { permission = .notChecked }
         for i in services.indices where services[i].resolve == .resolving { services[i].resolve = .idle }
+    }
+
+    /// Leaving the app stops the look. The permission alert also counts as leaving, and iOS can report a denial before
+    /// it is answered, so a denied look is tried once more on return too.
+    func pause() {
+        let resumes = visibleScreens > 0 && (paused || isBrowsing || permission == .denied)
+        stop()
+        paused = resumes
+    }
+
+    func resume() {
+        guard paused else { return }
+        paused = false
+        if visibleScreens > 0 { start() }
+    }
+
+    private func watchWiFi() {
+        let monitor = NWPathMonitor(requiredInterfaceType: .wifi)
+        monitor.pathUpdateHandler = { [weak self] path in
+            let up = path.status == .satisfied
+            Task { @MainActor [weak self] in if self?.isBrowsing == true { self?.wifiUp = up } }
+        }
+        monitor.start(queue: .main)
+        wifi = monitor
     }
 
     /// Each screen reports when it is on screen; browsing stops shortly after the last one goes away.
@@ -132,19 +168,27 @@ final class NetBonjourService {
     func clearResults() {
         services.removeAll()
         endpoints.removeAll()
+        startedAt = nil
     }
 
     private func handleState(_ state: NWBrowser.State, type: String) {
         guard isBrowsing else { return }
         switch state {
         case .ready:
-            if permission != .denied { permission = .allowedInferred }
+            // Ready is reported whatever the permission is, so it says nothing about access. An answer does.
+            lastError = nil
         case .waiting(let error):
             if Self.isPolicyDenied(error) { markDenied() }
-            else { lastError = "Network not ready: \(error.localizedDescription)" }
+            else { lastError = "The network isn’t ready: \(error.localizedDescription)" }
         case .failed(let error):
             if Self.isPolicyDenied(error) { markDenied() }
-            else { lastError = "Browsing \(type) failed: \(error.localizedDescription)" }
+            else {
+                if !failedTypes.contains(type) { failedTypes.append(type) }
+                if failedTypes.count == NetServiceKind.all.count {
+                    stop()
+                    lastError = "iOS stopped the look: \(error.localizedDescription)"
+                }
+            }
         default:
             break
         }
@@ -155,6 +199,7 @@ final class NetBonjourService {
         lastError = "Local Network access is off for Assay."
         for (_, b) in browsers { b.cancel() }
         browsers.removeAll()
+        wifi?.cancel(); wifi = nil
         isBrowsing = false
     }
 
@@ -184,7 +229,7 @@ final class NetBonjourService {
     private func handleResults(_ results: Set<NWBrowser.Result>, type: String) {
         guard isBrowsing else { return }
         let now = Date()
-        permission = .allowedInferred
+        if !results.isEmpty { permission = .allowedInferred }
         var present: Set<String> = []
 
         for r in results {
@@ -310,31 +355,78 @@ enum NetResolver {
 
 // MARK: - TCP connect probe (latency)
 
+/// Why one attempt was lost, as far as iOS said.
+enum NetLoss: Equatable, Sendable {
+    case refused, timedOut, unreachable, denied, other(String)
+
+    init(_ error: NWError) {
+        switch error {
+        case .posix(.ECONNREFUSED): self = .refused
+        case .posix(.ETIMEDOUT): self = .timedOut
+        case .posix(.EHOSTUNREACH), .posix(.ENETUNREACH), .posix(.ENETDOWN), .posix(.EHOSTDOWN): self = .unreachable
+        case .dns(let code) where code == -65570: self = .denied
+        default: self = .other(error.localizedDescription)
+        }
+    }
+
+    /// Two or three words, small enough to stand under a bar.
+    var short: String {
+        switch self {
+        case .refused: "refused"
+        case .timedOut: "no answer"
+        case .unreachable: "no route"
+        case .denied: "not allowed"
+        case .other: "failed"
+        }
+    }
+    var words: String {
+        switch self {
+        case .refused: "Refused: the device answered, but nothing is listening on that port."
+        case .timedOut: "Timed out: no answer within 2 seconds."
+        case .unreachable: "No route: this iPhone can’t reach that address."
+        case .denied: "Local Network access is off for Assay."
+        case .other(let text): "Failed: \(text)."
+        }
+    }
+}
+
+struct NetAttempt: Sendable {
+    let ms: Double?
+    let loss: NetLoss?
+}
+
 enum NetTCPProbe {
-    /// One TCP connect. Returns milliseconds to reach the ready state, or nil on refusal or timeout. No data is sent.
-    static func connectOnce(host: String, port: UInt16, timeout: TimeInterval) async -> Double? {
-        guard let p = NWEndpoint.Port(rawValue: port) else { return nil }
+    /// One TCP connect: milliseconds to reach the ready state, or why it was lost. No data is sent.
+    static func connectOnce(host: String, port: UInt16, timeout: TimeInterval) async -> NetAttempt {
+        guard let p = NWEndpoint.Port(rawValue: port) else { return NetAttempt(ms: nil, loss: .other("the port is not valid")) }
         let conn = NWConnection(host: NWEndpoint.Host(host), port: p, using: .tcp)
         let gate = NetOnce()
         let queue = DispatchQueue(label: "assay.net.probe")
+        let reason = NetReason()
         let startNs = DispatchTime.now().uptimeNanoseconds
-        return await withCheckedContinuation { (cont: CheckedContinuation<Double?, Never>) in
-            @Sendable func finish(_ v: Double?) {
-                if gate.fire() { conn.cancel(); cont.resume(returning: v) }
+        return await withCheckedContinuation { (cont: CheckedContinuation<NetAttempt, Never>) in
+            @Sendable func finish(_ ms: Double?, _ loss: NetLoss?) {
+                if gate.fire() { conn.cancel(); cont.resume(returning: NetAttempt(ms: ms, loss: loss)) }
             }
             conn.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
                     let ns = DispatchTime.now().uptimeNanoseconds &- startNs
-                    finish(Double(ns) / 1_000_000)
-                case .failed:
-                    finish(nil)
+                    finish(Double(ns) / 1_000_000, nil)
+                case .waiting(let error):
+                    // A refused connect waits for the network to change instead of failing, so the reason is kept for the timeout.
+                    reason.last = NetLoss(error)
+                case .failed(let error):
+                    finish(nil, NetLoss(error))
                 default:
                     break
                 }
             }
-            queue.asyncAfter(deadline: .now() + timeout) { finish(nil) }
+            queue.asyncAfter(deadline: .now() + timeout) { finish(nil, reason.last ?? .timedOut) }
             conn.start(queue: queue)
         }
     }
+
+    /// Only touched on the probe's own queue.
+    private final class NetReason: @unchecked Sendable { var last: NetLoss? }
 }

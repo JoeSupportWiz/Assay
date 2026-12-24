@@ -48,14 +48,20 @@ struct HomeView: View {
     // MARK: Masthead
 
     private var masthead: some View {
-        HStack(spacing: 8) {
+        let stacked = typeSize.isAccessibilitySize
+        let row = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return row {
             if !t.isHomage {
-                FoldMark().fill(t.ink).frame(width: 17, height: 24)
-                Text("Assay").typeStyle(.headline)
+                HStack(spacing: 8) {
+                    FoldMark().fill(t.ink).frame(width: 17, height: 24)
+                    Text("Assay").typeStyle(.headline)
+                }
             }
-            Spacer(minLength: 8)
-            if demo { DemoStamp() }
-            Text(device).typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.trailing)
+            if !stacked { Spacer(minLength: 8) }
+            HStack(spacing: 8) {
+                if demo { DemoStamp() }
+                Text(device).typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(stacked ? .leading : .trailing)
+            }
         }
         .foregroundStyle(t.ink)
         .accessibilityElement(children: .ignore)
@@ -76,7 +82,7 @@ struct HomeView: View {
     private var check: some View {
         VStack(alignment: .leading, spacing: 6) {
             DeviceFigure(facts: model.snapshot?.facts ?? [], open: model.lastCheck != nil && !model.checking)
-                .padding(.leading, typeSize >= .xxLarge ? 14 : 0)
+                .padding(.leading, typeSize >= .xxLarge ? 14 : 6)
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(summary).typeStyle(.headline).foregroundStyle(t.heroInk)
@@ -91,7 +97,7 @@ struct HomeView: View {
             }
             .padding(.leading, 14)
         }
-        .padding(.leading, 6).padding(.trailing, 14).padding(.top, 14).padding(.bottom, 14)
+        .padding(.leading, 6).padding(.trailing, 12).padding(.top, 14).padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .featureSurface()
     }
@@ -128,8 +134,8 @@ struct HomeView: View {
         .buttonStyle(CardButtonStyle())
     }
     private var context: String {
-        let more = findings.count - 1, kind = demo ? "Sample finding" : "Found by the last check"
-        return more > 0 ? "\(kind), and \(more) more" : kind
+        let more = findings.count - 1, kind = demo ? "Sample finding" : "From the last check"
+        return more > 0 ? "\(kind), \(more) more" : kind
     }
 
     /// File Vault works on the sample device. A real iPhone is offered the backup that covers everything.

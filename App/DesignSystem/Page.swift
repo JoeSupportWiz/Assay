@@ -86,10 +86,13 @@ extension View {
 
 /// Every sheet: its own navigation bar on the theme's ground.
 struct SheetPage<Content: View>: View {
+    @Environment(\.theme) private var t
     private let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         NavigationStack { content }
+            // The homage themes' own accent is too close to the bar their buttons sit on.
+            .tint(t.isHomage ? t.ink : t.accentColor)
             .environment(\.statusBarHeight, 0)
             .presentationDragIndicator(.visible)
     }

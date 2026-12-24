@@ -141,24 +141,28 @@ struct ArtTile: View {
 struct SettingPicture: View {
     @Environment(\.theme) private var t
     let id: String, on: Bool, tier: Tier
-    var number: Int?, read = true, scale: CGFloat = 1
+    var number: Int?, read = true
+    /// Nil fills the width it is given.
+    var scale: CGFloat? = 1
 
-    init(_ id: String, on: Bool, tier: Tier, number: Int? = nil, scale: CGFloat = 1) {
+    init(_ id: String, on: Bool, tier: Tier, number: Int? = nil, scale: CGFloat? = 1) {
         self.id = id; self.on = on; self.tier = tier; self.number = number; self.scale = scale
     }
     /// - Parameter read: false when nobody could read this setting. The picture then shows what it does, inside a dashed outline, and never claims a state.
-    init(_ tweak: Tweak, on: Bool, value: PlistValue? = nil, read: Bool = true, scale: CGFloat = 1) {
+    init(_ tweak: Tweak, on: Bool, value: PlistValue? = nil, read: Bool = true, scale: CGFloat? = 1) {
         self.init(tweak.id, on: on || !read, tier: tweak.tier, number: { if case .int(let n) = value { n } else { nil } }(), scale: scale)
         self.read = read
     }
     var body: some View {
         let ink = t.picture(tier), size = TweakPicture.size
         Drawing(size: size) { TweakPicture.draw($0, id: id, on: on, number: number, ink: ink) }
-            .frame(width: size.width * scale, height: size.height * scale)
+            .frame(width: scale.map { size.width * $0 }, height: scale.map { size.height * $0 })
             .overlay {
                 if !read {
-                    RoundedRectangle(cornerRadius: 11 * scale * ink.corner + 3, style: .continuous)
-                        .strokeBorder(t.ink2, style: StrokeStyle(lineWidth: 1.3, dash: [4, 3])).padding(-3)
+                    GeometryReader { proxy in
+                        RoundedRectangle(cornerRadius: 11 * proxy.size.width / size.width * ink.corner + 3, style: .continuous)
+                            .strokeBorder(t.ink2, style: StrokeStyle(lineWidth: 1.3, dash: [4, 3])).padding(-3)
+                    }
                 }
             }
     }
@@ -280,7 +284,8 @@ struct DeviceFigure: View {
             var notes: [Note] = []
             if let f = fact("Model") {
                 let simulator = f.value.hasSuffix(" (Simulator)")
-                notes.append(.init(part: .model, title: f.value.replacingOccurrences(of: " (Simulator)", with: ""), detail: simulator ? "Simulator" : "Model", evidence: f.evidence))
+                let id = f.value.replacingOccurrences(of: " (Simulator)", with: ""), name = PhoneName.of(id)
+                notes.append(.init(part: .model, title: name ?? id, detail: simulator ? "Simulator" : name == nil ? "Model" : id, evidence: f.evidence))
             }
             if let f = fact("Status bar override") {
                 let how: String = if case .inferred(let sure) = f.evidence { "Inferred, \(sure)%" } else { f.value }
@@ -341,9 +346,10 @@ private struct LeaderLines: View, Animatable {
         Canvas { context, _ in
             var g = context
             g.opacity = Double(max(0, (open - 0.6) / 0.4))
+            let sample = notes.contains { $0.part == .override }
             for note in notes {
                 guard let end = ends[note.part] else { continue }
-                let a = OpenedPhone.anchor(note.part, open: open), start = CGPoint(x: a.x * scale, y: a.y * scale)
+                let a = OpenedPhone.anchor(note.part, open: open, sample: sample), start = CGPoint(x: a.x * scale, y: a.y * scale)
                 let stop = CGPoint(x: end.x - 7, y: end.y + 10), turn = CGPoint(x: stop.x - 7, y: stop.y)
                 let run = min(abs(turn.y - start.y) / Fold.slope, max(turn.x - start.x, 0))
                 g.stroke(.polyline([start, CGPoint(x: turn.x - run, y: start.y), turn, stop]), with: .color(ink.leader), lineWidth: 1)

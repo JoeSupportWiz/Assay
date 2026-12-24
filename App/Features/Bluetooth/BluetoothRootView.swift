@@ -1,331 +1,424 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Root view
+// MARK: - Who is broadcasting nearby
 
 struct BluetoothRootView: View {
     @Environment(\.theme) private var t
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var scanner = BLEScanner()
     @State private var query = ""
-    @State private var exportText: String?
+    @State private var sort = Sort.strongest
+    @State private var onlyNamed = false
+    @State private var onlyConnectable = false
+    @State private var allUnnamed = false
+    /// Places from the last time the list was sorted. Signals change twice a second; rows should not.
+    @State private var places: [UUID: Int] = [:]
+    @State private var export: BLELogCopy?
+    @State private var preview: UUID?
+
+    private enum Sort: String, CaseIterable { case strongest = "Strongest first", name = "By name", newest = "Newest first" }
+    private struct SortKey: Equatable { let sort: Sort, scanning: Bool, demo: Bool }
 
     var body: some View {
-        List {
-            modeSection
-            if !scanner.demoMode && scanner.authState != .poweredOn { stateSection }
-            deviceSections
-            companySection
-            footerSection
+        Page("Bluetooth", second: second, hue: .sky, art: .bluetooth) {
+            if blocked { radio }
+            if !scanner.peripherals.isEmpty { devices } else if !blocked { nothing }
+            samples
+            if !blocked || !scanner.peripherals.isEmpty { limits }
         }
-        .themedList()
-        .navigationTitle("Bluetooth")
-        .onAppear { if AssayPreviewArguments.values.contains("-uiDemo") { scanner.setDemo(true) } }
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "Name, UUID or service")
+        .pinned { action }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { exportText = scanner.sessionLog() } label: { Label("Export log", systemImage: "square.and.arrow.up") }
+                Button { export = BLELogCopy(scanner) } label: { Label("Export log", systemImage: "square.and.arrow.up") }
+                    .disabled(!hasLog)
             }
         }
-        .safeAreaInset(edge: .bottom) { scanButton }
-        .sheet(item: Binding(get: { exportText.map { BLEExportItem(text: $0) } }, set: { if $0 == nil { exportText = nil } })) { item in
-            BLEExportSheet(text: item.text)
+        .sheet(item: $export) { BLELogSheet(log: $0).environment(\.theme, t) }
+        .navigationDestination(item: $preview) { BLEDeviceView(scanner: scanner, deviceID: $0) }
+        .onAppear {
+            if AssayPreviewArguments.values.contains("-uiDemo") { scanner.setDemo(true) }
+            scanner.rootAppeared()
         }
-        .onAppear { scanner.rootAppeared() }
         .onDisappear { scanner.rootDisappeared() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { scanner.appBecameActive() } else { scanner.appBecameInactive() }
         }
+        .task(id: SortKey(sort: sort, scanning: scanner.isScanning, demo: scanner.demoMode)) { await keepPlaces() }
+        .task { await showPreview() }
     }
 
-    // MARK: Sections
+    // MARK: Words
 
-    private var modeSection: some View {
-        Section {
-            Toggle(isOn: Binding(get: { scanner.demoMode }, set: { scanner.setDemo($0) })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) { Text("Demo mode").foregroundStyle(t.ink); Tag(style: .caution, text: "Demo") }
-                    Text("Shows 5 sample devices so screens work without Bluetooth. Nothing is scanned.")
-                        .font(.system(size: 13)).foregroundStyle(t.ink2)
-                }
-            }
-            if scanner.authState == .poweredOn || scanner.demoMode {
-                LabeledContent("Status") {
-                    Text(statusText).foregroundStyle(t.ink2)
-                }
-                LabeledContent("Devices") { Text("\(scanner.peripherals.count)").monospacedDigit().foregroundStyle(t.ink2) }
-            }
-        } footer: {
-            if scanner.demoMode { Text("Demo values are made up. They are labelled Demo everywhere and are never saved as real readings.") }
+    private var blocked: Bool { !scanner.demoMode && scanner.authState != .poweredOn }
+    private var hasLog: Bool { !scanner.peripherals.isEmpty || !scanner.readings.isEmpty || scanner.events.contains { $0.deviceID != nil } }
+
+    private var second: String {
+        let all = scanner.peripherals, count = all.count, named = all.filter(\.isNamed).count
+        if scanner.demoMode { return "\(count) sample devices, \(named) named. Nothing is being scanned." }
+        switch scanner.authState {
+        case .off: return "Bluetooth is off."
+        case .unauthorized: return "Permission denied."
+        case .unsupported: return "Not available here."
+        case .notStarted, .resetting, .unknown: return "Starting."
+        case .poweredOn: break
         }
-        .rowCard()
+        if count == 0 { return scanner.isScanning ? "Listening." : "Not scanning." }
+        return scanner.isScanning ? "\(count) nearby, \(named) named." : "Scan stopped. \(count) heard, \(named) named."
     }
 
-    private var statusText: String {
-        if scanner.demoMode { return "Demo – not scanning" }
-        return scanner.isScanning ? "Scanning" : "Stopped"
-    }
+    // MARK: The scan
 
-    private var stateSection: some View {
-        Section {
+    @ViewBuilder private var action: some View {
+        if scanner.demoMode {
+            Button("Leave samples and scan") { leaveSamples() }.buttonStyle(SecondaryButtonStyle())
+        } else {
             switch scanner.authState {
-            case .off:
-                stateBlock(symbol: "antenna.radiowaves.left.and.right.slash", title: "Bluetooth is off",
-                           text: "Turn Bluetooth on in Control Centre or Settings. Scanning starts by itself once it is on.", settings: false)
             case .unauthorized:
-                stateBlock(symbol: "hand.raised", title: "Bluetooth permission denied",
-                           text: "Assay was not allowed to use Bluetooth. Allow it in Settings to scan. Assay only scans while this screen is open.", settings: true)
-            case .unsupported:
-                stateBlock(symbol: "iphone.slash", title: "Bluetooth is not available here",
-                           text: "This device or the iOS Simulator has no Bluetooth hardware. Turn on Demo mode above to see sample devices.", settings: false)
-            default:
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text("Starting Bluetooth…").foregroundStyle(t.ink2)
-                }
-            }
-        }
-        .rowCard()
-    }
-
-    private func stateBlock(symbol: String, title: String, text: String, settings: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                IconTile(symbol: symbol, hue: .peach)
-                Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(t.ink)
-            }
-            Text(text).font(.system(size: 14)).foregroundStyle(t.ink2)
-            if settings {
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(PrimaryButtonStyle())
+            case .off, .unsupported, .resetting, .unknown: EmptyView()
+            case .poweredOn, .notStarted:
+                if scanner.isScanning { Button("Stop scan") { scanner.stopScan(byUser: true) }.buttonStyle(SecondaryButtonStyle()) }
+                else { Button("Start scan") { scanner.startScan() }.buttonStyle(PrimaryButtonStyle()) }
             }
         }
-        .padding(.vertical, 4)
     }
 
-    @ViewBuilder private var deviceSections: some View {
-        let all = filtered
-        let pins = all.filter { scanner.isPinned($0.id) }
-        let others = all.filter { !scanner.isPinned($0.id) }
-        if all.isEmpty && (scanner.demoMode || scanner.authState == .poweredOn) {
-            Section {
-                if !query.isEmpty {
-                    Text("Nothing matches “\(query)”.").foregroundStyle(t.ink2)
-                } else if scanner.isScanning {
-                    HStack(spacing: 12) {
-                        ProgressView()
-                        Text("Scanning. Nothing heard yet. Move closer to a device that is switched on.").foregroundStyle(t.ink2)
-                    }
-                } else {
-                    Text("No devices. Tap Start scan to look for nearby Bluetooth Low Energy devices.").foregroundStyle(t.ink2)
+    private func leaveSamples() {
+        scanner.setDemo(false)
+        // Asking to scan also undoes an earlier Stop scan.
+        if !scanner.isScanning { scanner.startScan() }
+    }
+
+    @ViewBuilder private var radio: some View {
+        switch scanner.authState {
+        case .off:
+            EmptyPlate("Bluetooth is off", detail: "Turn Bluetooth on in Control Centre or Settings. Scanning starts by itself once it is on.")
+        case .unauthorized:
+            EmptyPlate("Bluetooth permission denied", detail: "Assay was not allowed to use Bluetooth. Allow it in Settings to scan. Assay only scans while this screen is open.")
+        case .unsupported:
+            EmptyPlate("Bluetooth is not available here", detail: "This device or the iOS Simulator has no Bluetooth hardware. The sample devices show how the screen works.") {
+                Button("Show sample devices") { scanner.setDemo(true) }.buttonStyle(SmallButtonStyle(tone: .strong)).padding(.top, 4)
+            }
+        case .notStarted, .unknown, .resetting, .poweredOn:
+            Slab { WorkingRow("Starting Bluetooth…") }
+        }
+    }
+
+    @ViewBuilder private var nothing: some View {
+        if scanner.isScanning {
+            EmptyPlate("Nothing heard yet", detail: "Assay is scanning. Move closer to a device that is switched on.")
+        } else {
+            EmptyPlate("No devices", detail: "Start a scan to look for nearby Bluetooth Low Energy devices.")
+        }
+    }
+
+    // MARK: Devices
+
+    private var devices: some View {
+        // Ages keep counting after the scan has stopped.
+        TimelineView(.periodic(from: .now, by: 5)) { time in
+            VStack(alignment: .leading, spacing: Metrics.section) {
+                VStack(alignment: .leading, spacing: 14) {
+                    BLELegend(devices: scanner.peripherals, now: time.date, scanning: scanner.isScanning)
+                    SearchField("Name, UUID or service", text: $query)
+                    chips
                 }
-            }.rowCard()
-        }
-        if !pins.isEmpty {
-            Section("Pinned") { ForEach(pins) { row($0) } }.rowCard()
-        }
-        if !others.isEmpty {
-            Section(pins.isEmpty ? "Nearby, strongest first" : "Nearby") { ForEach(others) { row($0) } }.rowCard()
-        }
-    }
-
-    private var filtered: [BLEPeripheralInfo] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let list = scanner.peripherals.filter { p in
-            guard !q.isEmpty else { return true }
-            if p.displayName.lowercased().contains(q) { return true }
-            if p.id.uuidString.lowercased().contains(q) { return true }
-            if p.serviceUUIDs.contains(where: { $0.lowercased().contains(q) || (BLEUUID.serviceName($0)?.lowercased().contains(q) ?? false) }) { return true }
-            if let c = p.companyID, BLECompany.name(c)?.lowercased().contains(q) == true { return true }
-            return false
-        }
-        return list.sorted { a, b in
-            if a.smoothedRSSI != b.smoothedRSSI { return a.smoothedRSSI > b.smoothedRSSI }
-            return a.id.uuidString < b.id.uuidString
-        }
-    }
-
-    private func row(_ p: BLEPeripheralInfo) -> some View {
-        NavigationLink {
-            BLEDeviceView(scanner: scanner, deviceID: p.id)
-        } label: {
-            HStack(spacing: 12) {
-                IconTile(symbol: scanner.isPinned(p.id) ? "pin.fill" : "dot.radiowaves.left.and.right", hue: p.isDemo ? .butter : .sky)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(p.displayName).font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(p.name == nil ? t.ink2 : t.ink).lineLimit(1)
-                        if p.isDemo { Tag(style: .caution, text: "Demo") }
-                    }
-                    Text(subtitle(p)).font(.system(size: 13)).foregroundStyle(t.ink2).lineLimit(1)
-                }
-                Spacer(minLength: 6)
-                BLESignalTag(rssi: p.smoothedRSSI)
+                groups(time.date)
             }
         }
-        .swipeActions(edge: .leading) {
-            Button { scanner.togglePin(p.id) } label: { Label(scanner.isPinned(p.id) ? "Unpin" : "Pin", systemImage: scanner.isPinned(p.id) ? "pin.slash" : "pin") }
-                .tint(t.accentColor)
+    }
+
+    private var chips: some View {
+        ChipRow {
+            Menu {
+                Picker("Sort", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            } label: {
+                HStack(spacing: 6) { Text(sort.rawValue); Image(systemName: "chevron.down").font(.caption.weight(.bold)).accessibilityHidden(true) }
+            }
+            .menuStyle(.button).buttonStyle(ChipStyle(selected: false)).accessibilityLabel("Sort, \(sort.rawValue)")
+            Button("Named") { onlyNamed.toggle() }.buttonStyle(ChipStyle(selected: onlyNamed))
+            Button("Connectable") { onlyConnectable.toggle() }.buttonStyle(ChipStyle(selected: onlyConnectable))
+        }
+    }
+
+    @ViewBuilder private func groups(_ now: Date) -> some View {
+        let found = listed
+        let pins = found.filter { scanner.isPinned($0.id) }, rest = found.filter { !scanner.isPinned($0.id) }
+        let named = rest.filter(\.isNamed), unnamed = rest.filter { !$0.isNamed }
+        let quiet = scanner.demoMode ? 0 : scanner.pinned.filter { id in !scanner.peripherals.contains { $0.id == id } }.count
+        if found.isEmpty {
+            EmptyPlate("No match", detail: query.isEmpty ? "None of these devices fits the filters." : "Nothing here matches “\(query)”.") {
+                Button("Show all devices") { query = ""; onlyNamed = false; onlyConnectable = false }.buttonStyle(SmallButtonStyle()).padding(.top, 4)
+            }
+        }
+        if !pins.isEmpty || quiet > 0 {
+            Slab("Pinned", note: quiet > 0 && !pins.isEmpty ? unheard(quiet) : nil) {
+                ForEach(pins) { row($0, now) }
+                if pins.isEmpty { Text(unheard(quiet)).typeStyle(.sub).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true) }
+            }
+        }
+        if !named.isEmpty { Slab("Named") { ForEach(named) { row($0, now) } } }
+        if !unnamed.isEmpty {
+            // A busy room has dozens of these, all alike.
+            let shown = allUnnamed || unnamed.count <= 8 ? unnamed : Array(unnamed.prefix(6))
+            Slab("No name sent") {
+                ForEach(shown) { row($0, now) }
+                if shown.count < unnamed.count { Button("Show \(unnamed.count - shown.count) more") { allUnnamed = true } }
+            }
+        }
+    }
+
+    private func unheard(_ count: Int) -> String {
+        count == 1 ? "1 pinned device has not been heard in this session." : "\(count) pinned devices have not been heard in this session."
+    }
+
+    private func row(_ p: BLEPeripheralInfo, _ now: Date) -> some View {
+        let pinned = scanner.isPinned(p.id), verb = pinned ? "Unpin" : "Pin"
+        return NavigationLink { BLEDeviceView(scanner: scanner, deviceID: p.id) } label: {
+            BLEDeviceRow(device: p, stale: p.staleFor(now, scanning: scanner.isScanning))
         }
         .contextMenu {
-            Button { scanner.togglePin(p.id) } label: { Label(scanner.isPinned(p.id) ? "Unpin" : "Pin", systemImage: scanner.isPinned(p.id) ? "pin.slash" : "pin") }
+            Button { scanner.togglePin(p.id) } label: { Label(verb, systemImage: pinned ? "pin.slash" : "pin") }
+        }
+        .accessibilityAction(named: verb) { scanner.togglePin(p.id) }
+    }
+
+    // MARK: Order
+
+    private var listed: [BLEPeripheralInfo] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let list = scanner.peripherals.filter { p in
+            if onlyNamed && !p.isNamed || onlyConnectable && p.connectable != true { return false }
+            return q.isEmpty || matches(p, q)
+        }
+        guard !places.isEmpty else { return list.sorted(by: comes) }
+        return list.sorted { a, b in
+            switch (places[a.id], places[b.id]) {
+            case (let x?, let y?): x < y
+            case (.some, nil): true
+            case (nil, .some): false
+            // New since the last sort: they wait at the end, in the order they were heard.
+            case (nil, nil): a.firstSeen != b.firstSeen ? a.firstSeen < b.firstSeen : a.id.uuidString < b.id.uuidString
+            }
         }
     }
 
-    private func subtitle(_ p: BLEPeripheralInfo) -> String {
-        var parts: [String] = []
-        if let g = p.guess { parts.append(g.label) }
-        else if let c = p.companyID { parts.append(BLECompany.name(c) ?? "Unknown maker") }
-        else if let s = p.serviceUUIDs.first { parts.append(BLEUUID.serviceName(s) ?? "Service \(BLEUUID.display(s))") }
-        else { parts.append("No details advertised") }
-        parts.append(p.connectable == false ? "not connectable" : (p.connectable == true ? "connectable" : "connectable: unknown"))
-        return parts.joined(separator: " · ")
+    private func matches(_ p: BLEPeripheralInfo, _ q: String) -> Bool {
+        if p.displayName.lowercased().contains(q) || p.id.uuidString.lowercased().contains(q) { return true }
+        if p.serviceUUIDs.contains(where: { $0.lowercased().contains(q) || (BLEUUID.serviceName($0)?.lowercased().contains(q) ?? false) }) { return true }
+        return p.companyID.flatMap(BLECompany.name)?.lowercased().contains(q) == true
     }
 
-    private var scanButton: some View {
-        Button {
-            if scanner.isScanning { scanner.stopScan(byUser: true) } else { scanner.startScan() }
-        } label: {
-            Text(scanner.isScanning ? "Stop scan" : "Start scan")
+    private func comes(_ a: BLEPeripheralInfo, before b: BLEPeripheralInfo) -> Bool {
+        switch sort {
+        case .strongest:
+            let x = a.smoothedRSSI ?? Int.min, y = b.smoothedRSSI ?? Int.min
+            if x != y { return x > y }
+        case .name:
+            let order = a.displayName.localizedStandardCompare(b.displayName)
+            if order != .orderedSame { return order == .orderedAscending }
+        case .newest:
+            if a.firstSeen != b.firstSeen { return a.firstSeen > b.firstSeen }
         }
-        .buttonStyle(PrimaryButtonStyle())
-        .disabled(scanner.demoMode || scanner.authState != .poweredOn && scanner.authState != .notStarted && scanner.authState != .unknown)
-        .padding(.horizontal, 20).padding(.vertical, 10)
-        .background(.bar)
+        return a.id.uuidString < b.id.uuidString
     }
 
-    private var companySection: some View {
-        Section {
-            DisclosureGroup("Company IDs Assay can name") {
-                ForEach(BLECompany.table, id: \.id) { c in
-                    LabeledContent(c.name) { Text(BLECompany.hex(c.id)).font(.system(size: 14, design: .monospaced)).foregroundStyle(t.ink2) }
+    private func settlePlaces() {
+        let sorted = scanner.peripherals.sorted(by: comes)
+        places = Dictionary(uniqueKeysWithValues: sorted.enumerated().map { ($0.element.id, $0.offset) })
+    }
+
+    /// Sorts now, and every few seconds while scanning, so a row stays put long enough to be tapped.
+    private func keepPlaces() async {
+        settlePlaces()
+        var wait = 2
+        while scanner.isScanning {
+            try? await Task.sleep(for: .seconds(wait))
+            if Task.isCancelled { return }
+            withAnimation(still ? nil : Motion.settle) { settlePlaces() }
+            wait = 8
+        }
+    }
+
+    // MARK: Below the list
+
+    private var samples: some View {
+        Slab(note: scanner.demoMode ? "Demo values are made up. They are labelled Demo everywhere and are never saved as real readings." : nil) {
+            Toggle(isOn: Binding(get: { scanner.demoMode }, set: { scanner.setDemo($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Demo mode").typeStyle(.body).foregroundStyle(t.ink)
+                    Text("5 sample devices. Nothing is scanned.").typeStyle(.sub).foregroundStyle(t.ink2)
                 }
-                Text("Only these six are built in. Any other company ID is shown as Unknown rather than guessed.")
-                    .font(.system(size: 13)).foregroundStyle(t.ink2)
-            }.foregroundStyle(t.ink)
-        }.rowCard()
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if !blocked {
+                DisclosureGroup("Company IDs Assay can name") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(BLECompany.table, id: \.id) { ValueRow($0.name, BLECompany.hex($0.id), mono: true) }
+                        NoteText("Only these six are built in. Any other company ID is shown as Unknown rather than guessed.")
+                    }
+                }
+            }
+        }
     }
 
-    private var footerSection: some View {
-        Section {
-            Label("Scans only run while this screen is open. Leaving the screen or the app stops them.", systemImage: "eye")
-            Label("Scanning with repeated adverts uses noticeably more battery. Stop the scan when you are done.", systemImage: "battery.50")
-            Label("Assay does not track people or places. Nothing is uploaded, and nothing is kept except the UUIDs you pin on this phone.", systemImage: "hand.raised")
-            Label("Background scanning is not supported in this version.", systemImage: "moon.zzz")
-            Label("Signal strength (RSSI) is a rough guide to distance, not a measurement.", systemImage: "wave.3.right")
+    private var limits: some View {
+        NoteText("Scans only run while this screen is open. Leaving the screen or the app stops them, and background scanning is not supported in this version. Scanning uses noticeably more battery, so stop when you are done.\n\nSignal strength (RSSI) is a rough guide to distance, not a measurement.\n\nAssay does not track people or places. Nothing is uploaded, and nothing is kept except the UUIDs you pin on this phone. Touch and hold a device to pin it.")
+    }
+
+    /// CI only: opens a sample device or the log, which no launch route reaches.
+    private func showPreview() async {
+        guard ["ble-device", "ble-connected", "ble-write", "ble-sent", "ble-log"].contains(where: AssayPreviewArguments.state) else { return }
+        try? await Task.sleep(for: .milliseconds(700))
+        if !AssayPreviewArguments.state("ble-log") {
+            preview = scanner.peripherals.first { $0.serviceUUIDs.contains("180D") }?.id
+        } else {
+            for p in scanner.peripherals.filter({ $0.connectable == true }).prefix(2) {
+                scanner.connect(p.id)
+                for c in scanner.services.flatMap(\.characteristics) where c.properties.read { scanner.read(c.id) }
+            }
+            scanner.disconnect()
+            export = BLELogCopy(scanner)
         }
-        .font(.system(size: 13)).foregroundStyle(t.ink2)
-        .rowCard()
     }
 }
 
-// MARK: - Export
+// MARK: - One device in the list
 
-struct BLEExportItem: Identifiable { let id = UUID(); let text: String }
+private struct BLEDeviceRow: View {
+    @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let device: BLEPeripheralInfo, stale: TimeInterval?
 
-struct BLEExportSheet: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if typeSize >= .xxLarge {
+                name
+                signal
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    name
+                    Spacer(minLength: 0)
+                    signal
+                    Chevron()
+                }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if device.isDemo { DemoStamp() }
+                if device.guess != nil { EvidenceMark(kind: .inferred) }
+                Text(detail).typeStyle(.sub).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(t.ink2)
+            if let dbm = device.smoothedRSSI { BLESignalBar(dbm: dbm, stale: stale != nil).padding(.top, 2) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
+        Group {
+            if device.isNamed {
+                Text(device.displayName).fontWeight(.semibold).foregroundStyle(t.ink)
+            } else {
+                // The end of its identifier tells one unnamed device from the next.
+                Text("Unnamed \(Text("…" + device.id.uuidString.suffix(4)).font(t.font(.mono)))").foregroundStyle(t.ink)
+                    .accessibilityLabel("Unnamed, identifier ending \(device.id.uuidString.suffix(4).map(String.init).joined(separator: " "))")
+            }
+        }
+        .typeStyle(.body).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var signal: some View {
+        if let dbm = device.smoothedRSSI {
+            VStack(alignment: typeSize >= .xxLarge ? .leading : .trailing, spacing: 0) {
+                Text("\(BLEScale.text(dbm)) dBm").typeStyle(.body).monospacedDigit().foregroundStyle(stale == nil ? t.ink : t.ink2)
+                    .accessibilityLabel(BLEScale.spoken(dbm))
+                if let stale { Text(BLEScale.ago(stale)).typeStyle(.note).monospacedDigit().foregroundStyle(t.ink2) }
+            }
+            .fixedSize()
+        } else {
+            Text("No reading").typeStyle(.sub).foregroundStyle(t.ink2).fixedSize()
+        }
+    }
+
+    private var detail: String {
+        let link = device.connectable.map { $0 ? "connectable" : "not connectable" } ?? "connectable: unknown"
+        if let guess = device.guess { return "\(guess.label), inferred · \(link)" }
+        if let id = device.companyID { return "\(BLECompany.name(id) ?? "Unknown maker") · \(link)" }
+        if let s = device.serviceUUIDs.first { return "\(BLEUUID.serviceName(s) ?? "Service \(BLEUUID.display(s))") · \(link)" }
+        return "No details advertised · \(link)"
+    }
+}
+
+// MARK: - Session log
+
+/// The log as it stood when Export was tapped. Scanning carries on behind the sheet.
+struct BLELogCopy: Identifiable {
+    let id = UUID()
+    let text: String
+    let events: [BLEEvent]
+    let names: [UUID: String]
+    let started: Date
+    let demo: Bool
+
+    @MainActor init(_ scanner: BLEScanner) {
+        text = scanner.sessionLog()
+        events = scanner.events
+        names = Dictionary(scanner.peripherals.map { ($0.id, $0.displayName) }, uniquingKeysWith: { a, _ in a })
+        started = scanner.sessionStart
+        demo = scanner.demoMode
+    }
+}
+
+struct BLELogSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var t
-    let text: String
+    let log: BLELogCopy
+    private static let shown = 80
 
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                Text(text)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(t.ink)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-            }
-            .background(ThemedBackground())
-            .navigationTitle("Session log")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    ShareLink(item: text, subject: Text("Assay Bluetooth session log")) { Label("Share", systemImage: "square.and.arrow.up") }
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Signal tag: 4-step bar plus dBm in monospaced digits
-
-struct BLESignalTag: View {
-    @Environment(\.theme) private var t
-    let rssi: Int
-
-    /// Steps: 4 strong (-55 or higher), 3 good, 2 fair, 1 weak.
-    static func steps(_ rssi: Int) -> Int {
-        if rssi >= -55 { return 4 }
-        if rssi >= -67 { return 3 }
-        if rssi >= -80 { return 2 }
-        return 1
-    }
-    static func word(_ steps: Int) -> String {
-        switch steps { case 4: return "Strong"; case 3: return "Good"; case 2: return "Fair"; default: return "Weak" }
+    private var second: String {
+        let count = log.events.count == 1 ? "1 event" : "\(log.events.count) events"
+        return "\(count) since \(log.started.formatted(date: .omitted, time: .shortened))."
     }
 
     var body: some View {
-        let s = Self.steps(rssi)
-        HStack(spacing: 6) {
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(1..<5) { i in
-                    RoundedRectangle(cornerRadius: 1)
-                        .fill(i <= s ? t.ink : t.ink3.opacity(0.45))
-                        .frame(width: 3.5, height: CGFloat(3 + i * 3))
+        SheetPage {
+            Page("Session log", second: second) {
+                Slab("What happened", note: log.events.count > Self.shown ? "The latest \(Self.shown) are listed. The shared text has all \(log.events.count)." : nil, demo: log.demo) {
+                    if log.events.isEmpty { Text("None.").typeStyle(.body).foregroundStyle(t.ink2) }
+                    ForEach(log.events.suffix(Self.shown).reversed()) { event($0) }
                 }
-            }
-            .frame(height: 15, alignment: .bottom)
-            Text("\(rssi) dBm").font(.system(size: 13, weight: .medium, design: .monospaced)).foregroundStyle(t.ink2)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Signal \(Self.word(s)), \(rssi) decibel-milliwatts")
-    }
-}
-
-// MARK: - Sparkline (plain Path, one stroke, no fill or gradient)
-
-struct BLESparkline: View {
-    @Environment(\.theme) private var t
-    let values: [Int]
-    var floor: Int = -100
-    var ceiling: Int = -30
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            ZStack {
-                Path { p in
-                    p.move(to: CGPoint(x: 0, y: h)); p.addLine(to: CGPoint(x: w, y: h))
-                    p.move(to: CGPoint(x: 0, y: 0)); p.addLine(to: CGPoint(x: w, y: 0))
-                }
-                .stroke(t.ink3.opacity(0.4), style: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                if values.count >= 2 {
-                    Path { p in
-                        let step = w / CGFloat(max(1, BLEPeripheralInfo.historyLimit - 1))
-                        let startX = w - step * CGFloat(values.count - 1)
-                        for (i, v) in values.enumerated() {
-                            let c = min(max(v, floor), ceiling)
-                            let y = h * (1 - CGFloat(c - floor) / CGFloat(ceiling - floor))
-                            let pt = CGPoint(x: startX + step * CGFloat(i), y: y)
-                            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+                Slab("What you share", note: "Peripheral UUIDs are iOS-assigned identifiers for this phone only. No other identifiers are included.", demo: log.demo) {
+                    DisclosureGroup("Read the exact text") {
+                        // Lines keep their indentation and run off to the right instead of wrapping.
+                        ScrollView(.horizontal) {
+                            Text(log.text).typeStyle(.monoSmall).foregroundStyle(t.ink).textSelection(.enabled).fixedSize()
                         }
                     }
-                    .stroke(t.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 }
             }
+            .pinned {
+                ShareLink(item: log.text, subject: Text("Assay Bluetooth session log")) { Text("Share the log") }.buttonStyle(PrimaryButtonStyle())
+            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
         }
-        .frame(height: 64)
-        .overlay(alignment: .center) {
-            if values.count < 2 { Text("Not enough samples yet").font(.system(size: 13)).foregroundStyle(t.ink3) }
+    }
+
+    private func event(_ e: BLEEvent) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(e.date, format: .dateTime.hour().minute().second()).typeStyle(.monoSmall)
+                if let id = e.deviceID, let name = log.names[id] { Text(name).typeStyle(.note) }
+                if e.isDemo && !log.demo { DemoStamp() }
+            }
+            .foregroundStyle(t.ink2)
+            Text(e.message).typeStyle(.sub).foregroundStyle(t.ink)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(values.isEmpty ? "No signal history yet" : "Signal history, \(values.count) samples, from \(values.min() ?? 0) to \(values.max() ?? 0) dBm")
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }

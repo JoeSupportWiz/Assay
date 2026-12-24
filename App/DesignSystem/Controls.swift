@@ -147,11 +147,14 @@ struct AssayToggleStyle: ToggleStyle {
         case .pinstripe:
             retro(configuration) { OnOffSlider(on: configuration.isOn) }
         default:
-            if bare {
-                Toggle(configuration).toggleStyle(SwitchToggleStyle(tint: Palette.on)).labelsHidden()
-            } else {
-                Toggle(isOn: configuration.$isOn) { configuration.label.typeStyle(.body).foregroundStyle(t.ink) }
-                    .toggleStyle(SwitchToggleStyle(tint: Palette.on))
+            HStack(spacing: 12) {
+                if !bare {
+                    configuration.label.typeStyle(.body).foregroundStyle(t.ink)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
+                    Spacer(minLength: 8)
+                }
+                // The system switch lays itself out with the page's LabeledContent style unless it is told not to.
+                Toggle(configuration).toggleStyle(SwitchToggleStyle(tint: Palette.on)).labeledContentStyle(.automatic).labelsHidden()
             }
         }
     }

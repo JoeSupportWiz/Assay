@@ -372,13 +372,14 @@ struct FixSheet: View {
 
     private var object: some View {
         let compact = typeSize >= .xxLarge
-        return VStack(alignment: .leading, spacing: compact ? 12 : -42) {
+        return VStack(alignment: .leading, spacing: compact ? 12 : -38) {
             VStack(alignment: .leading, spacing: 4) {
                 if plan.changes.count != 1 || plan.changes[0].label != plan.title { Text(plan.title).typeStyle(.sub).foregroundStyle(t.ink2) }
                 Text(plan.changes.count == 1 ? plan.changes[0].label : "\(plan.changes.count) changes").typeStyle(.title).foregroundStyle(t.ink).engraved(t)
             }
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: compact ? .infinity : 226, alignment: .leading)
+            // Kept narrow and at least three lines tall, so the title never runs under the phone's corner.
+            .frame(maxWidth: compact ? .infinity : 196, minHeight: compact ? 0 : 122, alignment: .topLeading)
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             ChangeFigure(items: pictures, top: DeviceReading(model.snapshot?.facts ?? []).top, lifted: true)
                 .frame(maxWidth: 286).frame(maxWidth: .infinity, alignment: .trailing)

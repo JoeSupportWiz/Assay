@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Render every top-level screen of the app in the iOS Simulator, in light and dark.
+# Render the app's screens in the iOS Simulator.
 # Usage: scripts/screenshots.sh <path/to/Assay.app> <out-dir>
+# ASSAY_CAPTURE_SET picks what to render. "all" is these three together, and each can run on its own:
+#   pages   every screen as it opens, in light and dark
+#   states  what screens look like once something has happened, and the lower half of long pages
+#   themes  the other themes, and large text
 set -euo pipefail
-APP="$1"; OUT="$2"
+APP="$1"; OUT="$2"; SET="$SET"
 BUNDLE=com.joesupportwiz.assay
 mkdir -p "$OUT"
 
@@ -24,6 +28,8 @@ done
 
 shot() { # name, appearance, args...
   local name="$1" look="$2"; shift 2
+  # The app remembers its theme between launches, so every shot names one.
+  [[ " $* " == *" -theme "* ]] || set -- "$@" -theme auto
   xcrun simctl ui "$UDID" appearance "$look"
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
@@ -32,8 +38,8 @@ shot() { # name, appearance, args...
   echo "  ✓ $name"
 }
 
-for look in light dark; do
-  if [[ "${ASSAY_CAPTURE_SET:-all}" == "device-workflows" ]]; then
+[[ "$SET" == states || "$SET" == themes ]] || for look in light dark; do
+  if [[ "$SET" == "device-workflows" ]]; then
     shot "38-workbench-home-$look" "$look" -uiIPhone -tab home
     shot "39-workbench-studio-$look" "$look" -uiIPhone -tab studio
     shot "40-receipt-calendar-$look" "$look" -uiDemo -route history
@@ -42,7 +48,7 @@ for look in light dark; do
     shot "37-clock-check-$look" "$look" -uiIPhone -route display-check
     continue
   fi
-  if [[ "${ASSAY_CAPTURE_SET:-all}" == "brand-audit" ]]; then
+  if [[ "$SET" == "brand-audit" ]]; then
     shot "00-onboarding-$look" "$look" -onboarding
     shot "01-home-$look" "$look" -uiDemo -tab home
     shot "07-studio-$look" "$look" -uiDemo -tab studio
@@ -53,24 +59,24 @@ for look in light dark; do
     shot "31-crash-review-$look" "$look" -uiDemo -route crash-review
     continue
   fi
-  if [[ "${ASSAY_CAPTURE_SET:-all}" == "all" || "${ASSAY_CAPTURE_SET:-all}" == "acceptance" ]]; then
+  if [[ "$SET" == "all" || "$SET" == "pages" || "$SET" == "acceptance" ]]; then
     shot "25-preset-files-$look" "$look" -uiDemo -route preset-files
     shot "26-privacy-lock-$look" "$look" -uiDemo -route privacy-lock
     shot "28-build-library-$look" "$look" -uiDemo -route build-library
     shot "27-supporter-$look" "$look" -uiDemo -route supporter
   fi
-  if [[ "${ASSAY_CAPTURE_SET:-all}" == "acceptance" ]]; then continue; fi
-  if [[ "${ASSAY_CAPTURE_SET:-all}" != "four-utilities" ]]; then
+  if [[ "$SET" == "acceptance" ]]; then continue; fi
+  if [[ "$SET" != "four-utilities" ]]; then
     shot "23-canvas-$look" "$look" -uiDemo -route canvas -canvasSample
     shot "24-cards-$look" "$look" -uiDemo -route cards
   fi
   shot "22-apple-team-$look" "$look" -uiDemo -route apple-team
-  if [[ "${ASSAY_CAPTURE_SET:-all}" == "studio" ]]; then continue; fi
+  if [[ "$SET" == "studio" ]]; then continue; fi
   shot "18-clock-evidence-$look" "$look" -route display-check -uiDemo
   shot "19-file-vault-$look" "$look" -route file-vault -uiDemo
   shot "20-scenes-library-$look" "$look" -tab scenes -uiDemo
   shot "21-signer-preflight-$look" "$look" -route signer-preflight -uiDemo
-  if [[ "${ASSAY_CAPTURE_SET:-all}" == "four-utilities" ]]; then continue; fi
+  if [[ "$SET" == "four-utilities" ]]; then continue; fi
   shot "00-onboarding-$look"  "$look" -onboarding
   shot "01-home-$look"        "$look" -uiDemo -tab home
   shot "02-lab-$look"         "$look" -uiDemo -tab lab
@@ -90,44 +96,82 @@ for look in light dark; do
   shot "16-minis-$look"       "$look" -uiDemo -route minis-report
   shot "17-minis-review-$look" "$look" -uiDemo -route minis-report -minisReportPreview
 done
-if [[ "${ASSAY_CAPTURE_SET:-all}" == "all" ]]; then
-shot "01-home-millennium" light -uiDemo -tab home -theme millennium
-shot "01-home-pinstripe"  light -uiDemo -tab home -theme pinstripe
-shot "01-home-wallpaper"  dark  -uiDemo -tab home -theme wallpaper
-shot "09-gild-millennium" light -uiDemo -route gild -theme millennium
-shot "09-gild-pinstripe"  light -uiDemo -route gild -theme pinstripe
-shot "09-gild-wallpaper"  dark  -uiDemo -route gild -theme wallpaper
-# States that only appear after something has happened, and the lower half of long pages.
-for look in light dark; do
-  shot "41-home-checked-$look" "$look" -uiDemo -tab home -state checked
-  shot "42-lab-checked-$look"  "$look" -uiDemo -tab lab -state checked
-  shot "43-fix-result-$look"   "$look" -uiDemo -route fix:clock-941 -state fix-result
-  shot "44-receipt-$look"      "$look" -uiDemo -route receipt:213
-done
-shot "41-home-lower"      light -uiDemo -tab home -state checked -scroll 1
-shot "42-lab-lower"       light -uiDemo -tab lab -state checked -scroll 1
-shot "43-fix-running"     light -uiDemo -route fix:clock-941 -state fix-running
-shot "43-fix-dry-run"     light -uiDemo -route fix:clock-941 -state fix-dry
-shot "45-appearance"      light -uiDemo -route appearance
-shot "45-appearance-dark" dark  -uiDemo -route appearance
-shot "46-engine"          light -uiDemo -route engine
-for theme in millennium pinstripe wallpaper; do
-  look=light; [ "$theme" = wallpaper ] && look=dark
-  shot "47-lab-$theme"    "$look" -uiDemo -tab lab -state checked -theme "$theme"
-  shot "47-studio-$theme" "$look" -uiDemo -tab studio -theme "$theme"
-  shot "47-more-$theme"   "$look" -uiDemo -tab more -theme "$theme"
-  shot "47-fix-$theme"    "$look" -uiDemo -route fix:clock-941 -theme "$theme"
-  shot "47-receipt-$theme" "$look" -uiDemo -route receipt:213 -theme "$theme"
-done
-xcrun simctl ui "$UDID" content_size accessibility-extra-large
-shot "48-home-large-text"   light -uiDemo -tab home -state checked
-shot "48-studio-large-text" light -uiDemo -tab studio
-shot "48-lab-large-text"    light -uiDemo -tab lab -state checked
-shot "48-fix-large-text"    light -uiDemo -route fix:clock-941
-xcrun simctl ui "$UDID" content_size large
+if [[ "$SET" == all || "$SET" == states ]]; then
+  for look in light dark; do
+    shot "41-home-checked-$look" "$look" -uiDemo -tab home -state checked
+    shot "42-lab-checked-$look"  "$look" -uiDemo -tab lab -state checked
+    shot "43-fix-result-$look"   "$look" -uiDemo -route fix:clock-941 -state fix-result
+    shot "44-receipt-$look"      "$look" -uiDemo -route receipt:213
+    shot "45-appearance-$look"   "$look" -uiDemo -route appearance
+  done
+  shot "41-home-lower"       light -uiDemo -tab home -state checked -scroll 1
+  shot "42-lab-lower"        light -uiDemo -tab lab -state checked -scroll 1
+  shot "43-fix-running"      light -uiDemo -route fix:clock-941 -state fix-running
+  shot "43-fix-dry-run"      light -uiDemo -route fix:clock-941 -state fix-dry
+  shot "46-engine"           light -uiDemo -route engine
+  shot "50-gild-lower"       light -uiDemo -route gild -scroll 0.62
+  shot "51-gild-unread"      light -uiIPhone -route gild -scroll 0.3
+  shot "52-setting-staged"   dark  -uiDemo -route tweak:SBMinimumLockscreenIdleTime -state setting-staged
+  shot "53-preset"           light -uiDemo -route preset:desk
+  shot "54-preset-import"    light -uiDemo -route preset-files -state preset-import
+  shot "70-alchemy-chat"     light -uiDemo -route alchemy -state alchemy-ask
+  shot "71-alchemy-consent"  light -uiDemo -route alchemy -state alchemy-consent
+  shot "72-alchemy-no-key"   dark  -uiDemo -route alchemy -state alchemy-live,alchemy-ask
+  shot "73-alchemy-setup"    light -uiDemo -route alchemy -state alchemy-live,alchemy-setup
+  shot "74-ai-provider"      light -uiDemo -route ai-settings -state ai-provider
+  shot "75-signet-opening"   light -uiIPhone -route signet
+  shot "75-signet-error"     dark  -uiIPhone -route signet -state signet-error
+  shot "76-signet-target"    light -uiDemo -route signet -state signet-target
+  shot "77-signet-matrix"    light -uiDemo -route signet -state signet-matrix
+  shot "78-signet-diff"      dark  -uiDemo -route signet -state signet-diff
+  shot "79-signet-expiry"    light -uiDemo -route signet -state signet-expiry
+  shot "79-signet-receipt"   light -uiDemo -route signet -state signet-receipt
+  shot "80-ble-device"       light -uiDemo -route bluetooth -state ble-device
+  shot "81-ble-connected"    dark  -uiDemo -route bluetooth -state ble-connected
+  shot "82-ble-write"        light -uiDemo -route bluetooth -state ble-write
+  shot "83-ble-sent"         light -uiDemo -route bluetooth -state ble-sent
+  shot "84-ble-log"          light -uiDemo -route bluetooth -state ble-log
+  shot "86-network-scope"    light -uiDemo -route network -state network-scope
+  shot "87-network-lost"     light -uiDemo -route network -state network-lost -scroll 0.4
+  shot "88-network-expired"  dark  -uiDemo -route network -state network-expired -scroll 1
+  shot "89-network-typed"    light -uiDemo -route network -state network-typed -scroll 0.7
+  shot "90-file-vault"       light -uiDemo -route file-vault -state vault-saved
+  shot "91-usb-pending"      light -uiIPhone -route usb-backup -state usb-pending
+  shot "91-usb-completed"    dark  -uiIPhone -route usb-backup -state usb-completed
+  shot "91-usb-failed"       light -uiIPhone -route usb-backup -state usb-failed
+  shot "92-preflight"        light -uiDemo -route signer-preflight -state preflight-read
+  shot "93-builds"           light -uiDemo -route build-library -state build-verified
+  shot "94-team"             light -uiDemo -route apple-team -state team-review
+  shot "96-onboarding-engine" light -onboarding -state engine-step
+  shot "97-locked"           light -uiDemo -state locked
+  shot "97-locked-dark"      dark  -uiDemo -state locked
+fi
+if [[ "$SET" == all || "$SET" == themes ]]; then
+  for theme in millennium pinstripe wallpaper; do
+    look=light; [ "$theme" = wallpaper ] && look=dark
+    shot "01-home-$theme"    "$look" -uiDemo -tab home -theme "$theme"
+    shot "09-gild-$theme"    "$look" -uiDemo -route gild -theme "$theme"
+    shot "47-lab-$theme"     "$look" -uiDemo -tab lab -state checked -theme "$theme"
+    shot "47-studio-$theme"  "$look" -uiDemo -tab studio -theme "$theme"
+    shot "47-scenes-$theme"  "$look" -uiDemo -tab scenes -theme "$theme"
+    shot "47-more-$theme"    "$look" -uiDemo -tab more -theme "$theme"
+    shot "47-fix-$theme"     "$look" -uiDemo -route fix:clock-941 -theme "$theme"
+    shot "47-receipt-$theme" "$look" -uiDemo -route receipt:213 -theme "$theme"
+    shot "47-bluetooth-$theme" "$look" -uiDemo -route bluetooth -theme "$theme"
+    shot "47-signet-$theme"  "$look" -uiDemo -route signet -theme "$theme"
+  done
+  xcrun simctl ui "$UDID" content_size accessibility-extra-large
+  shot "48-home-large-text"   light -uiDemo -tab home -state checked
+  shot "48-studio-large-text" light -uiDemo -tab studio
+  shot "48-lab-large-text"    light -uiDemo -tab lab -state checked
+  shot "48-fix-large-text"    light -uiDemo -route fix:clock-941
+  shot "48-gild-large-text"   light -uiDemo -route gild
+  shot "48-bluetooth-large-text" light -uiDemo -route bluetooth
+  shot "48-signet-large-text" light -uiDemo -route signet
+  xcrun simctl ui "$UDID" content_size large
 fi
 
-if [[ "${ASSAY_CAPTURE_SET:-all}" == "brand-audit" ]]; then
+if [[ "$SET" == "brand-audit" ]]; then
   shot "01-home-wallpaper" dark -uiDemo -tab home -theme wallpaper
   shot "01-home-millennium" light -uiDemo -tab home -theme millennium
   shot "01-home-pinstripe" light -uiDemo -tab home -theme pinstripe

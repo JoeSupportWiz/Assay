@@ -61,15 +61,6 @@ enum SignetExpiryTier: Equatable {
         guard let d = daysLeft else { self = .none; return }
         if d < 0 { self = .expired } else if d < 7 { self = .soon } else if d <= 30 { self = .caution } else { self = .valid }
     }
-    var label: String {
-        switch self {
-        case .valid: return "Valid"
-        case .caution: return "Caution"
-        case .soon: return "Expires within 7 days"
-        case .expired: return "Expired"
-        case .none: return "No profile"
-        }
-    }
 }
 
 // MARK: - Targets
@@ -177,9 +168,6 @@ extension SignetInspection {
 
 enum SignetCheckStatus {
     case pass, warn, fail, note
-    var symbol: String {
-        switch self { case .pass: return "checkmark.circle"; case .warn: return "exclamationmark.triangle"; case .fail: return "xmark.octagon"; case .note: return "info.circle" }
-    }
     var word: String {
         switch self { case .pass: return "Pass"; case .warn: return "Check"; case .fail: return "Problem"; case .note: return "Note" }
     }
@@ -187,6 +175,7 @@ enum SignetCheckStatus {
 
 struct SignetCheck: Identifiable, Hashable {
     var id: String { title }
+    /// The outcome in words, so a failed check never reads like a passed one. Unique within a target.
     let title: String
     let detail: String
     let status: SignetCheckStatus
@@ -200,7 +189,7 @@ extension SignetInspection {
 
         // Signature state
         if target.hasCodeSignature {
-            out.append(SignetCheck(title: "Code signature folder", detail: "_CodeSignature/CodeResources is present. The signature itself is not verified here.", status: .pass, evidence: .observed))
+            out.append(SignetCheck(title: "Resource seal is present", detail: "_CodeSignature/CodeResources is present. The signature itself is not verified here.", status: .pass, evidence: .observed))
         } else {
             out.append(SignetCheck(title: "No resource seal found", detail: "No _CodeSignature/CodeResources entry. This alone does not determine whether the executable is signed.", status: .note, evidence: .observed))
         }
@@ -208,55 +197,56 @@ extension SignetInspection {
         // Own profile
         if target.kind == .appex {
             if p == nil {
-                out.append(SignetCheck(title: "Extension has its own profile", detail: "No embedded.mobileprovision in this extension. A signed extension needs its own provisioning profile.", status: target.hasCodeSignature ? .fail : .note, evidence: .observed))
+                out.append(SignetCheck(title: "Extension has no profile of its own", detail: "No embedded.mobileprovision in this extension. A signed extension needs its own provisioning profile.", status: target.hasCodeSignature ? .fail : .note, evidence: .observed))
             } else {
                 out.append(SignetCheck(title: "Extension has its own profile", detail: "embedded.mobileprovision found: \(p!.name).", status: .pass, evidence: .observed))
             }
         } else if p == nil {
-            out.append(SignetCheck(title: "Provisioning profile", detail: "No embedded.mobileprovision in the app bundle.", status: target.hasCodeSignature ? .fail : .note, evidence: .observed))
+            out.append(SignetCheck(title: "App has no profile", detail: "No embedded.mobileprovision in the app bundle.", status: target.hasCodeSignature ? .fail : .note, evidence: .observed))
         }
 
         if let p {
             // Bundle ID vs App ID
             switch p.matches(bundleID: target.bundleID) {
             case .some(true):
-                out.append(SignetCheck(title: "Bundle ID matches profile App ID", detail: "\(target.bundleID) fits the pattern \(p.appIDPattern ?? "?").", status: .pass, evidence: .observed))
+                out.append(SignetCheck(title: "Bundle ID fits the profile", detail: "\(target.bundleID) fits the pattern \(p.appIDPattern ?? "?").", status: .pass, evidence: .observed))
             case .some(false):
-                out.append(SignetCheck(title: "Bundle ID matches profile App ID", detail: "\(target.bundleID) does not fit the pattern \(p.appIDPattern ?? "?").", status: .fail, evidence: .observed))
+                out.append(SignetCheck(title: "Bundle ID doesn’t fit the profile", detail: "\(target.bundleID) does not fit the pattern \(p.appIDPattern ?? "?").", status: .fail, evidence: .observed))
             case .none:
-                out.append(SignetCheck(title: "Bundle ID matches profile App ID", detail: "The profile has no application-identifier to compare.", status: .note, evidence: .unknown))
+                out.append(SignetCheck(title: "Profile has no App ID to compare", detail: "The profile has no application-identifier to compare.", status: .note, evidence: .unknown))
             }
 
             // Expiry
             if let d = p.daysLeft(now: now) {
-                let text = d < 0 ? "Expired \(-d) day\(d == -1 ? "" : "s") ago." : "\(d) day\(d == 1 ? "" : "s") left."
-                out.append(SignetCheck(title: "Profile not expired", detail: text, status: d < 0 ? .fail : (d <= 30 ? .warn : .pass), evidence: .observed))
+                let text = d < 0 ? "Expired \((-d).of("day")) ago." : d == 0 ? "Less than a day left." : "\(d.of("day")) left."
+                let title = d < 0 ? "Profile has expired" : d <= 30 ? "Profile expires within 30 days" : "Profile is in date"
+                out.append(SignetCheck(title: title, detail: text, status: d < 0 ? .fail : (d <= 30 ? .warn : .pass), evidence: .observed))
             } else {
-                out.append(SignetCheck(title: "Profile not expired", detail: "No ExpirationDate in the profile.", status: .note, evidence: .unknown))
+                out.append(SignetCheck(title: "Profile has no expiry date", detail: "No ExpirationDate in the profile.", status: .note, evidence: .unknown))
             }
 
             // Entitlements vs expected
             let expected = expectedEntitlements(for: target)
             let missing = expected.filter { !p.has($0) }
             if expected.isEmpty {
-                out.append(SignetCheck(title: "Profile covers expected entitlements", detail: "No special entitlements expected for this target.", status: .pass, evidence: .inferred(60)))
+                out.append(SignetCheck(title: "No special entitlements expected", detail: "Nothing in this target’s metadata calls for one.", status: .pass, evidence: .inferred(60)))
             } else if missing.isEmpty {
                 var detail = "Profile includes \(expected.joined(separator: ", "))."
-                var status = SignetCheckStatus.pass
+                var status = SignetCheckStatus.pass, title = "Profile covers expected entitlements"
                 if let token = Self.networkExtensionToken(for: target.extensionPoint), let v = p.entitlements[SignetKeys.networkExtension], !v.contains(token) {
                     detail = "Network Extension entitlement is present but its value (\(v)) does not list \(token)."
-                    status = .warn
+                    status = .warn; title = "Network Extension value doesn’t match"
                 }
-                out.append(SignetCheck(title: "Profile covers expected entitlements", detail: detail, status: status, evidence: .inferred(70)))
+                out.append(SignetCheck(title: title, detail: detail, status: status, evidence: .inferred(70)))
             } else {
-                out.append(SignetCheck(title: "Profile covers expected entitlements", detail: "Missing from the profile: \(missing.joined(separator: ", ")).", status: .fail, evidence: .inferred(80)))
+                out.append(SignetCheck(title: missing.count == 1 ? "Profile is missing an expected entitlement" : "Profile is missing \(missing.count) expected entitlements", detail: "Missing from the profile: \(missing.joined(separator: ", ")).", status: .fail, evidence: .inferred(80)))
             }
 
             // get-task-allow on distribution
             if p.getTaskAllow == true && p.isDistribution {
-                out.append(SignetCheck(title: "get-task-allow on a distribution profile", detail: "get-task-allow is true although the profile looks like \(p.kind.rawValue). Distribution builds normally have it false.", status: .warn, evidence: .inferred(70)))
+                out.append(SignetCheck(title: "get-task-allow is on in a distribution profile", detail: "get-task-allow is true although the profile looks like \(p.kind.rawValue). Distribution builds normally have it false.", status: .warn, evidence: .inferred(70)))
             } else if let g = p.getTaskAllow {
-                out.append(SignetCheck(title: "get-task-allow", detail: "\(g ? "true" : "false") on a \(p.kind.rawValue) profile. This is expected.", status: .pass, evidence: .inferred(70)))
+                out.append(SignetCheck(title: "get-task-allow fits the profile type", detail: "\(g ? "true" : "false") on a \(p.kind.rawValue) profile. This is expected.", status: .pass, evidence: .inferred(70)))
             }
         }
 
@@ -264,22 +254,22 @@ extension SignetInspection {
         let groupHolders = targets.filter { $0.profile?.has(SignetKeys.appGroups) == true }
         if !groupHolders.isEmpty && groupHolders.count < targets.filter({ $0.profile != nil }).count {
             if target.profile?.has(SignetKeys.appGroups) != true {
-                out.append(SignetCheck(title: "App Groups present in app and extension", detail: "Other targets have App Groups but this one does not, so shared containers will not work.", status: .fail, evidence: .inferred(75)))
+                out.append(SignetCheck(title: "App Groups missing from this target", detail: "Other targets have App Groups but this one does not, so shared containers will not work.", status: .fail, evidence: .inferred(75)))
             } else {
-                out.append(SignetCheck(title: "App Groups present in app and extension", detail: "Present here; at least one other target is missing it.", status: .warn, evidence: .inferred(75)))
+                out.append(SignetCheck(title: "App Groups missing from another target", detail: "Present here; at least one other target is missing it.", status: .warn, evidence: .inferred(75)))
             }
         } else if !groupHolders.isEmpty {
-            out.append(SignetCheck(title: "App Groups present in app and extension", detail: "Every target with a profile lists App Groups.", status: .pass, evidence: .observed))
+            out.append(SignetCheck(title: "App Groups in every profile", detail: "Every target with a profile lists App Groups.", status: .pass, evidence: .observed))
         }
 
         // Privacy manifest
         if target.hasPrivacyManifest {
-            out.append(SignetCheck(title: "Privacy manifest", detail: "PrivacyInfo.xcprivacy is present in this bundle.", status: .pass, evidence: .observed))
+            out.append(SignetCheck(title: "Privacy manifest is present", detail: "PrivacyInfo.xcprivacy is present in this bundle.", status: .pass, evidence: .observed))
         } else {
-            out.append(SignetCheck(title: "Privacy manifest", detail: "No PrivacyInfo.xcprivacy in this bundle. App Store submissions may need one if required-reason APIs are used.", status: .note, evidence: .observed))
+            out.append(SignetCheck(title: "No privacy manifest", detail: "No PrivacyInfo.xcprivacy in this bundle. App Store submissions may need one if required-reason APIs are used.", status: .note, evidence: .observed))
         }
 
-        out.append(SignetCheck(title: "Binary entitlements", detail: target.binary.summary + ". Signature validity is not checked.", status: .note, evidence: target.binary.observed ? .observed : .unknown))
+        out.append(SignetCheck(title: "Entitlements in the executable", detail: target.binary.summary + ". Signature validity is not checked.", status: .note, evidence: target.binary.observed ? .observed : .unknown))
         return out
     }
 }
@@ -287,7 +277,6 @@ extension SignetInspection {
 // MARK: - Entitlement matrix and diff
 
 enum SignetCell { case present, absent, missing
-    var symbol: String { switch self { case .present: return "✓"; case .absent: return "–"; case .missing: return "✗" } }
     var spoken: String { switch self { case .present: return "in profile"; case .absent: return "not in profile, not expected"; case .missing: return "expected but missing from profile" } }
 }
 
@@ -297,7 +286,6 @@ struct SignetDiffLine: Identifiable, Hashable {
     let kind: Kind
     let key: String
     let note: String
-    var sign: String { switch kind { case .missing: return "−"; case .extra: return "+"; case .same: return " " } }
 }
 
 extension SignetInspection {
@@ -317,7 +305,7 @@ extension SignetInspection {
     }
 
     /// "Requested by target" (inferred) against "allowed by profile".
-    /// − = expected but not in the profile. + = in the profile but not expected. Blank = both agree.
+    /// Missing = expected but not in the profile. Extra = in the profile but not expected. Same = the key is on both sides.
     func diff(for target: SignetTarget) -> [SignetDiffLine] {
         let expected = Set(expectedEntitlements(for: target))
         let allowed = target.profile?.entitlements ?? [:]

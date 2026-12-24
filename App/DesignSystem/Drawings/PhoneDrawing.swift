@@ -11,11 +11,12 @@ enum OpenedPhone {
     enum Part { case model, system, storage, battery, override, wallpaper }
 
     /// Where a label's line should start, in drawing units.
-    static func anchor(_ part: Part, open: CGFloat = 1) -> CGPoint {
+    /// The sample device shares fewer facts, so its version takes up the middle of the sheet.
+    static func anchor(_ part: Part, open: CGFloat = 1, sample: Bool = false) -> CGPoint {
         let p: CGPoint
         switch part {
         case .model: p = Fold.point(width * 0.86, 1, 0)
-        case .system: p = Fold.point(inset + 71, inset + 24, readZ * open)
+        case .system: p = Fold.point(inset + 71, inset + (sample ? 70 : 24), readZ * open)
         case .storage: p = Fold.point(inset + 71, inset + 56, readZ * open)
         case .battery: p = Fold.point(inset + 71, inset + 104, readZ * open)
         case .override: p = Fold.point(inset + 71, inset + 18, readZ * open)
@@ -46,7 +47,16 @@ enum OpenedPhone {
             if r.override != nil || (r.battery == nil && !r.batteryHidden && r.storage == nil) { sample(g, ink, r, w, h) } else { full(g, ink, r, w, h) }
         }
         // Folded shut, the glass is simply on the phone. Its outline only appears as it lifts away.
-        if open > 0.02 { pen.ghost(outline, z: glassZ * open) }
+        if open > 0.02 {
+            // It stands in front of the readings, so where the two cross it is only hinted at.
+            let read = Path.soft(inset, inset, w, h, 12 * k).applying(Fold.face(z: readZ * open))
+            var clear = pen, crossing = pen
+            clear.g.clip(to: read, options: .inverse)
+            clear.ghost(outline, z: glassZ * open)
+            crossing.g.clip(to: read)
+            crossing.g.opacity = 0.22
+            crossing.ghost(outline, z: glassZ * open)
+        }
         let glass = Fold.face(z: glassZ * open)
         switch r.top {
         case .island: pen.g.fill(Path.pill((width - 26) / 2, 6.6, 26, 7.8).applying(glass), ink.glassIsland)

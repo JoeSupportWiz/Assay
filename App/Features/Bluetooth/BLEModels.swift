@@ -3,14 +3,13 @@ import Foundation
 
 // MARK: - Value types (no CoreBluetooth objects in here, so they are cheap to copy and easy to test)
 
-struct BLEDeviceRoute: Hashable { let id: UUID }
-
 struct BLEPeripheralInfo: Identifiable, Equatable {
     let id: UUID
     var name: String?
     /// Exponentially smoothed RSSI in dBm. The raw value jumps around by 10 dB or more between adverts.
-    var rssi: Double
-    var lastRawRSSI: Int
+    /// nil until iOS reports a real value: a missing one is never filled in.
+    var rssi: Double?
+    var lastReadingAt: Date?
     /// At most one sample per second, newest last, capped at `BLEPeripheralInfo.historyLimit`.
     var history: [Int] = []
     var lastHistoryAt: Date
@@ -28,7 +27,8 @@ struct BLEPeripheralInfo: Identifiable, Equatable {
         if let n = name, !n.trimmingCharacters(in: .whitespaces).isEmpty { return n }
         return "Unnamed"
     }
-    var smoothedRSSI: Int { Int(rssi.rounded()) }
+    var isNamed: Bool { displayName != "Unnamed" }
+    var smoothedRSSI: Int? { rssi.map { Int($0.rounded()) } }
     var companyID: UInt16? { BLECompany.id(from: manufacturerData) }
     var guess: BLEGuess? { BLEGuess.make(services: serviceUUIDs, companyID: companyID) }
 
@@ -37,11 +37,12 @@ struct BLEPeripheralInfo: Identifiable, Equatable {
     mutating func absorb(name newName: String?, rssi raw: Int, services: [String], manufacturer: Data?,
                          tx: Int?, connectable newConnectable: Bool?, now: Date) {
         if let newName, !newName.isEmpty { name = newName }
-        if raw != 127 && raw < 0 {          // 127 means "not available" in CoreBluetooth
-            lastRawRSSI = raw
-            rssi = rssi * 0.7 + Double(raw) * 0.3
+        if Self.isReading(raw) {
+            let smoothed = rssi.map { $0 * 0.7 + Double(raw) * 0.3 } ?? Double(raw)
+            rssi = smoothed
+            lastReadingAt = now
             if now.timeIntervalSince(lastHistoryAt) >= 1.0 || history.isEmpty {
-                history.append(Int(rssi.rounded()))
+                history.append(Int(smoothed.rounded()))
                 if history.count > Self.historyLimit { history.removeFirst(history.count - Self.historyLimit) }
                 lastHistoryAt = now
             }
@@ -53,14 +54,15 @@ struct BLEPeripheralInfo: Identifiable, Equatable {
         lastSeen = now
     }
 
+    /// 127 means "not available" in CoreBluetooth.
+    static func isReading(_ raw: Int) -> Bool { raw != 127 && raw < 0 }
+
     static func first(id: UUID, name: String?, rssi raw: Int, services: [String], manufacturer: Data?,
                       tx: Int?, connectable: Bool?, now: Date, demo: Bool = false) -> BLEPeripheralInfo {
-        let start = (raw < 0 && raw != 127) ? Double(raw) : -100
-        var p = BLEPeripheralInfo(id: id, name: name, rssi: start, lastRawRSSI: raw, history: [], lastHistoryAt: now,
-                                  serviceUUIDs: services, manufacturerData: manufacturer, txPower: tx,
-                                  connectable: connectable, firstSeen: now, lastSeen: now, isDemo: demo)
-        if raw < 0 && raw != 127 { p.history = [Int(start)] }
-        return p
+        let heard = isReading(raw)
+        return BLEPeripheralInfo(id: id, name: name, rssi: heard ? Double(raw) : nil, lastReadingAt: heard ? now : nil,
+                                 history: heard ? [raw] : [], lastHistoryAt: now, serviceUUIDs: services, manufacturerData: manufacturer,
+                                 txPower: tx, connectable: connectable, firstSeen: now, lastSeen: now, isDemo: demo)
     }
 }
 
@@ -117,6 +119,21 @@ struct BLEReading: Identifiable, Equatable {
     var text: String? { BLEValueDecoder.text(data) }
     var number: String? { BLEValueDecoder.number(data) }
     var meaning: String? { BLEValueDecoder.meaning(charUUID: charUUID, data: data) }
+}
+
+/// The last write to one characteristic, and what is known about how it went.
+struct BLEWrite: Equatable {
+    enum Outcome: Equatable {
+        case waiting            // sent, and the device has yet to answer
+        case confirmed          // the device acknowledged it
+        case unconfirmed        // sent by a method the device never answers
+        case unanswered         // the link closed before the device answered
+        case refused(String)
+        case demo               // nothing was sent
+    }
+    let date: Date
+    let data: Data
+    var outcome: Outcome
 }
 
 struct BLEEvent: Identifiable {

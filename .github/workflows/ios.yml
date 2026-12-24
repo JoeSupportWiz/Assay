@@ -11,9 +11,9 @@ on:
         options: [screenshots, ipa]
         default: screenshots
       capture_set:
-        description: "Full gallery or the four new utility screens"
+        description: "What to photograph. All is pages, states and themes together; dispatch those three separately to run them side by side."
         type: choice
-        options: [all, four-utilities, studio, acceptance, brand-audit, device-workflows]
+        options: [all, pages, states, themes, four-utilities, studio, acceptance, brand-audit, device-workflows]
         default: all
       commit_screens:
         description: "Legacy input; captures are artifacts only. No commits are made."

@@ -20,17 +20,6 @@ final class AIChatModel {
 
     var canRetry: Bool { errorText != nil && messages.last?.role == .user && !sending }
 
-    var statusLine: String {
-        if ai.demoMode { return "Demo replies. Nothing is sent." }
-        let kind = ai.defaultProvider
-        let s = ai.status(for: kind)
-        switch s {
-        case .configured: return "\(kind.displayName) · \(ai.settings.model(for: kind, task: .chat))"
-        case .needsKey: return "\(kind.displayName) needs a key"
-        case .notAvailable(let why): return "\(kind.displayName): \(why)"
-        }
-    }
-
     func reset() {
         task?.cancel()
         messages = []

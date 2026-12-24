@@ -1,16 +1,29 @@
 import Foundation
 import Security
+import CryptoKit
 import Observation
 
 // MARK: - TLS inspection (inspect the trust, then cancel; never accept it, never send credentials)
 
+/// One certificate of the chain iOS put together, leaf first.
+struct NetCertLink: Identifiable {
+    let id: Int
+    let info: NetCertInfo
+    let sha256: String
+}
+
 final class NetTrustDelegate: NSObject, URLSessionDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var captured: NetCertInfo?
+    private var links: [NetCertLink] = []
 
     var info: NetCertInfo? {
         lock.lock(); defer { lock.unlock() }
         return captured
+    }
+    var chain: [NetCertLink] {
+        lock.lock(); defer { lock.unlock() }
+        return links
     }
 
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
@@ -21,12 +34,17 @@ final class NetTrustDelegate: NSObject, URLSessionDelegate, @unchecked Sendable 
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
+        // A certificate can name a web address for its issuer. Following it would contact something the person never agreed to.
+        SecTrustSetNetworkFetchAllowed(trust, false)
         var evalError: CFError?
         let trusted = SecTrustEvaluateWithError(trust, &evalError)
         if let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let leaf = chain.first {
             var parsed = NetCertParser.parse(leaf)
             parsed.trustedByDevice = trusted
-            lock.lock(); captured = parsed; lock.unlock()
+            let read = chain.enumerated().map { i, cert in
+                NetCertLink(id: i, info: i == 0 ? parsed : NetCertParser.parse(cert), sha256: NetCertParser.fingerprint(cert))
+            }
+            lock.lock(); captured = parsed; links = read; lock.unlock()
         }
         // Always cancel: the connection is never allowed to carry a request, whatever the trust result.
         completionHandler(.cancelAuthenticationChallenge, nil)
@@ -34,10 +52,10 @@ final class NetTrustDelegate: NSObject, URLSessionDelegate, @unchecked Sendable 
 }
 
 enum NetCertInspector {
-    static func inspect(host: String, port: UInt16) async -> (info: NetCertInfo?, error: String?) {
+    static func inspect(host: String, port: UInt16) async -> (info: NetCertInfo?, chain: [NetCertLink], error: String?) {
         let bare = host
         let hostPart = bare.contains(":") ? "[\(bare.replacingOccurrences(of: "%", with: "%25"))]" : bare
-        guard let url = URL(string: "https://\(hostPart):\(port)/") else { return (nil, "That address cannot be used in a URL.") }
+        guard let url = URL(string: "https://\(hostPart):\(port)/") else { return (nil, [], "That address cannot be used in a URL.") }
 
         let delegate = NetTrustDelegate()
         let cfg = URLSessionConfiguration.ephemeral
@@ -59,17 +77,17 @@ enum NetCertInspector {
         var failure: Error?
         do { _ = try await session.data(for: req) } catch { failure = error }
 
-        if let info = delegate.info { return (info, nil) }
+        if let info = delegate.info { return (info, delegate.chain, nil) }
         if let u = failure as? URLError {
             switch u.code {
-            case .timedOut: return (nil, "No answer within 5 s.")
-            case .cannotConnectToHost: return (nil, "Connection refused. Nothing is listening for HTTPS on that port.")
-            case .cannotFindHost, .dnsLookupFailed: return (nil, "The name could not be found on this network.")
-            case .notConnectedToInternet: return (nil, "No network connection.")
-            default: return (nil, "No certificate was received: \(u.localizedDescription)")
+            case .timedOut: return (nil, [], "No answer within 5 s.")
+            case .cannotConnectToHost: return (nil, [], "Connection refused. Nothing is listening for HTTPS on that port.")
+            case .cannotFindHost, .dnsLookupFailed: return (nil, [], "The name could not be found on this network.")
+            case .notConnectedToInternet: return (nil, [], "No network connection.")
+            default: return (nil, [], "No certificate was received: \(u.localizedDescription)")
             }
         }
-        return (nil, "No certificate was received. The service may not speak TLS on that port.")
+        return (nil, [], "No certificate was received. The service may not speak TLS on that port.")
     }
 }
 
@@ -153,6 +171,11 @@ enum NetCertParser {
         return cal.date(from: DateComponents(year: year, month: mo, day: d, hour: h, minute: mi, second: sec))
     }
 
+    /// SHA-256 of the whole certificate, in the usual pairs.
+    static func fingerprint(_ cert: SecCertificate) -> String {
+        SHA256.hash(data: SecCertificateCopyData(cert) as Data).map { String(format: "%02X", $0) }.joined(separator: " ")
+    }
+
     static func parse(_ cert: SecCertificate) -> NetCertInfo {
         let summaryName = SecCertificateCopySubjectSummary(cert) as String?
         var info = NetCertInfo(subject: summaryName ?? "Not available",
@@ -197,7 +220,12 @@ final class NetProbeStore {
     private(set) var activeKey: String?
     private(set) var live: [Double?] = []
     private(set) var latency: [String: NetLatencyResult] = [:]
+    /// Why each lost attempt was lost, in the order of the samples. nil where it connected.
+    private(set) var liveLosses: [NetLoss?] = []
+    private(set) var losses: [String: [NetLoss?]] = [:]
     private(set) var cert: [String: NetCertResult] = [:]
+    /// The certificates behind each result, leaf first. Samples have none.
+    private(set) var chains: [String: [NetCertLink]] = [:]
     private(set) var notices: [String: String] = [:]
 
     var isBusy: Bool { activeKey != nil }
@@ -209,7 +237,10 @@ final class NetProbeStore {
     }
 
     private func verdict(host: String, source: Source) -> NetAddressPolicy.Verdict {
-        source == .manual ? NetAddressPolicy.check(host) : NetAddressPolicy.checkDiscovered(host)
+        guard source == .discovered else { return NetAddressPolicy.check(host) }
+        let verdict = NetAddressPolicy.checkDiscovered(host)
+        guard !verdict.allowed, verdict.reason == NetAddressPolicy.refusal else { return verdict }
+        return NetAddressPolicy.Verdict(host: nil, reason: "This device announced \(host), which isn’t a private or local address. Assay doesn’t test it.")
     }
 
     func runLatency(host: String, port: UInt16, source: Source, demo: [Double?]? = nil) async {
@@ -220,22 +251,26 @@ final class NetProbeStore {
         if demo == nil && !target.allowed { notices[key] = target.reason; return }
         activeKey = "latency|" + key
         live = []
+        liveLosses = []
         defer { activeKey = nil }
 
-        var samples: [Double?] = []
+        var samples: [Double?] = [], why: [NetLoss?] = []
         if let demo {
             for s in demo {
                 try? await Task.sleep(for: .milliseconds(250))
-                samples.append(s); live = samples
+                samples.append(s); why.append(s == nil ? .timedOut : nil)
+                live = samples; liveLosses = why
             }
         } else if let host = target.host {
             for i in 0..<5 {
                 if Task.isCancelled { break }
-                let ms = await NetTCPProbe.connectOnce(host: host, port: port, timeout: 2)
-                samples.append(ms); live = samples
+                let attempt = await NetTCPProbe.connectOnce(host: host, port: port, timeout: 2)
+                samples.append(attempt.ms); why.append(attempt.loss)
+                live = samples; liveLosses = why
                 if i < 4 { try? await Task.sleep(for: .milliseconds(150)) }
             }
         }
+        losses[key] = why
         latency[key] = NetLatencyResult(samples: samples, date: Date(), isDemo: demo != nil)
     }
 
@@ -255,6 +290,7 @@ final class NetProbeStore {
         }
         guard let host = target.host else { return }
         let r = await NetCertInspector.inspect(host: host, port: port)
+        chains[key] = r.chain
         cert[key] = NetCertResult(info: r.info, error: r.error, date: Date())
     }
 

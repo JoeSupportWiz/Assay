@@ -1,35 +1,45 @@
 import SwiftUI
 
-// MARK: - Device detail
+// MARK: - One device
 
 struct BLEDeviceView: View {
     @Environment(\.theme) private var t
+    @Environment(\.accessibilityReduceMotion) private var still
     let scanner: BLEScanner
     let deviceID: UUID
     @State private var writeTarget: BLECharacteristicInfo?
 
     private var device: BLEPeripheralInfo? { scanner.peripheral(deviceID) }
-    private var isConnected: Bool { scanner.connectedID == deviceID }
+    /// What is true about the link to this device. A failed or dropped link is not a connection.
+    private var link: BLEConnectionState { scanner.connectedID == deviceID ? scanner.connection : .idle }
+    private var mine: [BLEReading] { scanner.readings.filter { $0.deviceID == deviceID } }
 
     var body: some View {
-        List {
-            if let d = device {
-                summarySection(d)
-                advertisedSection(d)
-                signalSection(d)
-                guessSection(d)
-                gattSection(d)
-                if isConnected, !scanner.readings.filter({ $0.deviceID == deviceID }).isEmpty { historySection }
-            } else {
-                Section {
-                    ContentUnavailableView("Device not found", systemImage: "questionmark.circle",
-                                           description: Text("It has not been heard recently. Go back and scan again."))
-                }.listRowBackground(Color.clear)
+        ScrollViewReader { proxy in
+            Page(device?.displayName ?? "Bluetooth device", second: second, hue: .sky) {
+                if let d = device {
+                    // Once a connection has been asked for, its outcome is what the page is about.
+                    if link != .idle { connection(d).id("link") }
+                    TimelineView(.periodic(from: .now, by: 5)) { time in
+                        VStack(alignment: .leading, spacing: 10) {
+                            BLESignalCard(device: d, now: time.date, scanning: scanner.isScanning)
+                            NoteText("Smoothed to reduce jumping. Walls, bodies and the phone’s orientation change RSSI a lot, so treat it as a rough guide.")
+                        }
+                    }
+                    if !link.isOpen, scanner.services.isEmpty, !mine.isEmpty { earlier(d) }
+                    if link == .idle { offer(d) }
+                    guess(d)
+                    advert(d)
+                } else {
+                    EmptyPlate("Not heard recently", detail: "Assay has heard nothing from this device lately. It may still be there. Go back and scan again.")
+                }
+                identifier
+            }
+            .onChange(of: link.isOpen) { _, begun in
+                if begun { withAnimation(still ? nil : Motion.settle) { proxy.scrollTo("link", anchor: .top) } }
             }
         }
-        .themedList()
-        .navigationTitle(device?.displayName ?? "Device")
-        .navigationBarTitleDisplayMode(.inline)
+        .pinned { if let d = device { action(d) } }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { scanner.togglePin(deviceID) } label: {
@@ -37,293 +47,291 @@ struct BLEDeviceView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) { connectBar }
         .sheet(item: $writeTarget) { c in
-            BLEWriteSheet(scanner: scanner, characteristic: c)
+            BLEWriteSheet(scanner: scanner, characteristic: c, device: device?.displayName ?? "Unnamed").environment(\.theme, t)
         }
-        .onAppear { scanner.detailAppeared(deviceID) }
+        .onAppear { scanner.detailAppeared(deviceID); showPreview() }
         .onDisappear { scanner.detailDisappeared(deviceID) }
     }
 
-    // MARK: Sections
-
-    private func summarySection(_ d: BLEPeripheralInfo) -> some View {
-        Section {
-            HStack {
-                Text("Signal").foregroundStyle(t.ink)
-                Spacer()
-                BLESignalTag(rssi: d.smoothedRSSI)
-                evidence(d.isDemo)
-            }
-            LabeledContent("Last seen") {
-                if d.isDemo { Text("Demo").foregroundStyle(t.ink2) } else { Text(d.lastSeen, style: .relative).foregroundStyle(t.ink2) }
-            }
-            LabeledContent("Peripheral UUID") {
-                Text(d.id.uuidString).font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink2).textSelection(.enabled)
-            }
-        } footer: {
-            Text("This UUID is assigned by iOS and is only meaningful on this phone.")
-        }.rowCard()
+    private var second: String {
+        guard let d = device else { return "Not heard recently." }
+        return d.guess.map { "\($0.label), inferred." } ?? "It has not said what it is."
     }
 
-    private func advertisedSection(_ d: BLEPeripheralInfo) -> some View {
-        Section("Advertised data") {
-            factRow("Name", d.name ?? "Unnamed", d.isDemo, observed: d.name != nil)
-            factRow("Connectable", d.connectable.map { $0 ? "Yes" : "No" } ?? "Not advertised", d.isDemo, observed: d.connectable != nil)
-            factRow("Tx power", d.txPower.map { "\($0) dBm" } ?? "Not advertised", d.isDemo, observed: d.txPower != nil)
-            if d.serviceUUIDs.isEmpty {
-                factRow("Services", "None advertised", d.isDemo, observed: false)
-            } else {
-                ForEach(d.serviceUUIDs, id: \.self) { s in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(BLEUUID.serviceName(s) ?? "Unknown").foregroundStyle(t.ink)
-                            Text(BLEUUID.display(s)).font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink2)
-                        }
-                        Spacer()
-                        if d.isDemo { Tag(style: .caution, text: "Demo") }
-                        Tag(style: BLEUUID.serviceName(s) == nil ? .unknown : .observed)
-                    }
-                }
-            }
-            if let m = d.manufacturerData {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Manufacturer data").foregroundStyle(t.ink)
-                        Spacer()
-                        if d.isDemo { Tag(style: .caution, text: "Demo") }
-                        Tag(style: .observed)
-                    }
-                    Text(BLEHex.string(m)).font(.system(size: 13, design: .monospaced)).foregroundStyle(t.ink2).textSelection(.enabled)
-                }
-                if let cid = d.companyID {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Company").foregroundStyle(t.ink)
-                            Text(BLECompany.hex(cid)).font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink2)
-                        }
-                        Spacer()
-                        Text(BLECompany.name(cid) ?? "Not in Assay's list").foregroundStyle(t.ink2)
-                        Tag(style: BLECompany.name(cid) == nil ? .unknown : .observed)
-                    }
-                }
-            } else {
-                factRow("Manufacturer data", "None advertised", d.isDemo, observed: false)
-            }
-        }.rowCard()
-    }
+    // MARK: Connect
 
-    private func factRow(_ label: String, _ value: String, _ demo: Bool, observed: Bool) -> some View {
-        HStack {
-            Text(label).foregroundStyle(t.ink)
-            Spacer()
-            Text(value).foregroundStyle(t.ink2).multilineTextAlignment(.trailing)
-            if demo { Tag(style: .caution, text: "Demo") }
-            Tag(style: observed ? .observed : .unknown, text: observed ? nil : "Not available")
+    /// Why connecting can't work right now, or nil.
+    private func obstacle(_ d: BLEPeripheralInfo) -> String? {
+        if d.connectable == false { return "This device says it is not connectable." }
+        if d.isDemo { return nil }
+        switch scanner.authState {
+        case .off: return "Bluetooth is off."
+        case .unauthorized, .unsupported, .resetting: return "Bluetooth is not available."
+        case .poweredOn, .notStarted, .unknown: return nil
         }
     }
 
-    @ViewBuilder private func evidence(_ demo: Bool) -> some View {
-        if demo { Tag(style: .caution, text: "Demo") }
-        Tag(style: .observed)
-    }
-
-    private func signalSection(_ d: BLEPeripheralInfo) -> some View {
-        Section {
-            BLESparkline(values: d.history).padding(.vertical, 4)
-            HStack {
-                Text("Last 60 samples, one per second at most").font(.system(size: 12)).foregroundStyle(t.ink3)
-                Spacer()
-                Text("−30 to −100 dBm").font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink3)
+    @ViewBuilder private func action(_ d: BLEPeripheralInfo) -> some View {
+        switch link {
+        case .connecting, .discovering:
+            Button("Cancel connecting") { scanner.disconnect() }.buttonStyle(SecondaryButtonStyle())
+        case .ready:
+            Button("Disconnect") { withAnimation(still ? nil : Motion.settle) { scanner.disconnect() } }.buttonStyle(SecondaryButtonStyle())
+        case .idle, .failed, .disconnected:
+            let obstacle = obstacle(d)
+            if let obstacle { Text(obstacle).typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
+            Button(link == .idle ? "Connect and read services" : "Connect again") {
+                withAnimation(still ? nil : Motion.settle) { scanner.connect(deviceID) }
             }
-            if let lo = d.history.min(), let hi = d.history.max() {
-                LabeledContent("Range") { Text("\(lo) to \(hi) dBm").font(.system(size: 14, design: .monospaced)).foregroundStyle(t.ink2) }
-            }
-        } header: {
-            HStack(spacing: 6) { Text("Signal history"); if d.isDemo { Tag(style: .caution, text: "Demo") } }
-        } footer: {
-            Text("Smoothed to reduce jumping. Walls, bodies and the phone's orientation change RSSI a lot, so treat it as a rough guide.")
-        }.rowCard()
-    }
-
-    @ViewBuilder private func guessSection(_ d: BLEPeripheralInfo) -> some View {
-        Section("Guessed device type") {
-            if let g = d.guess {
-                HStack {
-                    Text(g.label).foregroundStyle(t.ink)
-                    Spacer()
-                    Tag(style: .inferred(g.confidence))
-                }
-                Text("Based only on the advertised service UUIDs and company ID. The device has not said what it is.")
-                    .font(.system(size: 13)).foregroundStyle(t.ink2)
-            } else {
-                HStack {
-                    Text("No guess").foregroundStyle(t.ink)
-                    Spacer()
-                    Tag(style: .unknown)
-                }
-                Text("Nothing in the advert is specific enough to guess from.").font(.system(size: 13)).foregroundStyle(t.ink2)
-            }
-        }.rowCard()
-    }
-
-    // MARK: Connection and GATT
-
-    @ViewBuilder private func gattSection(_ d: BLEPeripheralInfo) -> some View {
-        if isConnected || d.connectable != nil {
-            Section {
-                connectionStatus(d)
-                if isConnected {
-                    ForEach(scanner.services) { s in serviceBlock(s) }
-                }
-            } header: {
-                Text("Services and characteristics")
-            } footer: {
-                Text(isConnected ? "Reading is safe: it only asks the device for a value. Writing is separate and always asks first."
-                                 : "Connecting is optional and only happens when you tap the button below. The connection closes when you leave this screen.")
-            }.rowCard()
+            .buttonStyle(PrimaryButtonStyle()).disabled(obstacle != nil)
         }
     }
 
-    @ViewBuilder private func connectionStatus(_ d: BLEPeripheralInfo) -> some View {
-        if !isConnected {
-            if d.connectable == false {
-                Label("This device says it is not connectable.", systemImage: "nosign").foregroundStyle(t.ink2)
-            } else {
-                Label("Not connected.", systemImage: "link.badge.plus").foregroundStyle(t.ink2)
-            }
+    @ViewBuilder private func offer(_ d: BLEPeripheralInfo) -> some View {
+        if d.connectable == false {
+            EmptyPlate("Services", second: "Can’t be read.", detail: "The device says it takes no connections, so its advert is all there is.")
         } else {
-            switch scanner.connection {
-            case .idle: Label("Not connected.", systemImage: "link").foregroundStyle(t.ink2)
-            case .connecting: HStack(spacing: 12) { ProgressView(); Text("Connecting…").foregroundStyle(t.ink2) }
-            case .discovering: HStack(spacing: 12) { ProgressView(); Text("Discovering services…").foregroundStyle(t.ink2) }
-            case .ready:
-                HStack {
-                    Label(scanner.services.isEmpty ? "Connected. The device lists no services." : "Connected", systemImage: "link").foregroundStyle(t.ink)
-                    Spacer()
-                    if d.isDemo { Tag(style: .caution, text: "Demo") }
-                }
-            case .failed(let m): Label(m, systemImage: "exclamationmark.triangle").foregroundStyle(t.ink)
-            case .disconnected(let m): Label("Disconnected" + (m.map { ": " + $0 } ?? "."), systemImage: "link.badge.minus").foregroundStyle(t.ink)
-            }
+            EmptyPlate("Services", second: "Not read yet.", detail: (d.connectable == nil ? "This device has not said whether it accepts connections. " : "")
+                + "Connecting is optional and only happens when you tap the button below. The connection closes when you leave this screen.")
         }
     }
 
-    @ViewBuilder private func serviceBlock(_ s: BLEServiceInfo) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(s.name ?? "Unknown").font(.system(size: 16, weight: .semibold)).foregroundStyle(t.ink)
-                Text("Service " + BLEUUID.display(s.uuid)).font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink2)
-            }
-            Spacer()
-            if s.isDemo { Tag(style: .caution, text: "Demo") }
-            Tag(style: s.name == nil ? .unknown : .observed, text: s.name == nil ? "Unknown" : "Known")
-        }
-        ForEach(s.characteristics) { c in characteristicBlock(c) }
-    }
+    // MARK: Services
 
-    @ViewBuilder private func characteristicBlock(_ c: BLECharacteristicInfo) -> some View {
-        let history = scanner.readings(for: c.id)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(c.name ?? "Unknown").font(.system(size: 15, weight: .medium)).foregroundStyle(t.ink)
-                    Text(BLEUUID.display(c.uuid)).font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink2)
-                }
-                Spacer()
-                if c.isDemo { Tag(style: .caution, text: "Demo") }
-                if c.name == nil { Tag(style: .unknown) }
-            }
-            Text(c.properties.labels.isEmpty ? "No properties listed" : c.properties.labels.joined(separator: " · "))
-                .font(.system(size: 13)).foregroundStyle(t.ink2)
-            if !c.descriptors.isEmpty {
-                Text("Descriptors: " + c.descriptors.map { ($0.name ?? "Unknown") + " (" + BLEUUID.display($0.uuid) + ")" }.joined(separator: ", "))
-                    .font(.system(size: 12)).foregroundStyle(t.ink3)
-            }
-            HStack(spacing: 10) {
-                if c.properties.read {
-                    Button("Read") { scanner.read(c.id) }.buttonStyle(.bordered).controlSize(.small)
-                }
-                if c.properties.canWrite {
-                    Button("Write…") { writeTarget = c }.buttonStyle(.bordered).controlSize(.small)
-                }
-                if c.properties.notify || c.properties.indicate {
-                    Text("Notifications are not subscribed in this version.").font(.system(size: 12)).foregroundStyle(t.ink3)
+    @ViewBuilder private func connection(_ d: BLEPeripheralInfo) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle("Services")
+                switch link {
+                case .idle: EmptyView()
+                case .connecting: Slab { WorkingRow("Connecting…") }
+                case .discovering: Slab { WorkingRow("Discovering services…") }
+                case .ready:
+                    if scanner.services.isEmpty { Slab { Notice(.info, "Connected", detail: "The device lists no services.") } }
+                    else { NoteText((d.isDemo ? "Sample services; no real connection was made. " : "Connected. ") + "Reading is safe: it only asks the device for a value. Writing is separate and always asks first.") }
+                case .failed(let why): Slab { Notice(.problem, "Not connected", detail: why) }
+                case .disconnected(let why):
+                    Slab { Notice(.caution, "Disconnected", detail: [why, scanner.services.isEmpty ? nil : "What was read is still below."].compactMap { $0 }.joined(separator: " ")) }
                 }
             }
-            if let err = scanner.readErrors[c.id] {
-                Label(err, systemImage: "exclamationmark.triangle").font(.system(size: 13)).foregroundStyle(t.ink)
-            }
-            if let latest = history.first {
-                valueView(latest)
-                if history.count > 1 {
-                    DisclosureGroup("Earlier values (\(history.count - 1))") {
-                        ForEach(history.dropFirst()) { r in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(r.date, style: .time).font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink3)
-                                Text(r.hex).font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink2)
-                            }
-                        }
-                    }.font(.system(size: 13)).foregroundStyle(t.ink2)
-                }
-            }
+            ForEach(scanner.services) { service($0) }
         }
-        .padding(.vertical, 3)
-    }
-
-    private func valueView(_ r: BLEReading) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Text(r.date, format: .dateTime.hour().minute().second()).font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink3)
-                if r.isDemo { Tag(style: .caution, text: "Demo") }
-                Tag(style: .observed, text: r.isDemo ? "Sample" : "Read")
-            }
-            valueLine("Hex", r.hex, mono: true)
-            valueLine("Text", r.text.map { "“\($0)”" } ?? "Not text", mono: false)
-            valueLine("Number", r.number.map { $0 + " (little-endian, unsigned)" } ?? "Not a 1, 2, 4 or 8 byte value", mono: false)
-            if let m = r.meaning { valueLine("Meaning", m, mono: false) }
-        }
-        .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(t.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    private func valueLine(_ k: String, _ v: String, mono: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(k).font(.system(size: 12, weight: .semibold)).foregroundStyle(t.ink3).frame(width: 52, alignment: .leading)
-            Text(v).font(.system(size: 13, design: mono ? .monospaced : .default)).foregroundStyle(t.ink).textSelection(.enabled)
+    private func service(_ s: BLEServiceInfo) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(s.name ?? "Unknown service").typeStyle(.headline).foregroundStyle(t.ink)
+                    if s.isDemo { DemoStamp() }
+                }
+                Text(BLEUUID.display(s.uuid)).typeStyle(.monoSmall).foregroundStyle(t.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            Slab {
+                if s.characteristics.isEmpty {
+                    Text(link == .discovering ? "Asking what it holds…" : "Nothing listed.").typeStyle(.sub).foregroundStyle(t.ink2)
+                }
+                ForEach(s.characteristics) { c in
+                    BLECharacteristicRow(info: c, history: scanner.readings(for: c.id), error: scanner.readErrors[c.id], write: scanner.writes[c.id],
+                                         live: link == .ready, read: { scanner.read(c.id) }, compose: { writeTarget = c })
+                }
+            }
         }
     }
 
-    private var historySection: some View {
-        Section("Values read this session") {
-            ForEach(scanner.readings.filter { $0.deviceID == deviceID }.prefix(30)) { r in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(BLEUUID.characteristicName(r.charUUID) ?? "Unknown (\(BLEUUID.display(r.charUUID)))").foregroundStyle(t.ink)
-                        Text(r.hex).font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink2).lineLimit(1)
+    /// Values outlive the connection, so they stay in reach after disconnecting.
+    private func earlier(_ d: BLEPeripheralInfo) -> some View {
+        var seen = Set<String>()
+        let latest = mine.filter { seen.insert($0.charID).inserted }
+        return Slab("Read this session", demo: d.isDemo) {
+            ForEach(latest) { r in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(BLEUUID.characteristicName(r.charUUID) ?? "Unknown \(BLEUUID.display(r.charUUID))").typeStyle(.sub).foregroundStyle(t.ink2)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(r.answer).typeStyle(.body).foregroundStyle(t.ink).textSelection(.enabled)
+                        Spacer(minLength: 0)
+                        Text(r.date, format: .dateTime.hour().minute().second()).typeStyle(.monoSmall).foregroundStyle(t.ink2)
                     }
-                    Spacer()
-                    if r.isDemo { Tag(style: .caution, text: "Demo") }
-                    Text(r.date, format: .dateTime.hour().minute().second()).font(.system(size: 12, design: .monospaced)).foregroundStyle(t.ink3)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
-        }.rowCard()
+        }
     }
 
-    // MARK: Pinned action
+    // MARK: What it broadcasts
 
-    @ViewBuilder private var connectBar: some View {
-        if let d = device {
-            Button {
-                if isConnected { scanner.disconnect() } else { scanner.connect(deviceID) }
-            } label: {
-                Text(isConnected ? "Disconnect" : "Connect and read services")
+    private func guess(_ d: BLEPeripheralInfo) -> some View {
+        Slab("What it might be", note: d.guess == nil ? "Nothing in the advert is specific enough to guess from."
+             : "Based only on the advertised service UUIDs and company ID. The device has not said what it is.", demo: d.isDemo) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(d.guess?.label ?? "No guess").typeStyle(.headline).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true)
+                if let sure = d.guess?.confidence { Tag(style: .inferred(sure), colour: t.ink2) }
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(!isConnected && d.connectable == false)
-            .padding(.horizontal, 20).padding(.vertical, 10)
-            .background(.bar)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private struct Line { let fact: Fact; var mono = false }
+
+    private func advert(_ d: BLEPeripheralInfo) -> some View {
+        let lines = lines(d)
+        return VStack(alignment: .leading, spacing: 10) {
+            Slab("What it broadcasts", demo: d.isDemo) {
+                ForEach(lines, id: \.fact.label) { line in
+                    // Sample values are made up, so none of them carries an evidence mark.
+                    ValueRow(line.fact.label, line.fact.value, evidence: d.isDemo ? nil : line.fact.evidence, mono: line.mono)
+                }
+            }
+            if !d.isDemo { EvidenceKey(facts: lines.map(\.fact)) }
+        }
+    }
+
+    private func lines(_ d: BLEPeripheralInfo) -> [Line] {
+        func line(_ label: String, _ value: String?, missing: String = "Not advertised", mono: Bool = false) -> Line {
+            Line(fact: Fact(label: label, value: value ?? missing, evidence: value == nil ? .unknown : .observed), mono: mono && value != nil)
+        }
+        var out = [line("Name", d.isNamed ? d.displayName : nil),
+                   line("Connectable", d.connectable.map { $0 ? "Yes" : "No" }),
+                   line("Tx power", d.txPower.map { "\(BLEScale.text($0)) dBm" })]
+        if d.serviceUUIDs.isEmpty { out.append(line("Services", nil, missing: "None advertised")) }
+        for s in d.serviceUUIDs { out.append(line("Service \(BLEUUID.display(s))", BLEUUID.serviceName(s), missing: "Unknown")) }
+        if let id = d.companyID { out.append(line("Company \(BLECompany.hex(id))", BLECompany.name(id), missing: "Not in Assay’s list")) }
+        out.append(line("Manufacturer data", d.manufacturerData.map(BLEHex.string), missing: "None advertised", mono: true))
+        return out
+    }
+
+    private var identifier: some View {
+        Slab(note: "This UUID is assigned by iOS and is only meaningful on this phone.") {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Peripheral UUID").typeStyle(.body).foregroundStyle(t.ink)
+                Text(deviceID.uuidString).typeStyle(.monoSmall).foregroundStyle(t.ink2).textSelection(.enabled)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if let d = device, !d.isDemo { LabeledContent("Last heard") { Text(d.lastSeen, format: .dateTime.hour().minute().second()).monospacedDigit() } }
+        }
+    }
+
+    /// CI only: the same taps a person would make on a sample device.
+    private func showPreview() {
+        guard BLEDemo.isDemoID(deviceID), link == .idle, ["ble-connected", "ble-write", "ble-sent"].contains(where: AssayPreviewArguments.state) else { return }
+        scanner.connect(deviceID)
+        let all = scanner.services.flatMap(\.characteristics)
+        for c in all where c.properties.read { scanner.read(c.id) }
+        guard !AssayPreviewArguments.state("ble-connected") else { return }
+        Task {
+            // A sheet can't open while its page is still sliding in.
+            try? await Task.sleep(for: .milliseconds(700))
+            writeTarget = all.first { $0.properties.canWrite }
+        }
+    }
+}
+
+extension BLEReading {
+    /// The most useful form of the value: what it means, then its text, then its bytes.
+    var answer: String { meaning ?? text.map { "“\($0)”" } ?? hex }
+}
+
+// MARK: - One characteristic
+
+/// What it can do, its two actions, and under them what came back.
+private struct BLECharacteristicRow: View {
+    @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let info: BLECharacteristicInfo, history: [BLEReading], error: String?, write: BLEWrite?, live: Bool
+    let read: () -> Void, compose: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if typeSize >= .xxLarge {
+                name
+                if live { buttons }
+            } else {
+                HStack(alignment: .top, spacing: 10) { name; Spacer(minLength: 0); if live { buttons } }
+            }
+            if let error { Notice(.problem, "Not read", detail: error) }
+            if let latest = history.first { value(latest) }
+            if let write { BLEWriteOutcome(write: write) }
+            if !history.isEmpty || !info.descriptors.isEmpty { details }
+        }
+    }
+
+    private var name: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(info.name ?? "Unknown").typeStyle(.body).fontWeight(.medium).foregroundStyle(t.ink)
+            Text(BLEUUID.display(info.uuid)).typeStyle(.monoSmall).foregroundStyle(t.ink2)
+            Text(info.properties.labels.isEmpty ? "No properties listed" : info.properties.labels.joined(separator: " · ")).typeStyle(.note).foregroundStyle(t.ink2)
+            if info.properties.notify || info.properties.indicate {
+                Text("Notifications are not subscribed in this version.").typeStyle(.note).foregroundStyle(t.ink2)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 8) {
+            if info.properties.read { Button("Read", action: read).accessibilityLabel("Read \(info.name ?? "value")") }
+            if info.properties.canWrite { Button("Write…", action: compose).accessibilityLabel("Write to \(info.name ?? "this characteristic")") }
+        }
+        .buttonStyle(SmallButtonStyle()).fixedSize()
+    }
+
+    private func value(_ r: BLEReading) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                if r.answer != r.hex { Text(r.answer).typeStyle(.headline).foregroundStyle(t.ink).textSelection(.enabled) }
+                else { Text(r.hex).typeStyle(.mono).fontWeight(.semibold).foregroundStyle(t.ink).textSelection(.enabled) }
+                Spacer(minLength: 0)
+                Text(r.date, format: .dateTime.hour().minute().second()).typeStyle(.monoSmall).foregroundStyle(t.ink2)
+            }
+            if r.answer != r.hex { Text(r.hex).typeStyle(.monoSmall).foregroundStyle(t.ink2).textSelection(.enabled) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var details: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 12) {
+                if let r = history.first {
+                    ValueRow("Hex", r.hex, mono: true)
+                    ValueRow("Text", r.text.map { "“\($0)”" } ?? "Not text")
+                    ValueRow("Number", r.number ?? "Not 1, 2, 4 or 8 bytes")
+                    if r.number != nil { NoteText("The number is read little-endian and unsigned.") }
+                }
+                ForEach(info.descriptors) { d in ValueRow("Descriptor \(BLEUUID.display(d.uuid))", d.name ?? "Unknown") }
+                if history.count > 1 {
+                    Text("Earlier values").typeStyle(.sub).fontWeight(.semibold).foregroundStyle(t.ink).accessibilityAddTraits(.isHeader)
+                    ForEach(history.dropFirst()) { r in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(r.date, format: .dateTime.hour().minute().second()).foregroundStyle(t.ink2)
+                            Text(r.hex).foregroundStyle(t.ink).textSelection(.enabled)
+                        }
+                        .typeStyle(.monoSmall).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        } label: {
+            Text(history.count > 1 ? "Details and \(history.count - 1) earlier" : "Details").typeStyle(.sub).foregroundStyle(t.ink2)
+        }
+    }
+}
+
+/// How a write really went. Only the device's own answer counts as confirmed.
+struct BLEWriteOutcome: View {
+    let write: BLEWrite
+    private var bytes: String { "\(write.data.count) byte\(write.data.count == 1 ? "" : "s")" }
+    var body: some View {
+        switch write.outcome {
+        case .waiting: WorkingRow("Sent. Waiting for the device to confirm…")
+        case .confirmed: Notice(.success, "Confirmed", detail: "The device acknowledged \(bytes). That says they arrived, not what they did.")
+        case .unconfirmed: Notice(.info, "Sent without confirmation", detail: "\(bytes) went out. The device does not answer this kind of write.")
+        case .unanswered: Notice(.caution, "No answer", detail: "\(bytes) went out, but the link closed before the device confirmed.")
+        case .refused(let why): Notice(.problem, "Not written", detail: why)
+        case .demo: Notice(.info, "Nothing was sent", detail: "This is a demo device. Its sample value now holds \(bytes).")
         }
     }
 }
@@ -335,87 +343,145 @@ struct BLEWriteSheet: View {
     @Environment(\.theme) private var t
     let scanner: BLEScanner
     let characteristic: BLECharacteristicInfo
+    let device: String
 
     @State private var format: BLEWriteFormat = .hex
     @State private var width: BLEWriteWidth = .one
     @State private var input = ""
     @State private var confirmed = false
     @State private var sent = false
+    @FocusState private var typing: Bool
 
     private var result: Result<Data, BLEInputError> { BLEWritePayload.bytes(format: format, input: input, width: width) }
     private var bytes: Data? { if case .success(let d) = result { return d } else { return nil } }
-    private var canSend: Bool { characteristic.properties.canWrite && confirmed && bytes != nil && !sent }
+    private var writable: Bool { characteristic.properties.canWrite }
+    private var linked: Bool { scanner.connection == .ready }
+    private var waiting: Bool { scanner.writes[characteristic.id]?.outcome == .waiting }
+    private var canSend: Bool { writable && confirmed && bytes != nil && !sent && linked && !waiting }
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Label("Writing changes something on the other device. Assay cannot tell what a value does. Only write values you understand.", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(t.ink)
-                    LabeledContent("Characteristic") { Text((characteristic.name ?? "Unknown") + " · " + BLEUUID.display(characteristic.uuid)).foregroundStyle(t.ink2) }
-                    LabeledContent("Method") {
-                        Text(characteristic.properties.write ? "Write with response" : (characteristic.properties.writeNoResponse ? "Write without response" : "Not supported"))
-                            .foregroundStyle(t.ink2)
-                    }
-                    if characteristic.isDemo { HStack { Text("Demo device: nothing is sent").foregroundStyle(t.ink); Spacer(); Tag(style: .caution, text: "Demo") } }
-                }.rowCard()
-
-                if !characteristic.properties.canWrite {
-                    Section { Text("This characteristic does not support writing, so the controls are switched off.").foregroundStyle(t.ink2) }.rowCard()
+        SheetPage {
+            Page("Write to \(device)", second: "\(characteristic.name ?? "Unknown characteristic").") {
+                Slab {
+                    Notice(.caution, "Writing changes something on the other device", detail: "Assay cannot tell what a value does. Only write values you understand.")
+                    if characteristic.isDemo { HStack(spacing: 8) { Text("Demo device: nothing is sent").typeStyle(.body).foregroundStyle(t.ink); DemoStamp() } }
+                    if !writable { Text("This characteristic does not support writing, so the controls are switched off.").typeStyle(.body).foregroundStyle(t.ink) }
                 }
-
-                Section("Value") {
-                    Picker("Format", selection: $format) { ForEach(BLEWriteFormat.allCases) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented)
-                    TextField(placeholder, text: $input)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .keyboardType(format == .number ? .numbersAndPunctuation : .default)
-                        .font(.system(size: 16, design: .monospaced))
-                    if format == .number {
-                        Picker("Size", selection: $width) { ForEach(BLEWriteWidth.allCases) { Text($0.label).tag($0) } }
-                        Text("Sent little-endian.").font(.system(size: 13)).foregroundStyle(t.ink2)
-                    }
-                }.rowCard().disabled(!characteristic.properties.canWrite)
-
-                Section("Bytes that will be sent") {
-                    switch result {
-                    case .success(let d):
-                        Text(BLEHex.string(d)).font(.system(size: 15, design: .monospaced)).foregroundStyle(t.ink).textSelection(.enabled)
-                        Text("\(d.count) byte\(d.count == 1 ? "" : "s")").font(.system(size: 13)).foregroundStyle(t.ink2)
-                    case .failure(let e):
-                        Text(input.isEmpty ? "Nothing to send yet." : e.text).foregroundStyle(t.ink2)
-                    }
-                }.rowCard()
-
-                Section {
-                    Toggle("I understand and want to send these bytes", isOn: $confirmed)
-                        .foregroundStyle(t.ink)
-                        .disabled(!characteristic.properties.canWrite)
-                    Button { send() } label: { Text(sent ? "Sent" : "Send") }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(!canSend)
-                        .listRowBackground(Color.clear).listRowInsets(.init())
-                }.rowCard()
+                value
+                VStack(alignment: .leading, spacing: 14) {
+                    outgoing
+                    Slab { Toggle("I understand and want to send these bytes", isOn: $confirmed).disabled(!writable || bytes == nil || sent) }
+                }
+                Slab("Where it goes") {
+                    ValueRow("Characteristic", BLEUUID.display(characteristic.uuid), mono: true)
+                    ValueRow("Method", characteristic.properties.write ? "Write with response" : characteristic.properties.writeNoResponse ? "Write without response" : "Not supported")
+                }
             }
-            .themedList()
-            .navigationTitle("Write")
-            .navigationBarTitleDisplayMode(.inline)
+            .pinned { action }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(sent ? "Done" : "Cancel") { dismiss() } } }
-            .onChange(of: input) { _, _ in confirmed = false; sent = false }
-            .onChange(of: format) { _, _ in confirmed = false; sent = false }
-            .onChange(of: width) { _, _ in confirmed = false; sent = false }
+        }
+        .onChange(of: input) { _, _ in confirmed = false; sent = false }
+        .onChange(of: format) { _, _ in confirmed = false; sent = false }
+        .onChange(of: width) { _, _ in confirmed = false; sent = false }
+        .onChange(of: scanner.writes[characteristic.id]?.outcome) { old, new in if sent, old == .waiting { feel(new) } }
+        .task { await showPreview() }
+    }
+
+    // MARK: Parts
+
+    private var value: some View {
+        Slab("Value") {
+            Picker("Format", selection: $format) { ForEach(BLEWriteFormat.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+            FieldRow(format == .hex ? "Bytes in hex" : format == .text ? "Text, sent as UTF-8" : "Whole number, sent little-endian") {
+                TextField(placeholder, text: $input, prompt: Text(placeholder).foregroundStyle(t.ink2))
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .keyboardType(format == .number ? .numbersAndPunctuation : .default)
+                    .font(t.font(.mono)).focused($typing).frame(minHeight: 30)
+            }
+            if format == .number {
+                PickerRow("Size", selection: $width) { ForEach(BLEWriteWidth.allCases) { Text($0.label).tag($0) } }
+            }
+        }
+        .disabled(!writable)
+    }
+
+    /// The point of the sheet: exactly what leaves the phone.
+    private var outgoing: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(sent ? "Bytes in this write" : "Bytes that will be sent").typeStyle(.sub).foregroundStyle(t.heroInk2).accessibilityAddTraits(.isHeader)
+            switch result {
+            case .success(let d):
+                Text(BLEHex.string(d)).font(d.count <= 16 ? Font.system(.title2, design: .monospaced).weight(.semibold) : t.font(.mono))
+                    .foregroundStyle(t.heroInk).textSelection(.enabled)
+                Text("\(d.count) byte\(d.count == 1 ? "" : "s"). \(confirmation)").typeStyle(.sub).monospacedDigit().foregroundStyle(t.heroInk2)
+            case .failure(let problem):
+                Text(input.isEmpty ? "Nothing to send yet." : problem.text).typeStyle(.headline).foregroundStyle(t.heroInk)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+        .featureSurface()
+    }
+
+    private var confirmation: String {
+        if characteristic.isDemo { return "They stay on this phone." }
+        return characteristic.properties.write ? "The device answers whether it accepted them." : "The device does not confirm this kind of write."
+    }
+
+    @ViewBuilder private var action: some View {
+        if sent, let write = scanner.writes[characteristic.id] {
+            VStack(alignment: .leading, spacing: 6) {
+                BLEWriteOutcome(write: write)
+                if write.outcome != .waiting { Text("Change the value to write again.").typeStyle(.note).foregroundStyle(t.ink2).padding(.leading, 38) }
+            }
+            .padding(.horizontal, Metrics.rowH).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading).slabSurface()
+        } else if writable {
+            if let hint { Text(hint).typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
+            Button(bytes.map { "Send \($0.count) byte\($0.count == 1 ? "" : "s")" } ?? "Send") { send() }
+                .buttonStyle(PrimaryButtonStyle()).disabled(!canSend)
         }
     }
 
-    private var placeholder: String {
-        switch format { case .text: return "Text"; case .hex: return "01 FF 2A"; case .number: return "42" }
+    private var hint: String? {
+        if !linked { return "The link is closed. Connect again to write." }
+        if waiting { return "Waiting for the last write to be confirmed." }
+        if bytes == nil { return "Enter a value first." }
+        return confirmed ? nil : "Turn on the switch above to send."
     }
+
+    private var placeholder: String {
+        switch format { case .text: "Text"; case .hex: "01 FF 2A"; case .number: "42" }
+    }
+
+    // MARK: Sending
 
     private func send() {
         guard canSend, let d = bytes else { return }
+        typing = false
         scanner.write(characteristic.id, data: d)
-        sent = true
+        withAnimation(Motion.settle) { sent = true }
         confirmed = false
-        Haptics.success()
+        feel(scanner.writes[characteristic.id]?.outcome)
+    }
+
+    private func feel(_ outcome: BLEWrite.Outcome?) {
+        switch outcome {
+        case .confirmed: Haptics.success()
+        case .refused: Haptics.error()
+        case .unanswered: Haptics.warning()
+        case .unconfirmed, .demo: Haptics.selection()
+        case .waiting, nil: break
+        }
+    }
+
+    /// CI only: fills the sheet in, and for one picture sends to the demo device.
+    private func showPreview() async {
+        guard characteristic.isDemo, AssayPreviewArguments.state("ble-write") || AssayPreviewArguments.state("ble-sent") else { return }
+        input = "01 FF 2A"
+        // Changing the value clears the switch, so it goes on afterwards.
+        try? await Task.sleep(for: .milliseconds(300))
+        confirmed = true
+        if AssayPreviewArguments.state("ble-sent") { try? await Task.sleep(for: .milliseconds(100)); send() }
     }
 }

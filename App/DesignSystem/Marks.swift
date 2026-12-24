@@ -103,20 +103,28 @@ struct Tag: View {
         case .observed: EvidenceMark(kind: .observed)
         case .inferred: EvidenceMark(kind: .inferred)
         case .unknown: EvidenceMark(kind: .unknown)
-        case .reversible: StampOutline(shape: .oval, fill: Palette.mintDeep)
-        case .caution: StampOutline(shape: .cut, fill: Palette.butterDeep)
-        case .experimental: StampOutline(shape: .lozenge, fill: Palette.peachDeep)
+        case .reversible: RiskMark(.reversible)
+        case .caution: RiskMark(.caution)
+        case .experimental: RiskMark(.experimental)
         case .neutral: EmptyView()
         }
     }
 }
 
-private struct StampOutline: View {
-    let shape: StampShape
-    let fill: Color
-    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 11
+/// One outline for each level of risk, always beside its word.
+struct RiskMark: View {
+    let tier: Tier, base: CGFloat
+    @ScaledMetric(relativeTo: .footnote) private var scale: CGFloat = 1
+    init(_ tier: Tier, base: CGFloat = 11) { self.tier = tier; self.base = base }
     var body: some View {
-        shape.fill(fill).frame(width: size, height: size).accessibilityHidden(true)
+        Group {
+            switch tier {
+            case .reversible: StampShape.oval.fill(Palette.mintDeep)
+            case .caution: StampShape.cut.fill(Palette.butterDeep)
+            case .experimental: StampShape.lozenge.fill(Palette.peachDeep)
+            }
+        }
+        .frame(width: base * scale, height: base * scale).accessibilityHidden(true)
     }
 }
 

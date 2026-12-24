@@ -4,213 +4,199 @@ import SwiftUI
 struct AlchemyRootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
+    @Environment(\.accessibilityReduceMotion) private var still
 
     @State private var chat = AIChatModel()
-    @State private var showPrompt = false
-    @FocusState private var inputFocused: Bool
+    @State private var settingUp = false
+    @State private var clearing = false
 
     private var ai: AIService { chat.ai }
     private var snapshot: DeviceSnapshot? { model.snapshot }
-    private var provider: AIProviderKind { ai.defaultProvider }
+    private var talking: Bool { !chat.messages.isEmpty }
+
+    /// Anything that puts something new at the end of the page.
+    private struct Moment: Equatable { let count: Int, sending: Bool, error: String? }
+    private var moment: Moment { Moment(count: chat.messages.count, sending: chat.sending, error: chat.errorText) }
 
     var body: some View {
-        List {
-            Section { NavigationLink("Analyse with Minis") { MinisReviewView() } }.rowCard()
-            introSection
-            if chat.messages.isEmpty { startersSection }
-            if !chat.messages.isEmpty || chat.sending || chat.errorText != nil { conversationSection }
-        }
-        .themedList()
-        .navigationTitle("Alchemy")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink { AISettingsView() } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("AI settings")
+        ScrollViewReader { proxy in
+            Page("Alchemy", second: ai.whoAnswers.joined(separator: "\n"), hue: .lilac, art: .alchemy, heading: !talking) {
+                if talking { conversation } else { opening }
             }
-            ToolbarItem(placement: .topBarLeading) {
-                if !chat.messages.isEmpty {
-                    Button("New chat") { chat.reset() }
-                }
+            .toolbar { tools }
+            .pinned { composer }
+            .onChange(of: moment) { old, new in
+                announce(old, new)
+                Task { reveal(proxy) }
             }
+            .onChange(of: ai.whoAnswers) {
+                // A setting changed, so the reason the question wasn't sent may be gone.
+                if !chat.canRetry { chat.errorText = nil }
+            }
+            .confirmationDialog("Start a new chat?", isPresented: $clearing, titleVisibility: .visible) {
+                Button("Clear this chat", role: .destructive) { chat.reset() }
+                Button("Keep it", role: .cancel) {}
+            } message: { Text("Assay does not keep a copy of this conversation.") }
+            .sheet(isPresented: $settingUp) { ChatSetupSheet(chat: chat, snapshot: snapshot).environment(\.theme, t) }
         }
-        .safeAreaInset(edge: .bottom) { inputBar }
         .sheet(item: $chat.pending) { p in
-            AIConsentSheet(pending: p, onConfirm: { chat.confirm() }, onCancel: { chat.cancelPending() })
+            AIConsentSheet(pending: p, onConfirm: { chat.confirm() }, onCancel: { chat.cancelPending() }).environment(\.theme, t)
         }
+        .task { await preview() }
     }
 
-    // MARK: Sections
-
-    private var introSection: some View {
-        Section {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "hand.raised").foregroundStyle(t.ink).padding(.top, 2)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("AI proposes, you approve").font(.system(size: 15, weight: .semibold)).foregroundStyle(t.ink)
-                    Text("Replies are advice only. This chat cannot read or change your device. Any change you choose to make goes through Assay's own review screen, where you can preview, apply and undo it.")
-                        .font(.system(size: 13)).foregroundStyle(t.ink2)
-                }
-            }
-            .accessibilityElement(children: .combine)
-
-            Toggle(isOn: Binding(get: { ai.demoMode }, set: { ai.demoMode = $0 })) {
-                HStack(spacing: 8) { Text("Demo"); Tag(style: .experimental, text: "Demo") }
-            }
-            if ai.demoMode {
-                Text("Replies are canned samples from Assay's own symptom list. No AI model is contacted and no key is needed.")
-                    .font(.system(size: 12.5)).foregroundStyle(t.ink3)
+    @ToolbarContentBuilder private var tools: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if talking {
+                Button { clearing = true } label: { Image(systemName: "square.and.pencil") }.accessibilityLabel("New chat")
+                Button { settingUp = true } label: { Image(systemName: "slider.horizontal.3") }.accessibilityLabel("What goes with each question")
             } else {
-                providerStatusRow
-            }
-
-            Toggle("Device context", isOn: $chat.includeContext)
-            if chat.includeContext {
-                if let ctx = AIPrompts.deviceContext(snapshot: snapshot) {
-                    Text(ctx).font(.system(size: 12.5)).foregroundStyle(t.ink2)
-                    Text("Model and iOS version only. Never the UDID, serial number or ECID.")
-                        .font(.system(size: 12.5)).foregroundStyle(t.ink3)
-                } else {
-                    Text("Not available: no device is connected.").font(.system(size: 12.5)).foregroundStyle(t.ink3)
-                }
-            } else {
-                Text("Off. Nothing about your device is added to your questions.").font(.system(size: 12.5)).foregroundStyle(t.ink3)
-            }
-
-            DisclosureGroup("System prompt", isExpanded: $showPrompt) {
-                Text(AIPrompts.chatSystem(deviceContext: chat.includeContext ? AIPrompts.deviceContext(snapshot: snapshot) : nil))
-                    .font(.system(size: 12.5)).foregroundStyle(t.ink2).textSelection(.enabled)
-                    .padding(.top, 4)
-            }
-        }.rowCard()
-    }
-
-    private var providerStatusRow: some View {
-        let status = ai.status(for: provider)
-        let label = ai.privacyLabel(for: provider)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(provider.displayName).foregroundStyle(t.ink)
-                Spacer()
-                Tag(style: status.tagStyle, text: status.title)
-            }
-            HStack(spacing: 6) {
-                Image(systemName: label.symbol).font(.system(size: 12)).foregroundStyle(t.ink2)
-                Text(label.title).font(.system(size: 13)).foregroundStyle(t.ink2)
-            }
-            if let d = status.detail { Text(d).font(.system(size: 12.5)).foregroundStyle(t.ink3) }
-            if status == .needsKey || status.detail != nil {
-                NavigationLink("Open AI settings") { AISettingsView() }.font(.system(size: 14))
+                NavigationLink { AISettingsView() } label: { Image(systemName: "gearshape") }.accessibilityLabel("AI settings")
             }
         }
     }
 
-    private var startersSection: some View {
-        Section {
-            ForEach(AIPrompts.starters, id: \.self) { s in
-                Button { chat.useStarter(s, snapshot: snapshot) } label: {
-                    HStack {
-                        Text(s).foregroundStyle(t.ink).multilineTextAlignment(.leading)
-                        Spacer(minLength: 8)
-                        Image(systemName: "arrow.up").font(.system(size: 12)).foregroundStyle(t.ink3)
+    // MARK: Before the first question
+
+    @ViewBuilder private var opening: some View {
+        if !ai.demoMode, !ai.state(of: ai.defaultProvider).ready { gettingReady }
+        VStack(alignment: .leading, spacing: 9) {
+            Slab("Try asking") {
+                ForEach(AIPrompts.starters, id: \.self) { question in
+                    Button { chat.useStarter(question, snapshot: snapshot) } label: {
+                        HStack(spacing: Metrics.gap) {
+                            Text(question).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+                            Chevron(symbol: "arrow.up")
+                        }
                     }
+                    .accessibilityHint("Sends this question.")
                 }
             }
-        } header: { Text("Try asking") } footer: {
-            Text(ai.demoMode ? "Demo mode is on, so these get sample replies." : "Hosted providers ask you to confirm what will be sent before the first message.")
-        }.rowCard()
+            promise
+        }
+        Slab {
+            Button { settingUp = true } label: {
+                RowLabel("With each question", detail: ChatSetupSheet.summary(chat, snapshot: snapshot), accessory: .chevron)
+            }
+            RowPush("Analyse with Minis", detail: "A separate handoff for a device report, not part of this chat") { MinisReviewView() }
+        }
     }
 
-    private var conversationSection: some View {
-        Section {
-            ForEach(chat.messages) { m in
-                AIBubble(message: m)
-                    .id(m.id)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            }
-            if chat.sending {
-                HStack(spacing: 8) { ProgressView(); Text("Waiting for \(provider.displayName)…").foregroundStyle(t.ink2) }
-                    .listRowBackground(Color.clear)
-            }
-            if let e = chat.errorText {
+    private var promise: some View { NoteText("Replies are advice only. This chat cannot read or change your device.") }
+
+    /// Shown only while the chosen provider can't answer. The heading says why; these are the two ways on.
+    private var gettingReady: some View {
+        let kind = ai.defaultProvider
+        return Slab {
+            RowPush(ai.state(of: kind).standing == .needsKey ? "Add a key for \(kind.displayName)" : "Set up \(kind.displayName)") { AIProviderDetailView(kind: kind) }
+            RowAction("Try Demo replies", detail: "Canned samples, nothing is sent", verb: "Turn on") { withAnimation(Motion.settle) { ai.demoMode = true } }
+        }
+    }
+
+    // MARK: The conversation
+
+    private var conversation: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            promise
+            ForEach(chat.messages) { message in
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("Could not get a reply", systemImage: "exclamationmark.triangle").font(.system(size: 14, weight: .semibold)).foregroundStyle(t.ink)
-                    Text(e).font(.system(size: 13)).foregroundStyle(t.ink2)
-                    HStack(spacing: 16) {
-                        if chat.canRetry { Button("Try again") { chat.retry(snapshot: snapshot) } }
-                        NavigationLink("AI settings") { AISettingsView() }
-                    }.font(.system(size: 14))
+                    AIBubble(message: message)
+                    if message.id == answered?.id, let reply = chat.lastReply { source(reply) }
                 }
-                .padding(12)
-                .background(t.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .listRowBackground(Color.clear)
+                .id(message.id)
             }
-            if let r = chat.lastReply, !chat.sending, !ai.demoMode, chat.messages.last?.role == .assistant {
-                Text("\(r.provider.displayName) · \(r.model) · \(Int((r.latency * 1000).rounded())) ms")
-                    .font(.system(size: 11.5)).foregroundStyle(t.ink3)
-                    .listRowBackground(Color.clear)
-            }
-        }
-        .rowCard()
-    }
-
-    // MARK: Input
-
-    private var inputBar: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            TextField("Ask about a symptom", text: $chat.input, axis: .vertical)
-                .lineLimit(1...5)
-                .focused($inputFocused)
-                .textFieldStyle(.plain)
-                .foregroundStyle(t.ink)
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(t.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(t.cardBorder ?? t.ink.opacity(0.12), lineWidth: 1))
-            Button {
-                inputFocused = false
-                chat.send(snapshot: snapshot)
-            } label: {
-                Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(t.onPrimary)
-                    .frame(width: 40, height: 40)
-                    .background(t.ink, in: Circle())
-            }
-            .disabled(chat.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || chat.sending)
-            .opacity(chat.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || chat.sending ? 0.4 : 1)
-            .accessibilityLabel("Send")
-        }
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .background(.bar)
-    }
-}
-
-/// A plain rounded rectangle with theme colours. The speaker is named in text, not only by colour or side.
-struct AIBubble: View {
-    @Environment(\.theme) private var t
-    let message: AIMessage
-
-    private var mine: Bool { message.role == .user }
-
-    var body: some View {
-        HStack {
-            if mine { Spacer(minLength: 40) }
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    Text(mine ? "You" : "Alchemy").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(t.ink3)
-                    if message.isDemo { Tag(style: .experimental, text: "Demo") }
-                    if mine && message.redactedCount > 0 {
-                        Text("\(message.redactedCount) item\(message.redactedCount == 1 ? "" : "s") redacted").font(.system(size: 11.5)).foregroundStyle(t.ink3)
+            if chat.sending { AwaitedReply(provider: ai.defaultProvider.displayName) }
+            if chat.canRetry, let error = chat.errorText {
+                Slab {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Notice(.problem, "Could not get a reply", detail: error)
+                        HStack(spacing: 10) {
+                            Button("Try again") { chat.retry(snapshot: snapshot) }.buttonStyle(SmallButtonStyle(tone: .strong))
+                            settingsButton
+                        }
                     }
+                    .padding(.vertical, 4)
                 }
-                Text(message.content).font(.system(size: 15)).foregroundStyle(t.ink).textSelection(.enabled)
+                .padding(.trailing, 36)
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(mine ? t.soft : t.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(t.cardBorder ?? t.ink.opacity(0.08), lineWidth: 1))
-            if !mine { Spacer(minLength: 40) }
         }
-        .accessibilityElement(children: .combine)
+        .padding(.top, 6)
+    }
+
+    /// The message that `lastReply` describes: only the newest real reply.
+    private var answered: AIMessage? {
+        guard !chat.sending, let last = chat.messages.last, last.role == .assistant, !last.isDemo else { return nil }
+        return last
+    }
+
+    private func source(_ reply: AIReply) -> some View {
+        Text("\(reply.provider.displayName) · \(reply.model) · \(Int((reply.latency * 1000).rounded())) ms")
+            .typeStyle(.note).foregroundStyle(t.ink2).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var settingsButton: some View {
+        NavigationLink("AI settings") { AISettingsView() }.buttonStyle(SmallButtonStyle())
+    }
+
+    // MARK: Composer
+
+    @ViewBuilder private var composer: some View {
+        if let error = chat.errorText, !chat.canRetry { unsent(error) }
+        if talking {
+            Text(ai.whoAnswers.joined(separator: " · ")).typeStyle(.note).foregroundStyle(t.ink2)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        ChatComposer(chat: chat, snapshot: snapshot)
+    }
+
+    /// The question never left the composer, so the reason stands right above it.
+    private func unsent(_ error: String) -> some View {
+        Slab {
+            VStack(alignment: .leading, spacing: 12) {
+                Notice(.problem, "Not sent", detail: error)
+                if chat.includeContext, snapshot == nil {
+                    Button("Turn off device context") { chat.includeContext = false; chat.errorText = nil }.buttonStyle(SmallButtonStyle())
+                } else {
+                    settingsButton
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .background { RoundedRectangle(cornerRadius: t.listCorner, style: .continuous).fill(t.bg) }
+        .padding(.bottom, 4)
+    }
+
+    // MARK: Following along
+
+    /// Puts the newest question at the top of the page, with its answer below it. A long question gives way to the answer.
+    private func reveal(_ proxy: ScrollViewProxy) {
+        guard let last = chat.messages.last, let question = chat.messages.last(where: { $0.role == .user }) else { return }
+        let target = last.role == .assistant && question.content.count > 280 ? last.id : question.id
+        withAnimation(still ? nil : Motion.settle) { proxy.scrollTo(target, anchor: .top) }
+    }
+
+    private func announce(_ old: Moment, _ new: Moment) {
+        var news: String?
+        if let error = new.error, error != old.error { news = "No reply. " + error }
+        else if new.count > old.count, chat.messages.last?.role == .assistant { news = "Alchemy replied." }
+        if let news { AccessibilityNotification.Announcement(news).post() }
+    }
+
+    // MARK: Screenshots
+
+    private func preview() async {
+        guard !talking else { return }
+        if AssayPreviewArguments.state("alchemy-live") {
+            ai.demoMode = false
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        if AssayPreviewArguments.state("alchemy-ask") { chat.useStarter(AIPrompts.starters[0], snapshot: snapshot) }
+        if AssayPreviewArguments.state("alchemy-setup") { chat.includeContext = true; settingUp = true }
+        if AssayPreviewArguments.state("alchemy-consent") {
+            let sample = AIMessage(role: .user, content: "Demo question: my clock is stuck at 9:41. The serial number is F2LXK0ABCD12. Is that a fault?")
+            chat.pending = AIPendingSend(provider: .openAI, model: ai.settings.model(for: .openAI, task: .chat), baseURL: ai.settings.baseURL(for: .openAI),
+                                         outgoing: AIRedactor.prepare(system: AIPrompts.chatSystem, messages: [sample]), withContext: false)
+        }
     }
 }

@@ -1,18 +1,8 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Routes
-
-enum NetRoute: Hashable {
-    case device(String)
-    case manual
-}
-
-// MARK: - Root
-
-/// Local network inventory. Place it inside a NavigationStack; it registers its own destinations.
+/// What is on this network, as far as it says so itself. Owns the browser, the tests and the consent for the screens it opens.
 struct NetworkRootView: View {
-    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
     @Environment(\.scenePhase) private var scenePhase
 
@@ -21,403 +11,382 @@ struct NetworkRootView: View {
     @State private var probes = NetProbeStore()
     @State private var showScope = false
     @State private var confirmReset = false
+    @State private var typing = false
+
+    private var demoLaunch: Bool { AssayPreviewArguments.has("-uiDemo") }
+    private var looking: Bool { bonjour.isBrowsing || bonjour.paused }
 
     var body: some View {
-        List {
-            statusSection
-            devicesSection
-            toolsSection
-            demoSection
-            scopeSection
-            Section {
-                Text("Honest limits: iOS gives apps no ARP table, no ping or ICMP and no raw sockets. This is Bonjour browsing, a TCP connect and TLS inspection. It is not an Nmap equivalent, and it only sees devices that advertise themselves.")
-                    .font(.system(size: 12.5)).foregroundStyle(t.ink3)
-            }.rowCard()
-        }
-        .themedList()
-        .navigationTitle("Local network")
-        .onAppear { if AssayPreviewArguments.values.contains("-uiDemo") { bonjour.setDemo(true) } }
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: NetRoute.self) { route in
-            switch route {
-            case .device(let name): NetDeviceView(deviceName: name, bonjour: bonjour, probes: probes)
-            case .manual: NetManualView(probes: probes, scopeAccepted: scope.accepted)
+        // CI photographs a device by opening straight on it. Nothing else takes this path.
+        if AssayPreviewArguments.state("network-speaker") { preview("Demo · Kitchen speaker") }
+        else if AssayPreviewArguments.state("network-lost") { preview("Demo · Hallway camera") }
+        else if AssayPreviewArguments.state("network-expired") { preview("Demo · File server") }
+        else { page }
+    }
+
+    private func preview(_ name: String) -> some View {
+        NetDeviceView(deviceName: name, bonjour: bonjour, probes: probes, testsAtOnce: true).onAppear { bonjour.setDemo(true) }
+    }
+
+    private var page: some View {
+        let devices = bonjour.devices
+        let real = devices.filter { !$0.isDemo }, samples = devices.filter(\.isDemo)
+        return Page("Local network", second: fact(real), hue: .mint, art: .network) {
+            VStack(alignment: .leading, spacing: Metrics.gap) {
+                status(empty: real.isEmpty)
+                groups(real)
+                if !real.isEmpty { NoteText("Assay looks up a device’s address when you open it, not before.") }
             }
+            if !samples.isEmpty {
+                VStack(alignment: .leading, spacing: Metrics.gap) {
+                    HStack(spacing: 8) { SectionTitle("Sample devices"); DemoStamp() }
+                    groups(samples)
+                }
+            }
+            NetAddressEntry(probes: probes, accepted: scope.accepted, typing: $typing)
+            access
+            NoteText("iOS gives apps no ARP table, no ping or ICMP and no raw sockets. This is Bonjour browsing, a TCP connect and TLS inspection. It is not an Nmap equivalent, and it only sees devices that advertise themselves.")
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: NetReport.text(devices: bonjour.devices, probes: probes, demo: bonjour.demoEnabled)) {
+                ShareLink(item: NetReport.text(devices: devices, probes: probes, demo: bonjour.demoEnabled)) {
                     Label("Share report", systemImage: "square.and.arrow.up")
                 }
-                .disabled(bonjour.devices.isEmpty)
+                .disabled(devices.isEmpty)
             }
         }
-        .safeAreaInset(edge: .bottom) { primaryAction }
-        .sheet(isPresented: $showScope) { NetScopeSheet(scope: scope, isPresented: $showScope) }
+        .pinned { if !typing { action } }
+        .sheet(isPresented: $showScope) { NetScopeSheet(scope: scope, isPresented: $showScope).environment(\.theme, t) }
         .confirmationDialog("Reset the scope confirmation?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset and stop browsing", role: .destructive) {
                 bonjour.stop()
+                // Opening a listed device looks up its address, so the list can't outlive the permission to do that.
+                bonjour.clearResults()
                 scope.reset()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You will be asked to confirm again before Assay looks at a network.")
+            Text("The list is cleared. You will be asked to confirm again before Assay looks at a network.")
         }
         .onAppear {
+            if demoLaunch { bonjour.setDemo(true) }
             bonjour.screenAppeared()
-            if !scope.accepted && !AssayPreviewArguments.values.contains("-uiDemo") { showScope = true }
+            if !scope.accepted, !demoLaunch || AssayPreviewArguments.state("network-scope") { showScope = true }
         }
         .onDisappear { bonjour.screenDisappeared() }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { bonjour.stop() }
+            if phase != .active { bonjour.pause() } else if scope.accepted { bonjour.resume() }
         }
     }
 
-    // MARK: Sections
+    // MARK: What was found
 
-    private var statusSection: some View {
-        Section {
-            HStack(spacing: 12) {
-                IconTile(symbol: "wifi", hue: .sky)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Local Network access").foregroundStyle(t.ink)
-                    Text(permissionText).font(.system(size: 13)).foregroundStyle(t.ink2)
-                }
-                Spacer(minLength: 8)
-                permissionTag
-            }
-            if bonjour.permission == .denied {
-                Button {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                } label: { Label("Open Settings", systemImage: "gearshape") }
-            }
-            if let e = bonjour.lastError, bonjour.permission != .denied {
-                Label(e, systemImage: "exclamationmark.triangle").font(.system(size: 13)).foregroundStyle(t.ink2)
-            }
-        } header: { Text("Permission") } footer: {
-            Text("iOS asks once for Local Network access so Assay can find devices that advertise over Bonjour, such as printers, speakers and web interfaces. Assay does not use it for anything else. iOS has no way to read the setting, so this status is inferred from whether browsing works.")
-        }.rowCard()
+    private func fact(_ real: [NetDevice]) -> String {
+        guard !real.isEmpty else {
+            if bonjour.permission == .denied { return "iOS is keeping Assay out." }
+            if looking { return "Listening for devices." }
+            return bonjour.startedAt == nil ? "Assay hasn’t looked yet." : "No devices answered."
+        }
+        let services = real.reduce(0) { $0 + $1.count }
+        return "\(real.count) device\(real.count == 1 ? "" : "s"), \(services) service\(services == 1 ? "" : "s")."
     }
 
-    private var permissionText: String {
-        switch bonjour.permission {
-        case .notChecked: return "Not checked. Start browsing to find out."
-        case .checking: return "Waiting for iOS to answer."
-        case .allowedInferred: return "Browsing works, so access is on."
-        case .denied: return "Off. Turn on Local Network for Assay in Settings."
+    @ViewBuilder private func status(empty: Bool) -> some View {
+        if empty { plate } else if looking { Slab { WorkingRow("Listening for more") } }
+        if !empty, bonjour.permission == .denied {
+            Slab { Notice(.problem, "Local Network is off", detail: "This list is from before. Turn on Local Network for Assay in Settings to look again.") }
+        }
+        if let error = bonjour.lastError, bonjour.permission != .denied, bonjour.wifiUp != false { Slab { Notice(.caution, "The look was held up", detail: error) } }
+        if !bonjour.failedTypes.isEmpty, bonjour.failedTypes.count < NetServiceKind.all.count {
+            let names = bonjour.failedTypes.map { NetServiceKind.title(for: $0) }.joined(separator: ", ")
+            Slab { Notice(.caution, "Some kinds weren’t searched", detail: "iOS refused \(names). The other \(NetServiceKind.all.count - bonjour.failedTypes.count) kinds were searched.") }
+        }
+    }
+
+    /// Each empty state has its own cause and its own way out.
+    @ViewBuilder private var plate: some View {
+        if !scope.accepted {
+            EmptyPlate("Not looked yet", detail: "First read what Assay contacts, and confirm that you may inspect this network.")
+        } else if bonjour.permission == .denied {
+            EmptyPlate("Local Network is off", detail: "Turn on Local Network for Assay in Settings, then come back. Assay looks again by itself.") {
+                Button("Look again") { bonjour.start() }.buttonStyle(SmallButtonStyle())
+            }
+        } else if bonjour.wifiUp == false, bonjour.startedAt != nil {
+            EmptyPlate("Not on Wi-Fi", detail: "Join the Wi-Fi network your devices are on\(looking ? ". Assay is still listening." : ", then look again.")")
+        } else if looking {
+            Slab(note: "Devices appear here as they announce themselves. If iOS asks for Local Network access, Assay needs it to hear them.") {
+                WorkingRow("Listening for \(NetServiceKind.all.count) kinds of service")
+            }
+        } else if bonjour.startedAt == nil {
+            EmptyPlate("Not looked yet", detail: "Assay listens for printers, speakers, hubs and web pages that announce themselves. iOS asks for Local Network access the first time.")
+        } else {
+            EmptyPlate("Nothing answered", detail: "No device announced itself. It may be asleep, the network may keep devices apart, or Local Network may be off for Assay in Settings.")
+        }
+    }
+
+    private func groups(_ devices: [NetDevice]) -> some View {
+        ForEach(NetPurpose.allCases) { purpose in
+            let members = devices.filter { $0.purpose == purpose }
+            if !members.isEmpty { NetDeviceGroup(purpose: purpose, devices: members, bonjour: bonjour, probes: probes) }
+        }
+    }
+
+    // MARK: The one thing to do next
+
+    @ViewBuilder private var action: some View {
+        if !scope.accepted {
+            Button("Review and confirm") { showScope = true }.buttonStyle(PrimaryButtonStyle())
+        } else if bonjour.permission == .denied {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+        } else if looking {
+            Button("Stop looking") { bonjour.stop() }.buttonStyle(SecondaryButtonStyle())
+        } else {
+            Button(bonjour.startedAt == nil ? "Look for devices" : "Look again") { bonjour.start() }.buttonStyle(PrimaryButtonStyle())
+        }
+    }
+
+    // MARK: Access
+
+    private var access: some View {
+        Slab("Access", note: "Assay only looks at networks you own or are allowed to test. No port scanning, no credential guessing, no exploit attempts.") {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text("Local Network").typeStyle(.body).foregroundStyle(t.ink)
+                    Spacer(minLength: 8)
+                    permissionTag
+                }
+                Text("iOS has no way to read the setting, so this status is inferred from whether browsing works. Assay uses it only for this screen.")
+                    .typeStyle(.sub).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            if scope.accepted {
+                RowAction("You may inspect this network", detail: "Confirmed by you, once for the app", verb: "Reset", role: .destructive) { confirmReset = true }
+            }
+            Toggle(isOn: Binding(get: { bonjour.demoEnabled }, set: { bonjour.setDemo($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sample devices").typeStyle(.body)
+                    Text("Six made-up devices, one with an expired certificate and one with a weak key. Nothing is sent for them.").typeStyle(.sub).foregroundStyle(t.ink2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
     @ViewBuilder private var permissionTag: some View {
         switch bonjour.permission {
-        case .notChecked: Tag(style: .unknown)
-        case .checking: Tag(style: .neutral, text: "Checking")
-        case .allowedInferred: Tag(style: .inferred(nil))
-        case .denied: Tag(style: .caution, text: "Denied")
+        case .notChecked: Tag(style: .unknown, text: "Not checked")
+        case .checking: Tag(style: .unknown, text: "Not known yet")
+        case .allowedInferred: Tag(style: .inferred(nil), text: "On, inferred")
+        case .denied: Tag(style: .caution, text: "Off")
         }
-    }
-
-    private var devicesSection: some View {
-        Section {
-            let devices = bonjour.devices
-            if devices.isEmpty {
-                if bonjour.isBrowsing {
-                    HStack(spacing: 10) { ProgressView(); Text("Looking for services").foregroundStyle(t.ink2) }
-                } else if !scope.accepted {
-                    Label("Confirm the scope to start browsing.", systemImage: "hand.raised").foregroundStyle(t.ink2)
-                } else if bonjour.permission == .denied {
-                    Label("Nothing to show while Local Network is off.", systemImage: "wifi.slash").foregroundStyle(t.ink2)
-                } else {
-                    Label("Nothing found yet. Start browsing, or turn on Demo to preview the screens.", systemImage: "questionmark.circle").foregroundStyle(t.ink2)
-                }
-            } else {
-                ForEach(devices) { d in
-                    NavigationLink(value: NetRoute.device(d.name)) { NetDeviceRow(device: d) }
-                }
-            }
-        } header: {
-            HStack {
-                Text("Devices")
-                Spacer()
-                if bonjour.isBrowsing && !bonjour.devices.isEmpty { ProgressView().controlSize(.small) }
-            }
-        } footer: {
-            Text("Grouped by service name. Addresses are only looked up when you open a device.")
-        }.rowCard()
-    }
-
-    private var toolsSection: some View {
-        Section("Test an address") {
-            NavigationLink(value: NetRoute.manual) {
-                Label("Type an address", systemImage: "keyboard")
-            }
-        }.rowCard()
-    }
-
-    private var demoSection: some View {
-        Section {
-            Toggle(isOn: Binding(get: { bonjour.demoEnabled }, set: { bonjour.setDemo($0) })) {
-                HStack(spacing: 8) { Text("Demo services"); Tag(style: .neutral, text: "Demo") }
-            }
-        } footer: {
-            Text("Adds six simulated services, including one expired certificate and one weak key, so the screens can be previewed. They are not real devices and no network traffic is sent for them.")
-        }.rowCard()
-    }
-
-    private var scopeSection: some View {
-        Section {
-            LabeledContent("Scope confirmed", value: scope.accepted ? "Yes" : "No")
-            if scope.accepted {
-                Button("Reset", role: .destructive) { confirmReset = true }
-            } else {
-                Button("Review and confirm") { showScope = true }
-            }
-        } header: { Text("Scope") } footer: {
-            Text("Assay only looks at networks you own or are allowed to test. No port scanning, no credential guessing, no exploit attempts.")
-        }.rowCard()
-    }
-
-    // MARK: Pinned action
-
-    private var primaryAction: some View {
-        Button {
-            if !scope.accepted { showScope = true; return }
-            if bonjour.isBrowsing {
-                bonjour.stop()
-            } else {
-                bonjour.start()
-            }
-        } label: {
-            Text(!scope.accepted ? "Review scope" : (bonjour.isBrowsing ? "Stop browsing" : "Start browsing"))
-        }
-        .buttonStyle(PrimaryButtonStyle())
-        .padding(.horizontal, 20).padding(.vertical, 10)
-        .background(.bar)
     }
 }
 
-// MARK: - Device row
-
-struct NetDeviceRow: View {
-    @Environment(\.theme) private var t
-    let device: NetDevice
-
-    var body: some View {
-        HStack(spacing: 12) {
-            IconTile(symbol: symbol, hue: device.isDemo ? .butter : .mint)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(device.name).foregroundStyle(t.ink).lineLimit(1)
-                    if device.isDemo { Tag(style: .neutral, text: "Demo") }
-                }
-                HStack(spacing: 6) {
-                    Text("\(device.count) service\(device.count == 1 ? "" : "s")")
-                    Text("·")
-                    Text("last seen ") + Text(device.lastSeen, format: .relative(presentation: .numeric))
-                }
-                .font(.system(size: 13)).foregroundStyle(t.ink2)
-                if !device.isPresent {
-                    Text("No longer advertised").font(.system(size: 12.5)).foregroundStyle(t.ink3)
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var symbol: String {
-        let types = device.services.map(\.type)
-        if types.contains(where: { $0 == "_ipp._tcp" || $0 == "_printer._tcp" }) { return "printer" }
-        if types.contains(where: { $0 == "_airplay._tcp" || $0 == "_raop._tcp" || $0 == "_googlecast._tcp" || $0 == "_spotify-connect._tcp" }) { return "hifispeaker" }
-        if types.contains("_hap._tcp") { return "homekit" }
-        if types.contains("_smb._tcp") { return "externaldrive" }
-        if types.contains("_ssh._tcp") { return "terminal" }
-        if types.contains(where: { $0 == "_http._tcp" || $0 == "_https._tcp" }) { return "globe" }
-        return "dot.radiowaves.left.and.right"
-    }
-}
-
-// MARK: - Device detail
+// MARK: - A device
 
 struct NetDeviceView: View {
     @Environment(\.theme) private var t
     let deviceName: String
-    let bonjour: NetBonjourService
-    let probes: NetProbeStore
+    let bonjour: NetBonjourService, probes: NetProbeStore
+    var testsAtOnce = false
+    @State private var chosen: String?
 
     var body: some View {
-        List {
-            if let device = bonjour.device(named: deviceName) {
-                Section {
-                    LabeledContent("Services", value: "\(device.count)")
-                    LabeledContent("Last seen") { Text(device.lastSeen, format: .relative(presentation: .numeric)) }
-                    if device.isDemo {
-                        HStack { Text("Source").foregroundStyle(t.ink); Spacer(); Tag(style: .neutral, text: "Demo") }
+        if let device = bonjour.device(named: deviceName) {
+            Page(device.shownName, second: second(device), hue: device.purpose.hue) {
+                let service = current(device)
+                announced(device, current: service)
+                if let service { tests(service) }
+                NoteText("TCP connect time and TLS inspection only. No ping, no ARP, no port scan.")
+            }
+            .onAppear {
+                bonjour.screenAppeared()
+                bonjour.resolveAll(inDevice: deviceName)
+            }
+            .onDisappear { bonjour.screenDisappeared() }
+            .task { if testsAtOnce { await runSamples(device) } }
+        } else {
+            Page(deviceName) {
+                EmptyPlate("This device is no longer in the list.", detail: "Go back and look again. It returns when it next announces itself.")
+            }
+        }
+    }
+
+    private func second(_ device: NetDevice) -> String {
+        if device.isDemo { return "Simulated sample. Not a real device." }
+        if !device.isPresent { return "No longer advertised, last seen \(device.lastSeen.ago)." }
+        return "\(device.count) service\(device.count == 1 ? "" : "s"), last seen \(device.lastSeen.ago)."
+    }
+
+    private func current(_ device: NetDevice) -> NetFoundService? {
+        device.services.first { $0.id == chosen } ?? device.services.first { $0.hostPortKey != nil } ?? device.services.first
+    }
+
+    // MARK: What it says about itself
+
+    private func announced(_ device: NetDevice, current: NetFoundService?) -> some View {
+        Slab("What it announced", note: device.count > 1 ? "Choose the service to test." : nil, demo: device.isDemo) {
+            if let guess = device.purpose.guess {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(guess).typeStyle(.body).foregroundStyle(t.ink)
+                        Text("Worked out from its services").typeStyle(.sub).foregroundStyle(t.ink2)
                     }
-                } footer: {
-                    Text(device.isDemo ? "Simulated sample. Not a real device." : "Addresses below are looked up once, when this screen opens.")
-                }.rowCard()
-
-                ForEach(device.services) { s in
-                    NetServiceSection(service: s, bonjour: bonjour, probes: probes)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Tag(style: .inferred(nil))
                 }
-            } else {
-                Section {
-                    Label("This device is no longer in the list.", systemImage: "questionmark.circle").foregroundStyle(t.ink2)
-                }.rowCard()
+                .accessibilityElement(children: .combine)
             }
-            Section {
-                Text("TCP connect time and TLS inspection only. No ping, no ARP, no port scan.")
-                    .font(.system(size: 12.5)).foregroundStyle(t.ink3)
-            }.rowCard()
+            ForEach(device.services) { service in
+                if device.count > 1 {
+                    let selected = service.id == current?.id
+                    Button { chosen = service.id } label: {
+                        HStack(spacing: Metrics.gap) { NetServiceLabel(service: service); ChoiceMark(selected: selected) }
+                    }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                } else {
+                    NetServiceLabel(service: service)
+                }
+            }
+            DisclosureGroup { details(device) } label: { Text("Raw details").typeStyle(.body).foregroundStyle(t.ink) }
         }
-        .themedList()
-        .navigationTitle(deviceName)
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            bonjour.screenAppeared()
-            bonjour.resolveAll(inDevice: deviceName)
+    }
+
+    /// Facts that are the same for every service are said once.
+    private func details(_ device: NetDevice) -> some View {
+        let domains = Set(device.services.map(\.domain)).sorted(), interfaces = Set(device.services.map(\.interface)).sorted()
+        return VStack(alignment: .leading, spacing: 14) {
+            ValueRow("Domain", domains.joined(separator: ", "))
+            ValueRow("Interface", interfaces.joined(separator: ", "))
+            ValueRow("Last seen", device.lastSeen.ago)
+            ForEach(device.services) { service in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(service.type).typeStyle(.mono).foregroundStyle(t.ink).textSelection(.enabled)
+                    Text(service.txtKeys.isEmpty ? "TXT keys: none advertised" : "TXT keys: \(service.txtKeys.joined(separator: ", "))")
+                        .typeStyle(.sub).foregroundStyle(t.ink2).textSelection(.enabled)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .onDisappear { bonjour.screenDisappeared() }
-    }
-}
-
-struct NetServiceSection: View {
-    @Environment(\.theme) private var t
-    let service: NetFoundService
-    let bonjour: NetBonjourService
-    let probes: NetProbeStore
-
-    private var key: String? {
-        guard let h = service.host, let p = service.port else { return nil }
-        return NetProbeStore.key(host: h, port: p, demo: service.isDemo)
     }
 
-    private var tlsCapable: Bool {
-        (service.kind?.tlsCapable ?? false) || service.port == 443
-    }
+    // MARK: What can be done with it
 
-    var body: some View {
-        Section {
-            LabeledContent("Type", value: service.type)
-            LabeledContent("Domain", value: service.domain)
-            LabeledContent("Interface", value: service.interface)
-            LabeledContent("Last seen") { Text(service.lastSeen, format: .relative(presentation: .numeric)) }
-            addressRows
-            LabeledContent("TXT keys") {
-                Text(service.txtKeys.isEmpty ? "None advertised" : service.txtKeys.joined(separator: ", "))
-                    .multilineTextAlignment(.trailing)
-            }
-            if let host = service.host, let port = service.port, let key {
-                Button {
-                    Task { await probes.runLatency(host: host, port: port, source: .discovered, demo: service.demoLatency) }
-                } label: { Label("Test connect time", systemImage: "timer") }
-                .disabled(probes.isBusy || !service.isPresent && !service.isDemo)
-                NetLatencyRows(probes: probes, key: key)
-
-                if tlsCapable {
-                    Button {
-                        Task { await probes.runCert(host: host, port: port, source: .discovered, demo: service.demoCert) }
-                    } label: { Label("Check certificate", systemImage: "checkmark.seal") }
-                    .disabled(probes.isBusy || !service.isPresent && !service.isDemo)
-                    NetCertRows(probes: probes, key: key)
-                }
-                if probes.isBusy && !probes.isRunning(latencyFor: key) && !probes.isRunning(certFor: key) {
-                    Text("Another test is running. Assay runs one at a time.").font(.system(size: 12.5)).foregroundStyle(t.ink3)
-                }
-            }
-        } header: {
-            HStack(spacing: 8) {
-                Text(NetServiceKind.title(for: service.type))
-                if service.isDemo { Tag(style: .neutral, text: "Demo") }
-            }
-        }.rowCard()
-    }
-
-    @ViewBuilder private var addressRows: some View {
+    @ViewBuilder private func tests(_ service: NetFoundService) -> some View {
         switch service.resolve {
         case .idle:
-            LabeledContent("Address", value: "Not looked up yet")
+            Slab("Address") { RowAction("Not looked up yet", detail: "One connect to the service", verb: "Look up") { bonjour.retryResolve(id: service.id) } }
         case .resolving:
-            HStack(spacing: 10) { ProgressView(); Text("Looking up address").foregroundStyle(t.ink2) }
-        case .resolved:
-            LabeledContent("Host", value: service.host ?? "Not available")
-            LabeledContent("Port", value: service.port.map { String($0) } ?? "Not available")
+            Slab("Address") { WorkingRow("Looking up the address") }
         case .failed(let message):
-            Label(message, systemImage: "exclamationmark.triangle").font(.system(size: 13.5)).foregroundStyle(t.ink2)
-            Button("Try again") { bonjour.retryResolve(id: service.id) }
+            Slab("Address") {
+                Notice(.caution, "Address not found", detail: message)
+                RowAction("Look it up again", verb: "Try again") { bonjour.retryResolve(id: service.id) }
+            }
+        case .resolved:
+            if let host = service.host, let port = service.port {
+                Slab {
+                    ValueRow("Host", host, mono: true)
+                    ValueRow("Port", String(port), mono: true)
+                }
+                NetTests(target: target(service, host, port), probes: probes)
+            }
         }
+    }
+
+    private func target(_ service: NetFoundService, _ host: String, _ port: UInt16) -> NetTarget {
+        let gone = !service.isPresent && !service.isDemo
+        return NetTarget(host: host, port: port, source: .discovered, demo: service.isDemo, demoLatency: service.demoLatency, demoCert: service.demoCert,
+                         certificate: (service.kind?.tlsCapable ?? false) || port == 443,
+                         blocked: gone ? "This service is no longer advertised, last seen \(service.lastSeen.ago). They come back when it does." : nil)
+    }
+
+    private func runSamples(_ device: NetDevice) async {
+        guard let service = device.services.first(where: \.isDemo), let host = service.host, let port = service.port else { return }
+        await probes.runLatency(host: host, port: port, source: .discovered, demo: service.demoLatency)
+        if let cert = service.demoCert { await probes.runCert(host: host, port: port, source: .discovered, demo: cert) }
     }
 }
 
-// MARK: - Typed address
-
-struct NetManualView: View {
+private struct NetServiceLabel: View {
     @Environment(\.theme) private var t
-    let probes: NetProbeStore
-    let scopeAccepted: Bool
-    @State private var host = ""
-    @State private var portText = "443"
-
-    private var port: UInt16? {
-        guard let n = Int(portText.trimmingCharacters(in: .whitespaces)), (1...65535).contains(n) else { return nil }
-        return UInt16(n)
-    }
-    private var cleanHost: String { host.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var verdict: NetAddressPolicy.Verdict { NetAddressPolicy.check(host) }
-    private var key: String? { port.map { NetProbeStore.key(host: cleanHost, port: $0, demo: false) } }
-    private var canRun: Bool { scopeAccepted && verdict.allowed && port != nil && !probes.isBusy }
+    let service: NetFoundService
 
     var body: some View {
-        List {
-            Section {
-                TextField("192.168.1.20 or printer.local", text: $host)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled(true)
-                    .keyboardType(.URL)
-                TextField("Port", text: $portText).keyboardType(.numberPad)
-            } header: { Text("Address") } footer: {
-                if cleanHost.isEmpty {
-                    Text("Private addresses (10.x, 172.16–31.x, 192.168.x), link-local addresses and .local names only.")
-                } else if verdict.allowed {
-                    Text(verdict.reason)
-                } else {
-                    Text(verdict.reason).foregroundStyle(t.ink)
-                }
-            }.rowCard()
-
-            if !scopeAccepted {
-                Section {
-                    Label("Confirm “I’m allowed to inspect this network” on the Local network screen before testing.", systemImage: "hand.raised").foregroundStyle(t.ink2)
-                }.rowCard()
+        HStack(spacing: Metrics.gap) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(NetServiceKind.title(for: service.type)).typeStyle(.body).foregroundStyle(t.ink)
+                if !service.isPresent && !service.isDemo { Text("No longer advertised").typeStyle(.sub).foregroundStyle(t.ink2) }
             }
-
-            if let key, verdict.allowed {
-                Section("Connect time") {
-                    Button {
-                        if let p = port { Task { await probes.runLatency(host: cleanHost, port: p, source: .manual) } }
-                    } label: { Label("Test", systemImage: "timer") }.disabled(!canRun)
-                    NetLatencyRows(probes: probes, key: key)
-                }.rowCard()
-
-                Section("Certificate") {
-                    Button {
-                        if let p = port { Task { await probes.runCert(host: cleanHost, port: p, source: .manual) } }
-                    } label: { Label("Check certificate", systemImage: "checkmark.seal") }.disabled(!canRun)
-                    NetCertRows(probes: probes, key: key)
-                }.rowCard()
-            } else if !cleanHost.isEmpty {
-                Section {
-                    Label("Not tested: \(verdict.reason)", systemImage: "hand.raised").foregroundStyle(t.ink2)
-                }.rowCard()
-            }
-
-            Section {
-                Text("Assay refuses public addresses. It runs one test at a time, never sends credentials, and never scans ports.")
-                    .font(.system(size: 12.5)).foregroundStyle(t.ink3)
-            }.rowCard()
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            if !service.isDemo { Tag(style: .observed) }
         }
-        .themedList()
-        .navigationTitle("Type an address")
-        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - A typed address
+
+/// The field on the network page. It only checks what was typed; the tests are on the next screen, each behind its own button.
+private struct NetAddressEntry: View {
+    private enum Field { case host, port }
+    @Environment(\.theme) private var t
+    let probes: NetProbeStore, accepted: Bool
+    @Binding var typing: Bool
+    @State private var host = ""
+    @State private var portText = "443"
+    @FocusState private var focus: Field?
+
+    private var cleanHost: String { host.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var verdict: NetAddressPolicy.Verdict { NetAddressPolicy.check(host) }
+    private var port: UInt16? { UInt16(portText.trimmingCharacters(in: .whitespaces)).flatMap { $0 > 0 ? $0 : nil } }
+
+    var body: some View {
+        Slab("Type an address", note: "Assay refuses public addresses. It runs one test at a time, never sends credentials, and never scans ports.") {
+            FieldRow("Address", hint: hostHint) {
+                TextField("Address", text: $host, prompt: Text("192.168.1.20 or printer.local").foregroundStyle(t.ink2))
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    .focused($focus, equals: .host).submitLabel(.next).onSubmit { focus = .port }
+            }
+            FieldRow("Port", hint: port == nil ? "Enter a port from 1 to 65535." : nil) {
+                TextField("Port", text: $portText, prompt: Text("443").foregroundStyle(t.ink2))
+                    .keyboardType(.numberPad).monospacedDigit().focused($focus, equals: .port)
+            }
+            if !accepted {
+                Text("Confirm that you may inspect this network first, with the button below.").typeStyle(.sub).foregroundStyle(t.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let checked = verdict.host, let port {
+                NavigationLink { NetAddressView(host: checked, port: port, about: verdict.reason, probes: probes) } label: {
+                    RowLabel("Open the tests", detail: "Nothing is sent until you start one.", accessory: .chevron)
+                }
+            }
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focus = nil } }
+        }
+        .onChange(of: focus) { _, now in typing = now != nil }
+        .onAppear { if AssayPreviewArguments.state("network-typed") { host = "192.168.1.20" } }
+    }
+
+    /// While typing, the hint says what is accepted. The refusal waits until the person has finished.
+    private var hostHint: String {
+        if verdict.allowed { return verdict.reason }
+        if cleanHost.isEmpty || focus == .host { return "Private addresses (10.x, 172.16–31.x, 192.168.x), link-local addresses and .local names only." }
+        return verdict.reason
+    }
+}
+
+private struct NetAddressView: View {
+    let host: String, port: UInt16, about: String, probes: NetProbeStore
+    var body: some View {
+        Page(host, second: "Port \(String(port)). \(about)", hue: .mint) {
+            NetTests(target: NetTarget(host: host, port: port, source: .manual), probes: probes)
+            NoteText("The certificate check needs a service that speaks TLS on this port.")
+        }
     }
 }

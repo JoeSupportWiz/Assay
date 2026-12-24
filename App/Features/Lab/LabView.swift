@@ -38,7 +38,9 @@ struct LabView: View {
 
     private var check: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 10) {
+            let stacked = typeSize.isAccessibilitySize
+            let line = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 10))
+            line {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 8) {
                         Text("Device check").typeStyle(.headline).foregroundStyle(t.heroInk)
@@ -47,12 +49,12 @@ struct LabView: View {
                     checked.typeStyle(.note).foregroundStyle(t.heroInk2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                if !stacked { Spacer(minLength: 0) }
                 Button(model.checking ? "Checking" : "Run check") { Task { await model.runCheck() } }
                     .buttonStyle(SmallButtonStyle(tone: .onHero)).disabled(model.checking)
                     .accessibilityLabel(model.checking ? "Checking" : "Run device check").accessibilityHint("Reads only. Changes nothing.")
             }
-            .padding(16)
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
             if model.lastCheck != nil {
                 ForEach(model.findings) { finding in
                     Rectangle().fill(t.heroInk.opacity(0.14)).frame(height: 1).padding(.leading, 16)

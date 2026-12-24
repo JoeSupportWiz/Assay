@@ -24,7 +24,9 @@ struct HistoryView: View {
                 } else {
                     restore
                     ForEach(grouped, id: \.0) { day, items in
-                        Slab(day) { ForEach(items) { ReceiptRow($0) } }
+                        // One stamp for the day when all of it is practice.
+                        let practice = items.allSatisfy { $0.engine == .demo }
+                        Slab(day, demo: practice) { ForEach(items) { ReceiptRow($0, stamped: !practice) } }
                     }
                 }
                 ReceiptCalendarView(receipts: store.receipts, engine: model.engine.mode)
@@ -42,7 +44,7 @@ struct HistoryView: View {
         if store.storageIssue != nil { return "Paused." }
         let made = store.changeCount, stuck = store.needsYouCount
         if store.receipts.isEmpty { return "Nothing to undo." }
-        return "\(made) change\(made == 1 ? "" : "s") made. " + (stuck == 0 ? "All can be undone." : "\(stuck) can’t be undone.")
+        return "\(made.of("change")) made. " + (stuck == 0 ? "All can be undone." : "\(stuck)\u{00A0}can’t be undone.")
     }
 
     /// Offered only when every step back is known. Otherwise it says so instead of disappearing.
@@ -86,8 +88,8 @@ struct HistoryView: View {
 /// A receipt in a list: its outcome as a struck mark, then the same outcome in words.
 struct ReceiptRow: View {
     @Environment(\.theme) private var t
-    let receipt: Receipt
-    init(_ receipt: Receipt) { self.receipt = receipt }
+    let receipt: Receipt, stamped: Bool
+    init(_ receipt: Receipt, stamped: Bool = true) { self.receipt = receipt; self.stamped = stamped }
 
     var body: some View {
         NavigationLink(value: LabRoute.receipt(receipt.id)) {
@@ -99,7 +101,7 @@ struct ReceiptRow: View {
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                if receipt.engine == .demo { DemoStamp() }
+                if stamped, receipt.engine == .demo { DemoStamp() }
                 Chevron()
             }
             .accessibilityElement(children: .combine)

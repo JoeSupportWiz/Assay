@@ -1,236 +1,285 @@
 import SwiftUI
 
+enum GildRoute: Hashable { case tweak(String), preset(String) }
+
+/// The catalogue. Every setting is a picture of what it does to the screen, and the picture changes with its switch.
 struct GildView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var demo: Bool { model.engine.mode == .demo }
+    private var system: String { model.snapshot?.osVersion ?? "0" }
 
     var body: some View {
         @Bindable var ts = model.tweaks
-        List {
-            if ts.search.isEmpty && ts.category == nil {
-                Section("Presets") {
-                    NavigationLink(value: StudioRoute.presetFiles) { Label("Import or export a preset", systemImage: "doc.on.doc") }
-                    ForEach(Preset.all) { p in
-                        NavigationLink(value: StudioRoute.gild(.preset(p.id))) {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(p.title).font(.system(size: 16, weight: .medium)).foregroundStyle(t.ink)
-                                    Text(p.detail).font(.system(size: 13)).foregroundStyle(t.ink2).lineLimit(2)
-                                }
-                                Spacer(); Tag(style: p.tier.tag)
-                            }
-                        }
-                    }
-                }.rowCard()
-            }
-
-            Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        chip("All", symbol: nil, selected: ts.category == nil) { ts.category = nil }
-                        ForEach(Tweak.Category.allCases) { c in chip(c.rawValue, symbol: c.symbol, selected: ts.category == c) { ts.category = c } }
-                    }
-                }.listRowInsets(.init(top: 4, leading: 16, bottom: 4, trailing: 16))
-            }.listRowBackground(Color.clear)
-
-            let list = ts.filtered(osVersion: model.snapshot?.osVersion ?? "0")
-            Section {
-                ForEach(list) { tw in
-                    TweakRow(tweak: tw)
+        let list = ts.filtered(osVersion: system)
+        Page("Gild", second: second, hue: .lilac, art: .gild) {
+            VStack(alignment: .leading, spacing: Metrics.gap) {
+                SearchField("Search settings", text: $ts.search)
+                ChipRow {
+                    chip("All", nil)
+                    ForEach(Tweak.Category.allCases) { chip($0.rawValue, $0) }
                 }
-                if list.isEmpty { Text("No tweaks match.").foregroundStyle(t.ink2) }
-            } header: { Text("\(list.count) tweak\(list.count == 1 ? "" : "s") · checked for iOS \(model.snapshot?.osVersion ?? "—")") }
-            footer: {
-                if !model.engine.canRead { Text("This engine can't read your device yet, so current states are unknown. You can still stage changes and review them.") }
-                else { Text("Switches stage a change. Nothing is applied until you review.") }
-            }.rowCard()
+                rule
+            }
+            if ts.search.isEmpty, ts.category == nil { presets }
+            if list.isEmpty { nothing } else {
+                ForEach(Tier.allCases, id: \.self) { tier in
+                    let group = list.filter { $0.tier == tier }
+                    if !group.isEmpty { section(tier, group) }
+                }
+            }
         }
-        .themedList()
-        .searchable(text: $ts.search, prompt: "Search tweaks")
-        .navigationTitle("Gild")
-        .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) { ReviewBar() }
+        .reviewBar()
         .task { await model.tweaks.load(engine: model.engine) }
     }
 
-    private func chip(_ title: String, symbol: String?, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button { Haptics.selection(); action() } label: {
-            HStack(spacing: 5) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
-                Text(title).font(.system(size: 14, weight: .semibold))
+    private var second: String {
+        let all = TweakCatalog.all.count, on = TweakCatalog.all.filter { model.tweaks.isOn($0) }.count
+        guard model.engine.canRead else { return "\(all) settings. None can be read." }
+        guard model.tweaks.loaded else { return "\(all) settings." }
+        return demo ? "\(on) of \(all) settings are on, on the sample device." : "\(on) of \(all) settings are on."
+    }
+
+    /// What a switch does here, and what Assay can't know.
+    private var rule: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if demo { DemoStamp() }
+            NoteText(model.engine.canRead
+                ? "Checked for iOS \(system). Switches stage a change. Nothing is applied until you review."
+                : "This engine can’t read your device yet, so current states are unknown. You can still stage changes and review them.")
+        }
+    }
+
+    private func chip(_ title: String, _ category: Tweak.Category?) -> some View {
+        Button(title) { Haptics.selection(); withAnimation(Motion.settle) { model.tweaks.category = category } }
+            .buttonStyle(ChipStyle(selected: model.tweaks.category == category))
+    }
+
+    // MARK: Presets
+
+    private var presets: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                SectionTitle("Presets")
+                Spacer()
+                NavigationLink("Import or export", value: StudioRoute.presetFiles).buttonStyle(SmallButtonStyle())
             }
-            .foregroundStyle(selected ? t.onPrimary : t.ink)
-            .padding(.horizontal, 12).frame(height: 34)
-            .background(selected ? t.primary : AnyShapeStyle(t.card), in: Capsule())
-        }.buttonStyle(.plain)
+            ScrollView(.horizontal) {
+                HStack(spacing: Metrics.gap) {
+                    ForEach(Preset.all) { preset in
+                        NavigationLink(value: StudioRoute.gild(.preset(preset.id))) { card(preset) }.buttonStyle(CardButtonStyle())
+                    }
+                }
+                .padding(.horizontal, Metrics.margin)
+            }
+            .scrollIndicators(.hidden).padding(.horizontal, -Metrics.margin)
+        }
+    }
+
+    private func card(_ preset: Preset) -> some View {
+        HStack(spacing: 14) {
+            PictureHand(tweaks: preset.tweaks)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(preset.title).typeStyle(.headline).foregroundStyle(t.ink)
+                Tag(style: preset.tier.tag, text: "\(preset.tweaks.count.of("setting")), \(preset.tier.title.lowercased())", colour: t.ink2)
+            }
+            .fixedSize()
+        }
+        .padding(12).padding(.trailing, 8).slabSurface()
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Settings
+
+    private func section(_ tier: Tier, _ tweaks: [Tweak]) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 9) { RiskMark(tier, base: 17); SectionTitle(tier.title) }
+                NoteText(tier.explanation)
+            }
+            let columns = typeSize >= .xxLarge ? 1 : 2
+            VStack(spacing: Metrics.gap) {
+                ForEach(Array(stride(from: 0, to: tweaks.count, by: columns)), id: \.self) { start in
+                    // Tiles side by side are as tall as the taller of the two.
+                    HStack(alignment: .top, spacing: Metrics.gap) {
+                        ForEach(tweaks[start..<min(start + columns, tweaks.count)]) { SettingTile(tweak: $0) }
+                        if columns == 2, start + 1 == tweaks.count { Color.clear.frame(maxWidth: .infinity, maxHeight: 0) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private var nothing: some View {
+        let ts = model.tweaks
+        let elsewhere = ts.category == nil ? 0 : TweakCatalog.all.filter { tweak in
+            (tweak.title + " " + tweak.detail + " " + tweak.target.key).localizedCaseInsensitiveContains(ts.search)
+        }.count
+        return EmptyPlate("No match.", detail: elsewhere == 0 ? "No setting has “\(ts.search)” in its name, description or key."
+                          : "Nothing under \(ts.category?.rawValue ?? "All") matches “\(ts.search)”, but \(elsewhere) in the whole catalogue \(elsewhere == 1 ? "does" : "do").") {
+            if elsewhere > 0 { Button("Search everything") { withAnimation(Motion.settle) { ts.category = nil } }.buttonStyle(SmallButtonStyle()) }
+        }
     }
 }
 
-enum GildRoute: Hashable { case tweak(String), preset(String) }
+/// The first few settings of a preset, held like a hand of cards.
+struct PictureHand: View {
+    @Environment(\.theme) private var t
+    let tweaks: [Tweak]
+    var body: some View {
+        HStack(spacing: -46) {
+            ForEach(Array(tweaks.prefix(3).enumerated()), id: \.element.id) { index, tweak in
+                SettingPicture(tweak, on: true, value: tweak.onValue)
+                    .padding(2).background(t.card, in: RoundedRectangle(cornerRadius: 13 * t.picture(tweak.tier).corner, style: .continuous))
+                    .zIndex(Double(index))
+            }
+        }
+    }
+}
 
-struct TweakRow: View {
+/// One setting: its picture and name open it, its switch stages a change. A staged tile turns to the colour of unfinished work.
+struct SettingTile: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var t
+    let tweak: Tweak
+
+    private var ts: TweakState { model.tweaks }
+    private var staged: Bool { ts.staged[tweak.id] != nil }
+    private var support: Tweak.Availability { tweak.availability(osVersion: model.snapshot?.osVersion ?? "0") }
+    private var ink: Color { staged ? t.accentInk : t.ink }
+    private var ink2: Color { staged ? t.accentInk.opacity(0.8) : t.ink2 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NavigationLink(value: StudioRoute.gild(.tweak(tweak.id))) {
+                VStack(alignment: .leading, spacing: 10) {
+                    SettingPicture(tweak, on: ts.effectiveOn(tweak), value: ts.effectiveValue(tweak), read: known, scale: nil)
+                        .opacity(support.isSupported ? 1 : 0.45)
+                    Text(tweak.title).typeStyle(.sub).fontWeight(.semibold).foregroundStyle(ink)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(CardButtonStyle())
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Text(state).typeStyle(.note).fontWeight(staged ? .semibold : nil).foregroundStyle(ink2)
+                    .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
+                Spacer(minLength: 0)
+                if tweak.isToggle { SettingSwitch(tweak: tweak).disabled(!support.isSupported) } else { Chevron() }
+            }
+            .frame(minHeight: 32)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(StagedSurface(staged: staged))
+        .animation(Motion.settle, value: ts.staged[tweak.id])
+    }
+
+    /// True once the value is staged, or was read, or is about to be.
+    private var known: Bool { staged || model.engine.canRead }
+    private var state: String {
+        if let reason = support.reason { return reason }
+        if staged { return tweak.isToggle ? (ts.effectiveOn(tweak) ? "Staged on" : "Staged off") : "Staged: \(tweak.words(ts.effectiveValue(tweak)))" }
+        if !model.engine.canRead { return "Not read" }
+        return ts.loaded ? tweak.words(ts.current[tweak.id]) : ""
+    }
+}
+
+private struct StagedSurface: ViewModifier {
+    let staged: Bool
+    func body(content: Content) -> some View { if staged { content.accentSurface() } else { content.slabSurface() } }
+}
+
+/// A switch always claims a position. Where nothing could be read, this is a menu that names what it will do instead.
+struct SettingSwitch: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
     let tweak: Tweak
 
     var body: some View {
-        let ts = model.tweaks
-        let avail = tweak.availability(osVersion: model.snapshot?.osVersion ?? "0")
-        let staged = ts.staged[tweak.id] != nil
-        HStack(spacing: 10) {
-            NavigationLink(value: StudioRoute.gild(.tweak(tweak.id))) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tweak.title).font(.system(size: 16, weight: .medium)).foregroundStyle(avail.isSupported ? t.ink : t.ink3)
-                    HStack(spacing: 6) {
-                        Tag(style: tweak.tier.tag)
-                        if let r = avail.reason { Tag(style: .unknown, text: r) }
-                        else if staged { Tag(style: .neutral, text: "Staged") }
-                        else if ts.isOn(tweak) { Tag(style: .neutral, text: "On") }
-                    }
+        let ts = model.tweaks, staged = ts.staged[tweak.id] != nil
+        if model.engine.canRead {
+            Toggle(tweak.title, isOn: Binding(get: { ts.effectiveOn(tweak) }, set: { ts.toggle(tweak, on: $0); Haptics.selection() })).bareSwitch()
+        } else {
+            Menu {
+                Button("Turn on") { ts.toggle(tweak, on: true) }
+                Button("Turn off") { ts.toggle(tweak, on: false) }
+                if staged { Button("Leave as it is") { ts.staged.removeValue(forKey: tweak.id) } }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(staged ? "Change" : "Set").typeStyle(.sub).fontWeight(.semibold)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                 }
+                .foregroundStyle(staged ? t.accentInk : t.ink)
+                .padding(.horizontal, 12).frame(minHeight: 32)
+                .background { t.pill.fill((staged ? t.accentInk : t.ink).opacity(0.1)) }
+                .padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)
             }
-            Spacer(minLength: 4)
-            if tweak.isToggle {
-                Toggle("", isOn: Binding(get: { ts.effectiveOn(tweak) }, set: { ts.toggle(tweak, on: $0); Haptics.selection() }))
-                    .labelsHidden().disabled(!avail.isSupported)
-            }
+            .accessibilityLabel("Set \(tweak.title)")
         }
-        .opacity(avail.isSupported ? 1 : 0.6)
     }
 }
 
-/// "3 changes staged" bar that opens the fix sheet with the combined diff.
+extension Tweak {
+    /// A value the way this setting would say it. Nil means the key isn't there.
+    func words(_ value: PlistValue?) -> String {
+        guard let value else { return isToggle ? "Off" : "Not set" }
+        switch (kind, value) {
+        case (.toggle, _): return "On"
+        case (.number(_, _, _, let unit), .int(let n)): return "\(n) \(unit)"
+        case (_, .string(let text)): return text.isEmpty ? "Empty" : "“\(text)”"
+        default: return value.display
+        }
+    }
+}
+
+// MARK: - Staged changes
+
+/// Stays above the tab bar while anything is staged. Nothing has been applied yet, and it says how risky the riskiest change is.
 struct ReviewBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var asking = false
+
     var body: some View {
-        let ts = model.tweaks
-        if ts.stagedCount > 0 {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(ts.stagedCount) change\(ts.stagedCount == 1 ? "" : "s") staged").font(.system(size: 16, weight: .semibold))
-                    Text("Highest risk: \(ts.stagedTier.title)").font(.system(size: 12.5)).opacity(0.7)
-                }
-                Spacer()
-                Button("Discard") { withAnimation(Motion.settle) { ts.discard() } }.font(.system(size: 15, weight: .medium)).opacity(0.8)
-                Button { model.activePlan = ts.plan() } label: {
-                    Text("Review").font(.system(size: 15, weight: .semibold))
-                        .padding(.horizontal, 16).frame(height: 38)
-                        .background(t.onPrimary.opacity(0.18), in: Capsule())
-                }
+        let ts = model.tweaks, shape = RoundedRectangle(cornerRadius: min(t.cardRadius, 26), style: .continuous)
+        let line = typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 6))
+        line {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(ts.stagedCount) staged").typeStyle(.headline).foregroundStyle(t.heroInk).monospacedDigit()
+                Tag(style: ts.stagedTier.tag, text: "Highest: \(ts.stagedTier.title)", colour: t.heroInk2)
             }
-            .foregroundStyle(t.onPrimary)
-            .padding(.horizontal, 18).padding(.vertical, 12)
-            .background(t.primary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .padding(.horizontal, 16).padding(.bottom, 8)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .fixedSize().accessibilityElement(children: .combine).accessibilityLabel("\(ts.stagedCount.of("change")) staged. Highest risk: \(ts.stagedTier.title)")
+            if typeSize < .xxLarge { Spacer(minLength: 0) }
+            HStack(spacing: 4) {
+                Button("Discard") { if ts.stagedCount > 1 { asking = true } else { discard() } }
+                    .buttonStyle(CardButtonStyle()).typeStyle(.sub).foregroundStyle(t.heroInk)
+                    .padding(.horizontal, 10).frame(minHeight: 44).contentShape(Rectangle())
+                Button("Review") { model.activePlan = ts.plan() }.buttonStyle(SmallButtonStyle(tone: .onHero))
+            }
         }
+        .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { shape.fill(t.hero) }.overlay { shape.strokeBorder(t.heroEdge, lineWidth: 1).allowsHitTesting(false) }
+        .confirmationDialog("Discard \(ts.stagedCount) staged changes?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Discard changes", role: .destructive, action: discard)
+        } message: { Text("Nothing has been applied, so nothing needs undoing.") }
     }
+    private func discard() { withAnimation(Motion.settle) { model.tweaks.discard() } }
 }
 
-struct TweakDetailView: View {
+private struct ReviewBarInset: ViewModifier {
     @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var t
-    let id: String
-
-    var body: some View {
-        if let tw = TweakCatalog.tweak(id) {
-            let ts = model.tweaks
-            let avail = tw.availability(osVersion: model.snapshot?.osVersion ?? "0")
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(tw.title).font(.system(size: 22, weight: .bold)).foregroundStyle(t.ink)
-                        Text(tw.detail).foregroundStyle(t.ink2)
-                        HStack { Tag(style: tw.tier.tag); if tw.respring { Tag(style: .neutral, text: "Restarts SpringBoard") } }
-                    }
-                }.rowCard()
-
-                Section {
-                    switch tw.kind {
-                    case .toggle:
-                        Toggle("On", isOn: Binding(get: { ts.effectiveOn(tw) }, set: { ts.toggle(tw, on: $0) })).disabled(!avail.isSupported)
-                    case .number(let mn, let mx, let step, let unit):
-                        let v = ts.effectiveValue(tw)
-                        let n: Double = { if case .int(let i)? = v { return Double(i) }; if case .double(let d)? = v { return d }; return mn }()
-                        Toggle("On", isOn: Binding(get: { ts.effectiveOn(tw) }, set: { ts.toggle(tw, on: $0) })).disabled(!avail.isSupported)
-                        if ts.effectiveOn(tw) {
-                            Stepper(value: Binding(get: { n }, set: { ts.stage(tw, value: .int(Int($0))) }), in: mn...mx, step: step) {
-                                LabeledContent("Value") { Text("\(Int(n)) \(unit)").monospacedDigit() }
-                            }
-                        }
-                    case .text(let ph):
-                        let cur: String = { if case .string(let s)? = ts.effectiveValue(tw) { return s }; return "" }()
-                        TextField(ph, text: Binding(get: { cur }, set: { ts.stage(tw, value: $0.isEmpty ? nil : .string($0)) }))
-                    }
-                } header: { Text("Setting") } footer: {
-                    if let r = avail.reason { Text(r) } else { Text("This stages a change. You'll review it before anything is applied.") }
-                }.rowCard()
-
-                Section("Safety") {
-                    LabeledContent("Tier") { Tag(style: tw.tier.tag) }
-                    Text(tw.tier.explanation).font(.system(size: 14)).foregroundStyle(t.ink2)
-                    LabeledContent("Verified by") { Text(tw.verification).multilineTextAlignment(.trailing).font(.system(size: 14)) }
-                    LabeledContent("If it goes wrong") { Text(tw.recovery).multilineTextAlignment(.trailing).font(.system(size: 14)) }
-                    LabeledContent("Works on") { Text(range(tw)).font(.system(size: 14)) }
-                }.rowCard()
-
-                if model.expertMode {
-                    Section("Expert") {
-                        LabeledContent("Domain") { Text(tw.target.domain).font(.system(size: 12.5, design: .monospaced)).multilineTextAlignment(.trailing) }
-                        LabeledContent("Key") { Text(tw.target.key).font(.system(size: 12.5, design: .monospaced)).multilineTextAlignment(.trailing) }
-                    }.rowCard()
-                }
-
-                if let sid = tw.symptomID, let s = Knowledge.symptoms.first(where: { $0.id == sid }) {
-                    Section("Related problem") {
-                        Button { model.selectedTab = .lab; model.labPath = [.diagnose, .symptom(sid)] } label: { Label(s.title, systemImage: "stethoscope") }
-                    }.rowCard()
-                }
-            }
-            .themedList()
-            .navigationTitle("Tweak")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) { ReviewBar() }
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if model.tweaks.stagedCount > 0 { PinnedBar { ReviewBar() }.transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
-    }
-
-    private func range(_ t: Tweak) -> String {
-        switch (t.minOS, t.maxOS) {
-        case (nil, nil): return "Any supported iOS"
-        case (let a?, nil): return "iOS \(a)+"
-        case (nil, let b?): return "up to iOS \(b)"
-        case (let a?, let b?): return "iOS \(a)–\(b)"
-        }
+        .animation(Motion.settle, value: model.tweaks.stagedCount > 0)
     }
 }
-
-struct PresetView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var t
-    let id: String
-    var body: some View {
-        if let p = Preset.all.first(where: { $0.id == id }) {
-            List {
-                Section { VStack(alignment: .leading, spacing: 6) { Text(p.title).font(.system(size: 22, weight: .bold)).foregroundStyle(t.ink); Text(p.detail).foregroundStyle(t.ink2); Tag(style: p.tier.tag) } }.rowCard()
-                Section("Includes") {
-                    ForEach(p.tweaks) { tw in
-                        NavigationLink(value: StudioRoute.gild(.tweak(tw.id))) {
-                            HStack { Text(tw.title).foregroundStyle(t.ink); Spacer(); Tag(style: tw.tier.tag) }
-                        }
-                    }
-                }.rowCard()
-            }
-            .themedList()
-            .navigationTitle("Preset")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    ReviewBar()
-                    Button { model.tweaks.apply(preset: p); Haptics.selection(); model.show(Toast(kind: .info, title: "\(p.tweaks.count) staged", subtitle: "Review to apply.", symbol: "checklist")) } label: { Text("Stage this preset") }
-                        .buttonStyle(PrimaryButtonStyle()).padding(.horizontal, 20)
-                }.padding(.bottom, 8).background(.bar)
-            }
-        }
-    }
-}
+extension View { func reviewBar() -> some View { modifier(ReviewBarInset()) } }

@@ -13,6 +13,11 @@ enum BLEConnectionState: Equatable {
     case ready
     case failed(String)
     case disconnected(String?)
+
+    /// A link that is up or being made. A failed or dropped one is neither.
+    var isOpen: Bool {
+        switch self { case .connecting, .discovering, .ready: true; case .idle, .failed, .disconnected: false }
+    }
 }
 
 /// Wraps CBCentralManager. Observation is throttled: raw adverts go into `table` (not observed) and are
@@ -31,6 +36,7 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private(set) var services: [BLEServiceInfo] = []
     private(set) var readings: [BLEReading] = []
     private(set) var readErrors: [String: String] = [:]
+    private(set) var writes: [String: BLEWrite] = [:]
     private(set) var events: [BLEEvent] = []
     private(set) var sessionStart = Date()
     var demoMode = false
@@ -190,8 +196,8 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         guard dirty else { return }
         dirty = false
         let now = Date()
-        // Forget devices not heard for two minutes, unless pinned or connected.
-        for (id, p) in table where !p.isDemo && now.timeIntervalSince(p.lastSeen) > 120 && !pinned.contains(id) && id != connectedID {
+        // Forget devices not heard for two minutes, unless pinned, connected or being looked at.
+        for (id, p) in table where !p.isDemo && now.timeIntervalSince(p.lastSeen) > 120 && !pinned.contains(id) && id != connectedID && !openDetails.contains(id) {
             table[id] = nil
         }
         peripherals = Array(table.values)
@@ -217,6 +223,7 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         services = []
         cbChars = [:]
         readErrors = [:]
+        writes = [:]
         let name = peripheral(id)?.displayName ?? "device"
 
         if BLEDemo.isDemoID(id) {
@@ -229,11 +236,11 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
             return
         }
 
+        connectedID = id
         guard let p = cbPeripherals[id] else {
             connection = .failed("This device is no longer in range. Scan again, then retry.")
             return
         }
-        connectedID = id
         connection = .connecting
         p.delegate = self
         central?.connect(p, options: nil)
@@ -255,17 +262,29 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         connectTask = nil
         if let id = connectedID {
             if let p = cbPeripherals[id], !BLEDemo.isDemoID(id) { central?.cancelPeripheralConnection(p) }
-            log("Disconnected.", device: id, demo: BLEDemo.isDemoID(id))
+            if connection.isOpen { log("Disconnected.", device: id, demo: BLEDemo.isDemoID(id)) }
         }
         connectedID = nil
         if connection != .idle { connection = .idle }
         services = []
         cbChars = [:]
         demoValues = [:]
+        loseWaitingWrites()
+    }
+
+    /// The link closed by itself. What was read stays on screen.
+    private func linkClosed(_ state: BLEConnectionState) {
+        connectTask?.cancel()
+        connection = state
+        loseWaitingWrites()
+    }
+
+    private func loseWaitingWrites() {
+        for (id, w) in writes where w.outcome == .waiting { writes[id]?.outcome = .unanswered }
     }
 
     func read(_ charID: String) {
-        guard let id = connectedID else { return }
+        guard let id = connectedID, connection == .ready else { return }
         readErrors[charID] = nil
         if BLEDemo.isDemoID(id) {
             guard let data = demoValues[charID], let (s, c) = Self.split(charID) else {
@@ -283,25 +302,26 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     }
 
     /// Writes bytes. The UI only calls this after an explicit confirmation; this also refuses if the characteristic can't be written.
+    /// `writes[charID]` says how it went.
     func write(_ charID: String, data: Data) {
-        guard let id = connectedID,
-              let info = services.flatMap({ $0.characteristics }).first(where: { $0.id == charID }),
-              info.properties.canWrite else {
-            readErrors[charID] = "This characteristic does not support writing."
-            return
+        func settle(_ outcome: BLEWrite.Outcome) { writes[charID] = BLEWrite(date: Date(), data: data, outcome: outcome) }
+        guard let id = connectedID, connection == .ready else { return settle(.refused("The link is closed. Connect again, then retry.")) }
+        guard let info = services.flatMap({ $0.characteristics }).first(where: { $0.id == charID }), info.properties.canWrite else {
+            return settle(.refused("This characteristic does not support writing."))
         }
-        guard !data.isEmpty, data.count <= BLEWritePayload.maxBytes else { return }
+        guard !data.isEmpty, data.count <= BLEWritePayload.maxBytes else {
+            return settle(.refused("A write needs 1 to \(BLEWritePayload.maxBytes) bytes."))
+        }
         let hex = BLEHex.string(data)
         if BLEDemo.isDemoID(id) {
             demoValues[charID] = data
+            settle(.demo)
             log("Demo write to \(BLEUUID.display(info.uuid)): \(hex). Nothing was sent.", device: id, demo: true)
             return
         }
-        guard let ch = cbChars[charID], let p = cbPeripherals[id] else {
-            readErrors[charID] = "Not available. Reconnect and try again."
-            return
-        }
+        guard let ch = cbChars[charID], let p = cbPeripherals[id] else { return settle(.refused("Not available. Reconnect and try again.")) }
         let type: CBCharacteristicWriteType = info.properties.write ? .withResponse : .withoutResponse
+        settle(type == .withResponse ? .waiting : .unconfirmed)
         p.writeValue(data, for: ch, type: type)
         log("Write to \(BLEUUID.display(info.uuid)) (\(data.count) bytes): \(hex)", device: id, demo: false)
         if type == .withoutResponse { log("Write without response sent; the device does not confirm it.", device: id, demo: false) }
@@ -339,11 +359,12 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         out.append("Peripheral UUIDs are iOS-assigned identifiers for this phone only. No other identifiers are included.")
         out.append("")
         out.append("== Devices (\(peripherals.count)) ==")
-        for p in peripherals.sorted(by: { $0.rssi > $1.rssi }) {
+        for p in peripherals.sorted(by: { ($0.rssi ?? -.infinity) > ($1.rssi ?? -.infinity) }) {
+            let source = p.isDemo ? "Demo" : "Observed"
             out.append("")
             out.append("\(p.displayName)\(p.isDemo ? " [Demo]" : "")")
             out.append("  UUID: \(p.id.uuidString)")
-            out.append("  RSSI (smoothed): \(p.smoothedRSSI) dBm [Observed]")
+            out.append("  RSSI (smoothed): \(p.smoothedRSSI.map { "\($0) dBm [\(source)]" } ?? "not reported by iOS")")
             out.append("  Last seen: \(iso.string(from: p.lastSeen))")
             out.append("  Connectable: \(p.connectable.map { $0 ? "yes" : "no" } ?? "not advertised")")
             out.append("  Tx power: \(p.txPower.map { "\($0) dBm" } ?? "not advertised")")
@@ -351,7 +372,7 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
             if let m = p.manufacturerData {
                 let cid = BLECompany.id(from: m)
                 let cname = cid.flatMap { BLECompany.name($0) } ?? "Unknown"
-                out.append("  Manufacturer data: \(BLEHex.string(m)) [Observed]")
+                out.append("  Manufacturer data: \(BLEHex.string(m)) [\(source)]")
                 if let cid { out.append("  Company ID: \(BLECompany.hex(cid)) = \(cname)") }
             } else {
                 out.append("  Manufacturer data: none")
@@ -429,7 +450,7 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
                 self.isScanning = false
                 self.flushTask?.cancel()
                 self.flushTask = nil
-                if self.connectedID != nil && !BLEDemo.isDemoID(self.connectedID!) { self.connection = .disconnected("Bluetooth became unavailable.") }
+                if let id = self.connectedID, !BLEDemo.isDemoID(id), self.connection.isOpen { self.linkClosed(.disconnected("Bluetooth became unavailable.")) }
             }
         }
     }
@@ -472,8 +493,7 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         let text = error?.localizedDescription ?? "The connection failed."
         MainActor.assumeIsolated {
             guard self.connectedID == peripheral.identifier else { return }
-            self.connectTask?.cancel()
-            self.connection = .failed(text)
+            self.linkClosed(.failed(text))
             self.log("Connection failed: \(text)", device: peripheral.identifier, demo: false)
         }
     }
@@ -482,8 +502,9 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         let text = error?.localizedDescription
         MainActor.assumeIsolated {
             guard self.connectedID == peripheral.identifier else { return }
-            if self.connection != .idle {
-                self.connection = .disconnected(text)
+            // After a failure this only reports Assay's own cancel, and while connecting it belongs to the attempt before.
+            if self.connection == .ready || self.connection == .discovering {
+                self.linkClosed(.disconnected(text))
                 self.log("Disconnected\(text.map { ": " + $0 } ?? ".")", device: peripheral.identifier, demo: false)
             }
         }
@@ -495,7 +516,12 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         let text = error?.localizedDescription
         MainActor.assumeIsolated {
             guard self.connectedID == peripheral.identifier else { return }
-            if let text { self.connection = .failed(text); return }
+            if let text {
+                self.linkClosed(.failed(text))
+                self.central?.cancelPeripheralConnection(peripheral)
+                self.log("Discovering services failed: \(text)", device: peripheral.identifier, demo: false)
+                return
+            }
             let list = peripheral.services ?? []
             self.pendingDiscovery = list.count
             self.rebuildServices(for: peripheral)
@@ -546,8 +572,10 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         let text = error?.localizedDescription
         MainActor.assumeIsolated {
             let u = BLEUUID.display(BLEUUID.normalise(characteristic.uuid.uuidString))
+            if let entry = self.cbChars.first(where: { $0.value === characteristic }) {
+                self.writes[entry.key]?.outcome = text.map { .refused($0) } ?? .confirmed
+            }
             if let text {
-                if let entry = self.cbChars.first(where: { $0.value === characteristic }) { self.readErrors[entry.key] = "Write failed: " + text }
                 self.log("Write to \(u) failed: \(text)", device: peripheral.identifier, demo: false)
             } else {
                 self.log("Write to \(u) acknowledged by the device.", device: peripheral.identifier, demo: false)
