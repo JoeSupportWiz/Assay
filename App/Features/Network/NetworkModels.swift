@@ -210,9 +210,9 @@ enum NetDemo {
     }
 }
 
-// MARK: - Bonjour list for the lead
+// MARK: - Bonjour list for Info.plist
 
 enum NetBonjourConfig {
-    /// Exactly the strings to add to NSBonjourServices (project.yml), alongside any existing entries.
+    /// NSBonjourServices in project.yml has to name each of these, or iOS won't look for it.
     static var infoPlistServices: [String] { NetServiceKind.all.map(\.type) }
 }

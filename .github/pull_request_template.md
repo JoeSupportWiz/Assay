@@ -1,9 +1,12 @@
 ## What
-<!-- One line. Which roadmap slice? (e.g. 1.2 Receipts store) -->
 
-## Checklist
-- [ ] Follows the Fold design system (tokens, components, motion, Reduce Motion)
-- [ ] Every shown value carries Observed / Inferred / Unknown
-- [ ] Changes go through preview → confirm → verify → receipt
-- [ ] No secrets, UDIDs or pairing data in code, logs or screenshots
-- [ ] `screenshots` CI run attached for UI changes
+<!-- One or two lines. Link the issue. -->
+
+## Checked
+
+- [ ] `scripts/check.sh` passes
+- [ ] Every value shown is Observed, Inferred or Unknown, and samples say Demo
+- [ ] Anything that changes something is reviewed, read back and leaves a receipt
+- [ ] Large text, VoiceOver and Reduce Motion still work
+- [ ] No keys, profiles, pairing records or device identifiers in code, logs or pictures
+- [ ] Pictures from a `screenshots` run, if the interface changed

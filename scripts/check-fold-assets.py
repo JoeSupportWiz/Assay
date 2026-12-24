@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""No network. Ensure the 20 shipping assets match the independently supplied Fold identity pack."""
+"""Check that the 20 brand files in the app are byte for byte the ones listed in brand/shipped-assets.json."""
 import hashlib,json
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-items=json.loads((root/'docs/audit/identity-assets.json').read_text())
+items=json.loads((root/'brand/shipped-assets.json').read_text())
 assert len(items)==20
 for path,ref in items.items():
  f=root/path
@@ -12,4 +12,4 @@ for path,ref in items.items():
  if f.suffix=='.svg' and 'glyphs' in ref['source']:
   import xml.etree.ElementTree as E
   assert E.fromstring(f.read_bytes()).get('viewBox')=='0 0 24 24',path
-print('PASS: 20 shipped identity files match the supplied Fold masters, including 14 vector glyphs')
+print('PASS: 20 brand files in the app are the originals, 14 vector glyphs among them')

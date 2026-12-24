@@ -1,24 +1,39 @@
-# Crash review (Lab)
+# Crash review
 
-**Use one report, not a diagnostic archive.** On iPhone, go to Settings → Privacy & Security → Analytics & Improvements → Analytics Data. Open the app crash report around the time of the incident. Use Share → Save to Files → On My iPhone. In **Lab → Read a crash report**, choose that `.ips` file, or try the labelled synthetic example instead. No analytics enrolment, sysdiagnose collection, account or connection is required.
+Reads one crash report and says in plain words how the app stopped. It doesn’t guess why.
 
-The screen reports observations, not a suspected cause, diagnosis or device-health score. For example, “EXC_BAD_ACCESS — An attempted memory access failed” does not identify the faulty component. **Unknown** means a supplied field is not recognised or cannot be verified; **Unavailable** means the report did not supply usable source fields (e.g. no thread was identified).
+**Where:** **Lab → Read a crash report**
 
-## Input and privacy limits
+<p align="center">
+  <img src="../app-screens/68-crash-review.png" width="240" alt="Where to find a crash report on your iPhone.">
+  <img src="../app-screens/68-crash-example.png" width="240" alt="A made-up report: a memory access failed, on thread 2 of 2.">
+</p>
 
-- One user-selected local regular `.ips` file (case-insensitive), **at most 5 MiB / 5,242,880 bytes**, inclusive. Both the chunked file reader and the in-memory parser enforce the limit. The picker URL is used only while reading; Assay keeps no bookmark, file copy, or log history.
-- One JSON object, or a one-line JSON header followed by a JSON body. An explicit bug type must be `309` or `109`, and the body must have crash evidence. Other analytics reports, including jetsam and panic reports, are unsupported. Broken JSON is not interpreted as a partial crash. There is no sysdiagnose extraction, symbolication, general log parser or background scan.
-- Projection only: numeric OS version (not build), a recognised Mach exception and its fixed explanation, a recognised termination namespace and signal, the **one-based** crashing-thread ordinal and count of threads listed. A zero-based `faultingThread` must be in range; if omitted, exactly one boolean `triggered: true` can identify the thread instead. Thread IDs are never ordinals.
-- No filenames, paths, process names, PIDs, incident IDs, addresses, free text, timestamps, stacks or thread names in the summary or error messages. Sharing is optional: open **Review summary for sharing**, read the exact text, then use **Share this text only**. The selected file is never the share item. Clearing the review does not delete the original file; manage that separately in Files.
+## Use it
 
-## Integration and offline checks
+1. In Settings, open **Privacy & Security → Analytics & Improvements → Analytics Data**.
+2. Open the app’s report from around the time it stopped, then **Share → Save to Files → On My iPhone**.
+3. Back in Assay, tap **Choose an .ips file**. You can look at a made-up report first.
 
-`CrashReviewView()` is the iOS 17 Lab destination. `CrashReview.read(_ url: URL) throws -> CrashEvidence` and `CrashReview.parse(_ bytes: Data) throws -> CrashEvidence` require no UI; `CrashEvidence.summary` is the same projection used for display and sharing. Failures are `CrashReviewError.file`, `.size`, `.malformed`, or `.unsupported` with fixed user-facing messages.
+You don’t need to turn on analytics sharing or collect a sysdiagnose.
 
-From the repository root, run the Foundation fixtures with no network or credentials:
+## What you get
 
-```sh
-out=$(mktemp -d)
-swiftc App/Features/CrashReview/CrashReview.swift tests/crash-review/Fixture.swift -o "$out/check" && "$out/check"
-rm -rf "$out"
-```
+- The iOS version, the kind of exception with a one-line explanation, the signal and what ended the app.
+- Which thread crashed, counted from one, out of how many.
+- **Unknown** when a value isn’t recognised or can’t be checked. **Unavailable** when the report leaves it out.
+
+“An attempted memory access failed” describes how the app stopped. It doesn’t say which part is at fault or whether your iPhone is healthy.
+
+## Privacy
+
+Assay reads the file on this phone and keeps no copy. The summary leaves out file names, paths, process names, IDs, addresses, times and stack traces. Before you share it you read the exact text, and only that text is shared.
+
+## Limits
+
+- One `.ips` file at a time, up to 5 MB, from an app crash (report types 109 and 309). Memory, panic and other analytics reports aren’t read.
+- No symbolication, no log browser, no background scan.
+
+## In the code
+
+`App/Features/CrashReview/CrashReview.swift` does the reading and doesn’t depend on the interface. Checks: `tests/crash-review`.

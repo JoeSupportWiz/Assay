@@ -1,32 +1,35 @@
 # Signer preflight
 
-Open **Signer preflight**, choose a public certificate, then select one to six provisioning profiles together. Enter a concrete bundle ID and tap **Check target**. Each profile has separate observations: certificate inclusion, expiry against the displayed comparison time, and target-pattern match. Editing the target or replacing files invalidates the target result. Picking profiles replaces the batch; a bad profile does not hide the others. Profile numbers follow picker return order. Use **Clear selected data** to reset the session.
+Checks whether a certificate and its profiles go together before you sign. It never asks for a private key.
 
-- **Certificate:** a single DER X.509 `.cer` or a single `CERTIFICATE` PEM in `.pem`/`.cer` (64 KiB). Security creates a `SecCertificate` and CryptoKit hashes its complete DER, not a key, subject name, or PEM text. The X.509 validity start and expiry are displayed independently. No `.p12`, passwords, chains, private keys, Keychain access or trust evaluation.
-- **Profiles:** `.mobileprovision` only (2 MiB each). The reader walks the CMS SignedData envelope to the encapsulated plist, including primitive and one-level chunked BER octet strings. It does **not** verify the CMS signature. A matching digest among the declared `DeveloperCertificates` is an observed inclusion; a non-match is conclusive only for a completely readable list. Missing, malformed or oversized (>32 entries) lists give Unknown rather than a guessed negative. A present empty list contains no certificate.
-- **App ID:** `Entitlements.application-identifier` must begin with one of the profile’s `ApplicationIdentifierPrefix` values; the team ID is not substituted. Only literal, `*`, and final whole-component `.*` patterns are supported. `com.example.*` matches `com.example.app`, not `com.example` or `com.examplex.app`. Comparison preserves case. Missing or unsupported patterns give Unknown. The target must be concrete ASCII letters/digits/hyphens in nonempty dot-separated components, at most 255 bytes.
-- **Time:** comparisons use the local clock at import or explicit check. A date at or before that instant is reported expired. A missing or unreadable date is Unknown.
-- **Privacy:** the importer reads security-scoped local files in bounded chunks on a background actor. There is no upload, copy to app storage, telemetry, persistent bookmark or raw profile display. Only derived observations are kept while the view is open. Clearing or leaving cancels pending work and drops those observations; it does not erase source files. Choose already-local files for fully offline use; Files providers control their own downloads.
+**Where:** **Studio → Signet → Signer preflight**
 
-These observations do not establish authenticity, revocation status, device eligibility, entitlement compatibility or possession of a private key. There is no signing or install operation here.
+<p align="center">
+  <img src="../app-screens/21-signer-preflight-light.png" width="240" alt="Choose a public certificate and up to six profiles.">
+  <img src="../app-screens/92-preflight.png" width="240" alt="Results for three profiles, one of which couldn’t be read.">
+</p>
 
-## Integration and offline test
+## Use it
 
-The parent adds `NavigationLink("Signer preflight") { SignerPreflightView() }` in its existing navigation. XcodeGen already includes `App/`; there are no build-setting or CI changes. The existing IPA inspector’s profile summary counts certificates and flattens entitlements; preflight instead needs individual DER fingerprints and does not keep those entitlements.
+1. Choose your **public** certificate, a `.cer` or `.pem` file. Not a `.p12`.
+2. Choose up to six `.mobileprovision` files together. One bad file doesn’t hide the others.
+3. Type the bundle ID you’re going to sign and tap **Check target**. Do it again for each extension.
 
-From the repository root with a Foundation-capable Swift compiler:
+For each profile you see three answers: whether your certificate is in it, whether it has expired, and whether it covers that bundle ID.
 
-```sh
-(
-  set -eu
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
-  src=App/Features/Signet
-  swiftc "$src/SignerPreflightRules.swift" "$src/SignerPreflightEnvelope.swift" \
-    tests/signer-preflight/main.swift -o "$tmp/check"
-  "$tmp/check"
-  swiftc -frontend -parse "$src"/SignerPreflight*.swift
-)
-```
+## How it decides
 
-The suite uses deterministic date boundaries, synthetic digest lists and in-memory ASN.1 structures. It does not authenticate a profile or exercise the Apple file picker. The parent’s iOS build should type-check the full view and reader against the Apple SDK. On a future UI run, check replacement/cancellation, malformed and oversized selections, wildcard boundaries, edited targets and clearing during an import. No key, signing account or device registration is required.
+- **Certificate:** the SHA-256 of the whole certificate has to match one in the profile. “Not in it” is given only when the profile’s list could be read in full.
+- **Bundle ID:** `com.example.*` covers `com.example.app`, but not `com.example` or `com.examplex.app`. Case matters.
+- **Expiry:** compared with this iPhone’s clock when you check.
+- Anything missing, damaged or unusual gives **Unknown**, not a guess.
+
+## Limits
+
+- It doesn’t prove that Apple issued the profile, that the certificate is still valid with Apple, that your device is on the list or that you hold the private key.
+- Certificates up to 64 KB, profiles up to 2 MB, at most 32 certificates in a profile.
+- Files are read on this phone and nothing is kept. **Clear selected data** empties the page and leaves your files alone.
+
+## In the code
+
+`App/Features/Signet/SignerPreflightRules.swift` decides and `SignerPreflightEnvelope.swift` reads the file. Checks: `tests/signer-preflight`.

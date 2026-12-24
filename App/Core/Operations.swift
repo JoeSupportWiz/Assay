@@ -22,7 +22,7 @@ struct PrefKey: Codable, Hashable {
     var key: String
 }
 
-/// Safety tier (spec §3.3). Ordered: reversible < caution < experimental.
+/// Safety tier. Ordered: reversible < caution < experimental.
 enum Tier: String, Codable, CaseIterable, Comparable {
     case reversible, caution, experimental
     var rank: Int {
@@ -72,7 +72,7 @@ struct OperationPlan: Identifiable, Hashable {
     /// Receipts this plan reverses (undo / restore all).
     var undoOf: [Int] = []
     var undoEngine: EngineMode? = nil
-    /// Set only on the transient copy submitted after the owner reviews this plan.
+    /// Set only on the copy that is submitted once this plan has been reviewed.
     var riskAcknowledged = false
     var tier: Tier { changes.map(\.tier).max() ?? .reversible }
 }

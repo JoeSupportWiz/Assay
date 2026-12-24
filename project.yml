@@ -37,10 +37,10 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-        NSBluetoothAlwaysUsageDescription: Assay scans nearby Bluetooth devices only when you open the Bluetooth notebook. Reads only; writes always ask first.
+        NSBluetoothAlwaysUsageDescription: Assay looks for Bluetooth devices nearby while the Bluetooth page is open. It changes nothing on a device unless you confirm it.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: Assay uses your local network for Bonjour discovery, Assay for Mac, and AI endpoints you choose.
+        NSLocalNetworkUsageDescription: Assay looks for devices that announce themselves on your network, and talks to an AI on your own computer if you set one up.
         NSBonjourServices:
           - _assay-companion._tcp
           - _http._tcp
@@ -57,7 +57,7 @@ targets:
           - _device-info._tcp
           - _googlecast._tcp
           - _spotify-connect._tcp
-        NSPhotoLibraryAddUsageDescription: Assay saves wallpapers and posters you create to Photos when you ask.
+        NSPhotoLibraryAddUsageDescription: Assay adds a picture you made to Photos when you choose Save Image.
         NSFaceIDUsageDescription: Assay can lock itself with Face ID.
     settings:
       base:

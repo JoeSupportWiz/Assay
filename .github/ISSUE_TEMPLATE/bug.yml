@@ -1,21 +1,25 @@
 name: Bug
-description: Something in Assay isn't working
+description: Something in Assay isn’t working
 labels: [bug]
 body:
   - type: input
     id: where
-    attributes: { label: Where, description: "Screen or module (e.g. Lab › Device check)" }
+    attributes: { label: Where, placeholder: "Lab → Local network" }
     validations: { required: true }
   - type: textarea
     id: what
-    attributes: { label: What happened, description: "What you did, what you expected, what you saw" }
+    attributes: { label: What happened, description: "What you did, what you expected and what you saw." }
     validations: { required: true }
   - type: input
     id: device
-    attributes: { label: Device & iOS, placeholder: "iPhone 18 Pro Max · iOS 27.3 (24C5037i)" }
+    attributes: { label: iPhone and iOS, placeholder: "iPhone 16 Pro, iOS 26.5, or the Simulator" }
+    validations: { required: true }
   - type: dropdown
     id: engine
-    attributes: { label: Engine, options: [Mac companion, iPhone only, Demo] }
+    attributes: { label: Engine, description: "More → Engine", options: [Demo, iPhone only, Mac companion] }
+  - type: input
+    id: version
+    attributes: { label: Version, description: "More → Version", placeholder: "0.3.0 (8)" }
   - type: textarea
     id: receipt
-    attributes: { label: Receipt or log, description: "Paste a receipt or redacted diagnostic. Never paste UDIDs, keys or pairing files.", render: text }
+    attributes: { label: Receipt or message, description: "Paste it as text. Never paste device identifiers, keys, profiles or pairing records.", render: text }

@@ -408,7 +408,7 @@ struct RowButtonStyle: ButtonStyle {
 }
 
 enum Glyph: Equatable {
-    /// A supplied Fold glyph, for Assay's own places and tools.
+    /// A Fold glyph, for Assay's own places and tools.
     case fold(String)
     /// An SF Symbol, for ordinary system actions.
     case symbol(String)

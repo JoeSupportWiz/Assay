@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The same helper as the one distributed with this build. It is shared only when the owner taps.
+/// The same helper as the one distributed with this build. It is shared only when you tap.
 struct MacBackupToolsView: View {
     @Environment(\.theme) private var t
     @State private var finished = false

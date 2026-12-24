@@ -1,7 +1,7 @@
 import Foundation
 
 /// A symptom suggestion. `symptomID` is always one of `Knowledge.symptoms` or nil. The model never supplies a fix:
-/// the lead maps the id to `Symptom.plan(current:)`, which goes through the normal review sheet.
+/// the app maps the id to `Symptom.plan(current:)`, which goes through the normal review sheet.
 struct AIDiagnosisResult: Equatable {
     var symptomID: String?
     var explanation: String

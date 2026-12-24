@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where a fact came from (§3.3). Every value Assay shows carries one.
+/// Where a fact came from. Every value Assay shows carries one.
 enum Evidence: Equatable, Hashable {
     case observed            // read directly from the device or OS
     case inferred(Int)       // our reasoning, with confidence %

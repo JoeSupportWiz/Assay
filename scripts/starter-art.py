@@ -1,3 +1,4 @@
+"""Draw the sample wallpaper project that ships in Canvas. Needs Pillow."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import io, math

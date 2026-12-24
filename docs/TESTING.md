@@ -1,25 +1,58 @@
 # Testing
 
-## Review renders (no install needed)
-1. GitHub › **Actions** › **Assay iOS CI** › **Run workflow**, mode `screenshots`.
-2. Wait ~10 min. Open the run › **Artifacts** › `Assay-screens`.
-3. Pick a smaller `capture_set` (`pages`, `states` or `themes`) to photograph one part of the app sooner, or `sizes` for the smallest and the largest iPhone. Copies of the latest set are kept in [`docs/app-screens/`](app-screens/README.md).
-4. Set `system` to `18` to see the app on iOS 18, where the bars look different. `17` is the oldest version Assay runs on. The run downloads it first, so allow another ten minutes.
-5. Each picture is taken once the screen has stopped changing. A page that comes out empty fails the run and is named at the end of the log. The pictures are uploaded either way.
+What has been tried, what each result proves, and how to repeat it.
 
-## Install on your iPhone
-1. Run the workflow with mode `ipa`.
-2. Download `Assay-unsigned-ipa`.
-3. Sign it with your own certificate (Sideloadly, your signing tool or Signet once it lands) and install.
+## What’s been tested
 
-## What works in which build
-| Area | Simulator | Your iPhone, unsigned → self-signed |
-|---|---|---|
-| UI, themes, motion | ✅ | ✅ |
-| Demo engine (sample device) | ✅ | ✅ (labelled **Demo**) |
-| On-device facts (model, iOS, storage, battery) | partial | ✅ |
-| Bluetooth / local network | ✗ | ✅ after permission |
-| Loopback tunnel, system backup, real tweak writes | Not included | Not included; importing a pairing file or re-signing will not enable them in this version. Choose Demo for the simulated flow. |
-| StoreKit Pro | ✅ with `Assay.storekit` | sandbox only |
+| | |
+| --- | --- |
+| The rules behind the tools | 26 checks on made-up files, on every pull request and every push to `main` |
+| The interface | Photographed in the iOS Simulator in light and dark, in all five themes, with the largest text, on the smallest and the largest iPhone, and on iOS 17, 18 and 26 |
+| A signed build on a real iPhone | Not yet |
+| Apple’s developer API, AI providers, a USB backup, Bluetooth and a real network | Not yet. The checks use throwaway keys, sample devices and made-up answers |
 
-Anything running on the Demo engine shows a **Demo** tag. Nothing is presented as live device data unless it was observed.
+## What a result proves
+
+| Evidence | It shows | It doesn’t show |
+| --- | --- | --- |
+| A simulator picture | The page draws as pictured | How hardware, permissions or an install behave |
+| A check | The same code the app runs handled those inputs | That a particular iPhone, account or file will behave |
+| A Demo receipt | A simulated change was written and read back | A repair to a real iPhone |
+| An unsigned build | The app compiles for iPhone | That it installs or launches once signed |
+
+## Run the checks
+
+On a Mac with Xcode:
+
+```sh
+scripts/check.sh                    # all of them, in a minute or two
+scripts/check.sh scenes file-vault  # only these
+scripts/check.sh --list             # their names
+```
+
+They need no simulator, network or iPhone, and touch nothing outside a temporary folder. Each is named after its folder in `tests`.
+
+## Photograph the app
+
+1. On GitHub, open **Actions → Assay iOS CI → Run workflow** and leave the mode on `screenshots`.
+2. Choose what to photograph: `pages`, `states` and `themes`, or `all` for the three together. `sizes` is the smallest and the largest iPhone.
+3. Choose an iOS version. `17` is downloaded first, so allow ten more minutes.
+4. When the run has finished, download **Assay-screens** from its page.
+
+Each picture is taken once the screen has stopped changing. A page that comes out empty fails the run, and the log says what the app was busy with. `starts` opens every tab in every theme eight times over to catch exactly that.
+
+The latest set is in [`docs/app-screens`](app-screens/README.md). To redraw the pictures in the README from it, run `python3 scripts/readme_art.py`.
+
+With an app you built yourself, the same script runs on your Mac:
+
+```sh
+ASSAY_CAPTURE_SET=pages scripts/screenshots.sh path/to/Assay.app some/folder
+```
+
+## Make an unsigned build
+
+Run the same workflow with the mode set to `ipa` and download **Assay-unsigned-ipa**. Sign it with your own certificate before you install it. You can also fetch it from [inside Assay](features/assay-builds.md).
+
+## On your own iPhone
+
+Settings, Bluetooth, your network, Files, widgets and the privacy lock can only be tried on a device. If you do, note the iOS version, the engine, what you expected and what happened. Never post device identifiers, keys, profiles or whole logs.

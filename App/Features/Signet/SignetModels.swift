@@ -144,8 +144,8 @@ enum SignetKeys {
 }
 
 extension SignetInspection {
-    /// Entitlement keys we expect the target to need. Binary entitlements are not read in this slice,
-    /// so this is reasoning from the extension point, Info.plist and the other targets (Inferred).
+    /// Entitlement keys we expect the target to need. The program's own list when it could be read, otherwise
+    /// reasoning from the extension point, Info.plist and the other targets (Inferred).
     func expectedEntitlements(for target: SignetTarget) -> [String] {
         if target.binary.state == .xml { return target.binary.values.keys.sorted() }
         var keys: Set<String> = []

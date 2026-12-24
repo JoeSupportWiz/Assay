@@ -56,6 +56,6 @@ struct ReadinessNetworkFixture {
         precondition(settings.hasConsent(.custom, withContext: false) && !settings.hasConsent(.custom, withContext: true))
         settings.baseURLs[AIProviderKind.custom.rawValue] = "https://100.64.0.2/v1"
         precondition(!settings.hasConsent(.custom, withContext: false))
-        print("PASS: AI-02 and NET-01 offline address, request and consent-scope fixtures")
+        print("PASS: local and public addresses, where requests go and what consent covers")
     }
 }

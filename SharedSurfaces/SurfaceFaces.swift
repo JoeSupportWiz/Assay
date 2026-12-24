@@ -24,7 +24,7 @@ struct SurfaceInk {
     func tile(_ hue: ModuleHue) -> Color { plain ? .white.opacity(0.13) : dark ? hue.darkTile : hue.tile }
 }
 
-/// The supplied glyphs, drawn from the same numbers as the app's assets. The widgets have no asset catalogue.
+/// The Fold glyphs, drawn from the same numbers as the app's assets. The widgets have no asset catalogue.
 struct FoldGlyph: Shape {
     enum Name { case scenes, vault }
     let name: Name

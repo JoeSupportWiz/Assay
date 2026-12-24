@@ -45,8 +45,7 @@ struct DemoEngine: DeviceEngine {
     }
 }
 
-/// iPhone-only engine: everything runs on this phone through Assay's own loopback.
-/// Until the tunnel lands (roadmap 3.2–3.4) it reports real public-API facts and can't read or write preferences.
+/// iPhone-only engine: reports what iOS tells any app about this phone. It can't read or write system preferences.
 struct OnDeviceEngine: DeviceEngine {
     let mode = EngineMode.iphone
     let displayName = "This iPhone"
@@ -67,8 +66,8 @@ struct OnDeviceEngine: DeviceEngine {
     }
 }
 
-/// Mac companion engine: heavy work runs on Assay for Mac over USB; the phone shows status.
-/// Until the companion lands (roadmap 3.5) it shows local facts and a "find your Mac" state.
+/// Mac companion engine: the same facts as iPhone only, plus USB backups run by the helper on a Mac.
+/// The two exchange files. There is no live connection.
 struct MacCompanionEngine: DeviceEngine {
     let mode = EngineMode.mac
     let displayName = "Assay for Mac"

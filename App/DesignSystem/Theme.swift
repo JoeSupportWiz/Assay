@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Themes (§3.4)
+// MARK: - Themes
 
 enum ThemeID: String, CaseIterable, Identifiable, Codable {
     case auto, light, dark, millennium, pinstripe, wallpaper

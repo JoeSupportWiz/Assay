@@ -1,15 +1,36 @@
 # Scenes
 
-**Entry:** `SceneLibraryView()` in the Scenes tab’s existing `NavigationStack`, inheriting `.environment(model)` for the app’s `AppModel`. For uninterrupted change detection after relaunch, also call `SceneLibraryStore.shared.attach(to: model)` from the root’s `onAppear`, before entering any appearance editor. No engine, entitlement, account or permission is required.
+Saves a look for Assay, a theme and five colours, so you can compare it, switch to it and switch back.
 
-**Routes:** Scenes → New scene; Scenes → a saved scene (before/after review) → **Activate scene**, or from the toolbar Edit, Share notes and colours, or Delete scene → confirmation. The editor asks before it discards changes. Activation returns to Scenes, where Undo activation is a single tap. There is no nested tab navigation stack; only the modal editor has its own stack.
+**Where:** the **Scenes** tab
 
-**What changes:** Save records a named draft without applying anything. Activation writes `AppModel.wallpaperPalette` and `AppModel.themeID`; their existing setters persist the actual settings. Wallpaper match renders the palette in Assay. Other themes retain it for later. Palette options include presets and the current/saved palette, including custom swatches. Wallpaper, icon and widget notes are optional manual reminders: no system wallpaper or layout is read or changed. Sharing is an explicit plain-text export of the scene name, theme, palette values and notes, not an installable profile.
+<p align="center">
+  <img src="../app-screens/60-scenes-saved.png" width="240" alt="Three saved scenes side by side.">
+  <img src="../app-screens/61-scene-review.png" width="240" alt="Assay now, and Assay with this scene.">
+  <img src="../app-screens/61-scene-editor.png" width="240" alt="Editing a scene: its name, theme and palette.">
+</p>
 
-**Storage and undo:** This is a personal, initially empty library in this app installation’s local defaults, key `assay.scene-library.v1`. Display-name edits do not switch libraries; the app does not expose separate accounts. The library, selected UUID and one activation receipt are encoded together. Undo restores the exact prior theme and ordered colour array, restoring the prior selection only if that draft still exists with that appearance. A subsequent activation supersedes even a receipt with identical colours. Editing an active scene’s appearance or deleting its draft leaves the live settings untouched and unlinks the selection. Undo of its activation is still possible unless superseded. Unreadable saved data is not silently replaced.
+## Use it
 
-The store compares the live pair on load/entry and immediately before an operation. Once attached, it observes writes to the two model properties even off-tab, invalidating selection and undo on outside changes (including changing away and back). Without the root attachment, changes made and reverted *before Scenes first opens on a new launch* cannot be detected. Separate AppModel defaults setters are not a crash-atomic transaction; a mismatched interrupted apply is not replayed automatically.
+1. Tap **Save this look**, or **New scene**. Name it and choose a theme and a palette. Notes about wallpaper, icons and widgets are there if you want them.
+2. Tap **Save**. Nothing changes yet.
+3. Open the scene to see **Now** beside **With this scene**, then tap **Activate scene**.
+4. **Undo activation** in Scenes puts the last look back.
 
-**Wallpaper export:** Open a saved scene, choose **Paper** (the scene’s own folded sheets) or **Gradient** and tap **Export**. Assay draws it from that scene’s colours at the screen’s native pixel dimensions and lets you save the PNG in Files. Nothing is installed or set automatically.
+| To | Do this |
+| --- | --- |
+| Make a wallpaper | Open a scene, choose **Paper** or **Gradient** and export a PNG at your screen’s size. Set it in iOS yourself. |
+| Take colours from a picture | Use [Palette Lab](palette-lab.md) in the editor. |
+| Plan where icons go | Use the [Layout planner](layout-planner.md). |
+| Send a scene to someone | Use [Scene files](scene-files.md). |
 
-**Checks:** From the repo root run `sh tests/scenes/smoke.sh` (Swift with Foundation and Observation). It compiles the production transitions and model adapter against synthetic UI-independent types using an isolated UserDefaults suite. For integration testing, save a Wallpaper match scene with a different palette and note; verify Save leaves live settings alone, review then Activate, relaunch, and tap Undo. Compare the original palette as well as the theme. Activate again, change the theme from More, then verify no undo is offered. Cancel a deletion before confirming it; neither path should change the live theme.
+## Good to know
+
+- A scene changes how Assay looks. iOS doesn’t let apps read or set your wallpaper, icons or widgets, so those stay yours to arrange.
+- Undo covers the latest activation. It goes once you change the look some other way.
+- Editing or deleting a scene leaves the look you’re using alone.
+- Scenes are kept on this phone. If the library can’t be read, Assay says so and doesn’t write over it.
+
+## In the code
+
+`App/Features/Scenes`. `SceneLibraryState.swift` holds the rules for saving, activating and undoing. Checks: `tests/scenes`.

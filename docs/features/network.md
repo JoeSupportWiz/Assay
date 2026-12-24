@@ -1,34 +1,43 @@
-# Local network inventory (Phase 7.2)
+# Local network
 
-Folder: `App/Features/Network/`. Root view: `NetworkRootView` (place inside a `NavigationStack`; it registers its own `NetRoute` destinations). All types are prefixed `Net`.
+Lists what announces itself on your network, times how fast it answers and reads its certificate.
 
-## What it does
-- **Bonjour browser** (`NetBonjourService`, `@Observable @MainActor`): one `NWBrowser` per service type in a fixed list of 14 (`NetServiceKind.all`). Results show name, type, domain, interface and TXT keys, grouped by service name with a service count and last-seen time. Services that stop advertising stay listed, marked "No longer advertised".
-- **Lazy resolve**: host and port are looked up only when the user opens a device, by opening one `NWConnection` to the Bonjour endpoint and reading the remote endpoint, then cancelling. Never done for the whole list.
-- **Scope guard** (`NetScopeSheet`, `NetScope`): first-run sheet stating the limits (no port scanning, no credential guessing, no exploit attempts) with the toggle "I’m allowed to inspect this network". Stored once in `UserDefaults` (`assay.network.scopeAccepted`) because iOS does not expose the SSID without extra entitlements. **Access → Reset** clears it, stops browsing and removes what was found. Browsing and all live tests are blocked until it is confirmed.
-- **Connect-time check** (`NetTCPProbe`, `NetProbeStore.runLatency`): five sequential TCP `NWConnection`s, 2 s timeout each, reports min/avg/max ms and loss, drawn attempt by attempt on one time axis. One test at a time across the whole feature. No bytes are sent.
-- **Address policy** (`NetAddressPolicy`): both typed hosts and Bonjour-resolved hosts must pass the local-address check before a latency or certificate test. It allows private/link-local IPv4 (10/8, 172.16/12, 192.168/16, 169.254/16), valid link-local or unique-local IPv6 (fe80::/10 or fc00::/7), or a well-formed `.local` host name. Link-local IPv6 may carry an interface name or positive index. Loopback, global, carrier/shared, malformed and IPv4-mapped addresses are refused. This check is separate from the initial lazy resolve described above.
-- **TLS check** (`NetCertInspector`, `NetTrustDelegate`): one `HEAD` request through an ephemeral `URLSession`, 5 s timeout. The delegate evaluates and captures the server trust, then **always cancels** the challenge (`.cancelAuthenticationChallenge`), so validation is never bypassed and no data is transferred. Missing issuers are named, never downloaded. Non-trust challenges (passwords) are refused with no credential. Shows subject, issuer, valid from/until, days left, key type and size, self-signed, whether this iPhone trusts the chain. Each certificate is drawn with what signs it, and the page says what is wrong in words: expired, not valid yet, weak key (RSA under 2048 bits), signed by itself, or not trusted by this iPhone. Subject, issuer and dates come from a small DER reader (`NetCertParser`) because iOS has no public API for them; if parsing fails the field says "Not available".
-- **Permission**: explains what the Local Network prompt is for. Denial is detected from the DNS-SD policy-denied error (-65570) and shows an Open Settings button. iOS gives no API to read the setting, so "allowed" is labelled Inferred.
-- **Export**: `ShareLink` of a plain-text report (`NetReport.text`), including only what has been looked up or tested. Demo entries are marked `[DEMO]`.
-- **Footer** on the main and device screens states the limits.
+**Where:** **Lab → Local network**
 
-## Real, demo, not possible
-| | |
-|---|---|
-| Real | Bonjour browsing, lazy resolve, TCP connect timing, TLS inspection, permission handling, report export |
-| Demo | Six services (printer, speaker, media box, file server with an **expired** certificate, hallway camera with a **1024-bit RSA** self-signed certificate, hub with a valid EC certificate). Every demo row, section and result carries the Demo tag. No traffic is sent for them. Switch: **Access → Sample devices** |
-| Not possible on iOS | ARP table, ICMP ping, raw sockets, MAC addresses, reading the SSID without entitlements, listing devices that do not advertise over Bonjour, reading the Local Network permission directly |
+<p align="center">
+  <img src="../app-screens/13-network-light.png" width="240" alt="Before the first look: what Assay contacts, and a button to confirm.">
+  <img src="../app-screens/87-network-lost.png" width="240" alt="Five attempts on one time axis, one of them lost.">
+  <img src="../app-screens/88-network-expired.png" width="240" alt="A certificate that expired 40 days ago, drawn with what signed it.">
+</p>
 
-## How to test
-1. Simulator: open the screen, tap **Review and confirm**, switch on **Sample devices**, open the file server and tap **Read** under Certificate (expired), then the hallway camera (weak key, signed by itself). **Measure** under Connect time draws the five attempts, including a lost one on the camera.
-2. Device (real Bonjour): confirm the Local Network prompt, tap **Look for devices**, open a printer or web interface, then test it. A Mac running `python3 -m http.server` advertised via `dns-sd -R test _http._tcp local 8000` is a quick source.
-3. Denied state: turn Local Network off for Assay in Settings, then look for devices. Access reads Off and **Open Settings** appears.
-4. Manual: Type an address, enter `8.8.8.8` (refused with explanation), then a LAN IP.
+## Use it
 
-## Known limits
-- Connect time is TCP handshake time, not ICMP RTT; a closed port counts as a loss.
-- Resolve reads the address iOS chose for the connection; a service that accepts no TCP connection will show "Could not connect".
-- Browsing stops when the screen leaves the foreground or disappears, so results are session-only; nothing is persisted except the scope flag.
-- `NWBrowser.Result.interfaces` reports the interfaces the advert arrived on; the label is "name · kind".
-- Not compiled here (parse-checked only).
+1. Tap **Review and confirm**. Read what Assay does and doesn’t do on a network, then confirm that you’re allowed to inspect this one.
+2. Tap **Look for devices** and allow Local Network when iOS asks. Devices are grouped by name, with when each was last heard.
+3. Open a device. Its address is looked up only now.
+4. **Measure** connects five times and shows every attempt, including lost ones. **Read** under Certificate asks for the certificate and hangs up.
+5. Share the report. It holds only what you looked up or tested.
+
+**Type an address** tests something that doesn’t announce itself. **Access → Sample devices** shows six made-up ones, and **Access → Reset** clears the permission and everything found.
+
+## What it won’t do
+
+No port scanning, no password guessing, no exploits. It looks for a fixed list of 14 Bonjour service types.
+
+Tests go to local addresses only: private and link-local IPv4 and IPv6, and `.local` names. Public, carrier and malformed addresses are refused, and so is this phone’s own.
+
+## How the checks work
+
+- **Connect time** is a TCP handshake, not a ping. A closed port counts as a loss. No data is sent.
+- **Certificate** opens one TLS connection, looks at the chain and always cancels, so nothing is transferred. Missing issuers are named, never downloaded. Assay says in words what’s wrong: expired, not valid yet, a weak key, signed by itself, or not trusted by this iPhone.
+
+## Limits
+
+- Devices that don’t use Bonjour stay invisible. iOS doesn’t give apps the ARP table, ping, hardware addresses or the network’s name.
+- iOS doesn’t say whether Local Network is allowed, so “allowed” is marked as inferred.
+- Results last until you leave. Only your confirmation is kept.
+- The sample devices have been tried on CI. A real network hasn’t.
+
+## In the code
+
+`App/Features/Network`. Address rules live in `App/Core/LocalNetworkHost.swift`. Checks: `tests/readiness-network`.

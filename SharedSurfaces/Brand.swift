@@ -14,7 +14,7 @@ extension Color {
     }
 }
 
-// MARK: - Palette (design spec §3)
+// MARK: - Palette
 
 enum Palette {
     static let lilac = Color(hex: 0xDCD1FF), lilacDeep = Color(hex: 0x7C5CFF)

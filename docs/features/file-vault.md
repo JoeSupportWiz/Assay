@@ -1,18 +1,39 @@
-# Files Vault
+# File Vault
 
-**Entry point:** push `FileVaultView()` inside the existing navigation stack. The feature needs no pairing, entitlements beyond the system Files picker, or third-party packages.
+Keeps exact copies of files you choose, so you can get back to yesterday’s version.
 
-Tap **Choose files to save** and select 1–32 regular files. The checkpoint captures only that selection, not a folder tree, other Assay state, or the device. Each selection is limited to 16 MiB per file and 64 MiB total before deduplication. There is no automatic monitoring. Selecting changed files later creates another checkpoint; all older versions remain available.
+**Where:** **Lab → File Vault**, or the yellow row on Home
 
-Open a dated checkpoint, tap **Restore** beside a file, and choose a writable folder. The restored bytes use the original file name. A collision is an error, not a replace dialog. Use another folder to keep both versions. A provider that does not allow exclusive publication cannot be used as a restore destination. Verification covers local bytes, not a remote provider’s eventual sync.
+<p align="center">
+  <img src="../app-screens/19-file-vault-light.png" width="240" alt="File Vault before the first checkpoint, with what fits.">
+  <img src="../app-screens/90-file-vault.png" width="240" alt="Dated checkpoints, with how much of each was already stored.">
+</p>
 
-## Storage and integrity
+## Use it
 
-- `Application Support/FilesVault` is private to Assay and excluded from system backups. Uninstalling Assay removes it. Export important copies elsewhere. The vault is not a separate encrypted archive or a repair tool.
-- `blobs/<sha256>` contains file contents; `snapshots/<uuid>.json` contains an ordered list of local names, lengths, entry IDs and hashes. No source paths, persistent bookmarks, diagnostics, telemetry, password files or pairing records are created. Names appear only in the local UI/manifest and selected restore destination. Do not add vault records to diagnostic exports.
-- A serial actor performs scoped, coordinated Files access and 64 KiB streaming SHA-256 off the main actor. Scopes are released on success and failure. Each source is re-read and compared; each stored blob is independently read back, even on reuse. All entries must verify before the manifest is atomically published. Failure rolls back blobs added by that attempt. Abrupt process termination can leave an unreferenced blob or stage file, but not a partially published checkpoint.
-- Restore validates the manifest and blob, streams to a fresh temporary file in the chosen folder, verifies that file, then publishes with a same-directory exclusive rename. It never modifies a picked original. This preserves contents, not timestamps, extended attributes, or permissions. Normal failures clean up temporary files; a process kill can interrupt cleanup.
+1. Tap **Choose files to save** and pick up to 32 files: 16 MB each, 64 MB together. A dated checkpoint appears once every copy has been checked.
+2. After you edit a file, choose it again to keep the new version too. Assay doesn’t watch the original.
+3. To go back, open the earlier checkpoint, tap **Restore** beside the file and choose a folder. If a file of that name is already there, Assay stops. Choose another folder to keep both.
 
-## Verification
+Turn on **Live Activity** to see the last reported step on the Lock Screen. It never shows file names, and it doesn’t keep Assay running.
 
-On macOS with current Xcode command-line tools, run `sh tests/file-vault/run.sh`. The disposable fixture exercises the production store: two matching sources, reuse across checkpoints, reopening history, previous-version restore, collision with a changed original, missing and corrupt blobs, and rollback on a failed multi-file checkpoint. It needs no signing or device. On iOS, additionally check picker cancellation, denied/read-only providers, a source unavailable offline, size limits, and destination collisions.
+**Keep important copies outside Assay too.** Deleting the app deletes the vault, and the vault isn’t part of an iPhone backup.
+
+## How it works
+
+- Copies sit in Assay’s own storage, named by their SHA-256 hash, so the same contents are stored once however many checkpoints use them.
+- Every file is read twice and every stored copy is read back before the checkpoint counts. If one file fails, the whole checkpoint is dropped.
+- A restore writes to a new temporary file in your folder, checks it, then gives it its name without replacing anything.
+- Contents come back exactly. Dates, tags and permissions don’t.
+
+## Limits
+
+- It covers the files you pick, not a folder, another app’s data or the iPhone.
+- It checks the copy on this phone. It can’t check that a cloud folder has finished syncing.
+- It isn’t encrypted separately from the rest of the app’s storage.
+
+For the whole phone, use Finder or [a USB backup](usb-backup.md).
+
+## In the code
+
+`App/Features/FileVault/VaultStore.swift` keeps the copies and `VaultIO.swift` reads and writes them. Checks: `tests/file-vault` covers reuse, restore, name clashes, damaged copies and a checkpoint that fails half-way.
