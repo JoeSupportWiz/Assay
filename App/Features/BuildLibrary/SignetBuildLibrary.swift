@@ -61,7 +61,7 @@ struct SignetBuildLibrary: View {
         } else if let selected {
             Button("Download and verify") { download(selected) }.buttonStyle(PrimaryButtonStyle()).disabled(token.isEmpty)
         } else {
-            if token.isEmpty { Text("Enter a read token to list builds.").typeStyle(.note).foregroundStyle(t.ink2) }
+            if token.isEmpty { BarNote("Enter a read token to list builds.") }
             Button(builds.isEmpty ? "List available builds" : "List again") { typing = false; fetchList() }.buttonStyle(PrimaryButtonStyle()).disabled(token.isEmpty)
         }
     }

@@ -84,14 +84,14 @@ private struct TeamProfileDocument: FileDocument {
         if busy {
             WorkingRow("Contacting Apple…").frame(minHeight: 52)
         } else if credential == nil {
-            if let missing = missingKey { Text(missing).typeStyle(.note).foregroundStyle(t.ink2) }
+            if let missing = missingKey { BarNote(missing) }
             Button("Choose team API key (.p8)") { pick = true }.buttonStyle(PrimaryButtonStyle()).disabled(missingKey != nil)
         } else if exported != nil {
             Button("Save profile to Files") { save = true }.buttonStyle(PrimaryButtonStyle())
             Button("Prepare another target") { exported = nil; made = nil; name = ""; message = nil }.buttonStyle(SecondaryButtonStyle())
         } else if let inventory {
             let ready = grant(inventory)
-            if ready == nil { Text(missingChoice(inventory)).typeStyle(.note).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
+            if ready == nil { BarNote(missingChoice(inventory)) }
             Button("Review profile request") { review = ready.map { Review(grant: $0) } }.buttonStyle(PrimaryButtonStyle()).disabled(ready == nil)
         } else {
             Button("Load team from Apple") { load() }.buttonStyle(PrimaryButtonStyle())

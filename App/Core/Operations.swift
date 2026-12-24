@@ -305,7 +305,7 @@ final class ReceiptStore {
             Receipt(id: 213, date: now.addingTimeInterval(-9 * 60), title: "Fix: white dots on touch", kind: .fix, engine: .demo, dryRun: false,
                     items: [.init(change: ch("Stop showing touches", bk, "BKDigitizerVisualizeTouches", .bool(true), nil, .reversible), outcome: .verified, note: nil)],
                     userConfirmed: true),
-            Receipt(id: 212, date: now.addingTimeInterval(-42 * 60), title: "3 tweaks · Quiet Home", kind: .tweak, engine: .demo, dryRun: false,
+            Receipt(id: 212, date: now.addingTimeInterval(-42 * 60), title: "3 settings · Quiet Home", kind: .tweak, engine: .demo, dryRun: false,
                     items: [.init(change: ch("Hide low-battery alerts", sb, "SBHideLowPowerAlerts", nil, .bool(true), .reversible), outcome: .verified, note: nil),
                             .init(change: ch("Hide breadcrumb", sb, "SBNeverBreadcrumb", nil, .bool(true), .reversible), outcome: .verified, note: nil),
                             .init(change: ch("Lock Screen footnote", sb, "LockScreenFootnote", nil, .string("Joe's iPhone"), .caution), outcome: .verified, note: nil)]),

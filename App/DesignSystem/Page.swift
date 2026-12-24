@@ -42,6 +42,8 @@ struct Page<Content: View>: View {
 
     /// Themes without a colour field have no desk to lie on.
     private var reach: CGFloat { hue.flatMap { t.field($0) } == nil ? 0 : desk }
+    /// What the navigation bar stands on: the module's colour for as long as it reaches up that far, then the page's own.
+    private var ground: Color { (under == .page ? nil : hue.flatMap { t.field($0) }) ?? t.bg }
 
     var body: some View {
         let named = under != .heading || t.isHomage || !heading
@@ -49,14 +51,12 @@ struct Page<Content: View>: View {
             ScrollView {
                 // The homage themes tint what sits in the bar differently from what sits on the page.
                 page.tint(t.accentColor)
-                    .overlay(alignment: .top) {
-                        // Gone while the page's own heading is there, unless nothing but the clock is above it.
-                        BarGround(color: (under == .field ? hue.flatMap { t.field($0) } : nil) ?? t.bg, root: root).opacity(root || named ? 1 : 0)
-                    }
+                    .overlay(alignment: .top) { BarGround(color: ground, root: root) }
                     .onOutcome { spot in withAnimation(Motion.settle) { proxy.scrollTo(spot) } }
                     .previewScroll(proxy)
             }
             .scrollDismissesKeyboard(.interactively)
+            .plainTopEdge()
         }
         .pageControls()
         .background(ThemedBackground())
@@ -107,6 +107,15 @@ extension View {
     /// Control styles shared by pages and sheets.
     func pageControls() -> some View {
         toggleStyle(AssayToggleStyle()).disclosureGroupStyle(RowDisclosureStyle())
+    }
+
+    /// iOS 26 washes out whatever is under a navigation bar, colour included. `BarGround` does that job here.
+    @ViewBuilder fileprivate func plainTopEdge() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) { scrollEdgeEffectHidden(true, for: .top) } else { self }
+        #else
+        self
+        #endif
     }
 }
 

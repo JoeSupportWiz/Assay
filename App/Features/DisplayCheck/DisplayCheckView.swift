@@ -322,8 +322,12 @@ struct DisplayCheckView: View {
         if AssayPreviewArguments.state("clock-result") {
             let earlier = Date.now.addingTimeInterval(-95)
             try? clock.record(status: "9:41", reference: trusted(earlier), date: earlier, instant: .now.advanced(by: .seconds(-95)))
-            try? clock.record(status: "9:41", reference: trusted(.now))
-            lineReport = "Green line"; lineTime = .now
+            Task {
+                // With the page already open, as it is after a tap.
+                try? await Task.sleep(for: .seconds(1))
+                try? clock.record(status: "9:41", reference: trusted(.now))
+                lineReport = "Green line"; lineTime = .now
+            }
         }
     }
 }

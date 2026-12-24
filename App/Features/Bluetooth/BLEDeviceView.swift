@@ -451,7 +451,7 @@ struct BLEWriteSheet: View {
             .padding(.horizontal, Metrics.rowH).padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading).slabSurface()
         } else if writable {
-            if let hint { Text(hint).typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
+            if let hint { BarNote(hint) }
             Button(bytes.map { "Send \($0.count) byte\($0.count == 1 ? "" : "s")" } ?? "Send") { send() }
                 .buttonStyle(PrimaryButtonStyle()).disabled(!canSend)
         }

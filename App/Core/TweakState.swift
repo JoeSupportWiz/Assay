@@ -56,7 +56,7 @@ final class TweakState {
         }.sorted { $0.label < $1.label }
         guard !items.isEmpty else { return nil }
         let respring = staged.keys.contains { TweakCatalog.tweak($0)?.respring == true }
-        return OperationPlan(title: title ?? (items.count == 1 ? items[0].label : "\(items.count) tweaks"), kind: .tweak, changes: items,
+        return OperationPlan(title: title ?? (items.count == 1 ? items[0].label : "\(items.count) settings"), kind: .tweak, changes: items,
                              needsRespring: respring, userCheck: "Does everything look right?")
     }
 
