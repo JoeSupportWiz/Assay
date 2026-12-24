@@ -6,7 +6,7 @@
 #   states  what screens look like once something has happened, and the lower half of long pages
 #   themes  the other themes, and large text
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
-# ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS.
+# ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
 # A page that comes out empty is named at the end and fails the run. Its picture is kept.
 set -euo pipefail
 APP="$1"; OUT="$2"; SET="${ASSAY_CAPTURE_SET:-all}"

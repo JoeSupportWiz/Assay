@@ -16,9 +16,9 @@ on:
         options: [all, pages, states, themes, sizes, four-utilities, studio, acceptance, brand-audit, device-workflows]
         default: all
       system:
-        description: "Which iOS to photograph. 18 uses the older Mac image, which still has it."
+        description: "Which iOS to photograph. 18 uses the older Mac image, which still has it. 17, the oldest one Assay runs on, is downloaded first."
         type: choice
-        options: [newest, "18"]
+        options: [newest, "18", "17"]
         default: newest
       commit_screens:
         description: "Legacy input; captures are artifacts only. No commits are made."
@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ${{ inputs.system == '18' && 'macos-15' || 'macos-26' }}
+    runs-on: ${{ (inputs.system == '18' || inputs.system == '17') && 'macos-15' || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -97,11 +97,17 @@ jobs:
             -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/build.log | grep -E '(error:|BUILD (SUCCEEDED|FAILED))' || true
           grep -q 'BUILD SUCCEEDED' build/build.log || { echo '::group::compile errors'; grep -E 'error:' build/build.log | sort -u | head -80; echo '::endgroup::'; exit 1; }
 
+      - name: Fetch iOS 17
+        if: inputs.mode == 'screenshots' && inputs.system == '17'
+        run: |
+          set -o pipefail
+          xcodebuild -downloadPlatform iOS -buildVersion 17.5 2>&1 | tail -3
+
       - name: Render screens
         id: render
         env:
           ASSAY_CAPTURE_SET: ${{ inputs.capture_set }}
-          ASSAY_IOS: ${{ inputs.system == '18' && '18' || '' }}
+          ASSAY_IOS: ${{ inputs.system != 'newest' && inputs.system || '' }}
         if: inputs.mode == 'screenshots'
         run: bash scripts/screenshots.sh build/dd/Build/Products/Debug-iphonesimulator/Assay.app docs/app-screens
 
