@@ -162,7 +162,6 @@ extension Date {
 
 /// The two things Assay can do with an address, each with its answer directly below its button.
 struct NetTests: View {
-    @Environment(\.theme) private var t
     let target: NetTarget, probes: NetProbeStore
 
     private var key: String { target.key }
@@ -552,7 +551,7 @@ struct NetScopeSheet: View {
             }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Not now") { isPresented = false } } }
             .pinned {
-                if !confirmed { Text("Turn on the switch above to continue.").typeStyle(.note).foregroundStyle(t.ink2) }
+                if !confirmed { BarNote("Turn on the switch above to continue.") }
                 Button("Continue") { scope.accept(); isPresented = false }.buttonStyle(PrimaryButtonStyle()).disabled(!confirmed)
             }
         }

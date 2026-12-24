@@ -275,7 +275,6 @@ import UniformTypeIdentifiers
 
 /// Follows the work: open a project, replace a picture, save the copy.
 private struct CanvasBar: ViewModifier {
-    @Environment(\.theme) private var t
     let busy: Bool, open: Bool, replaceable: Bool, replaced: Bool
     let choose: () -> Void, replace: () -> Void, export: () -> Void
 
@@ -284,7 +283,7 @@ private struct CanvasBar: ViewModifier {
             if !open {
                 Button("Choose from Files", action: choose).buttonStyle(PrimaryButtonStyle()).disabled(busy)
             } else if replaced {
-                Text("Save it under a new name. The original stays as it is.").typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center)
+                BarNote("Save it under a new name. The original stays as it is.")
                 Button(busy ? "Making the copy" : "Export edited copy", action: export).buttonStyle(PrimaryButtonStyle()).disabled(busy)
             } else {
                 Button("Choose a replacement", action: replace).buttonStyle(PrimaryButtonStyle()).disabled(busy)

@@ -151,7 +151,6 @@ struct GildPresetFilesView: View {
 
 /// The action that fits the moment: stage what was imported, or save what is staged.
 private struct PresetFileBar: ViewModifier {
-    @Environment(\.theme) private var t
     let pending: Int?, staged: Int, nameIssue: String?
     let stage: () -> Void, discard: () -> Void, export: () -> Void
     func body(content: Content) -> some View {

@@ -155,11 +155,11 @@ private struct PlannerBar: ViewModifier {
     func body(content: Content) -> some View {
         content.pinned(when: saved != nil || !blank) {
             if let saved {
-                Text("Saved. Your Home Screen hasn’t changed.").typeStyle(.sub).foregroundStyle(t.ink2)
+                BarNote("Saved. Your Home Screen hasn’t changed.")
                 NavigationLink("Place it on your iPhone") { PlacementWalkthrough(snapshot: saved) }.buttonStyle(PrimaryButtonStyle())
             } else {
                 if let problem { Notice(.problem, "Layout not saved", detail: problem).outcome() }
-                if let reason { Text(reason).typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
+                if let reason { BarNote(reason) }
                 Button("Save layout", action: save).buttonStyle(PrimaryButtonStyle()).disabled(reason != nil)
             }
         }

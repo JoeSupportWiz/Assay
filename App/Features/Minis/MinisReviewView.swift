@@ -184,7 +184,7 @@ struct MinisReviewView: View {
         } else if current != nil {
             Button("Review the report") { showingPreview = true }.buttonStyle(PrimaryButtonStyle())
         } else {
-            Text("Reads a snapshot. Nothing is changed, saved or sent.").typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center)
+            BarNote("Reads a snapshot. Nothing is changed, saved or sent.")
             Button("Prepare report", action: prepare).buttonStyle(PrimaryButtonStyle()).disabled(loadingLog)
         }
     }
@@ -228,7 +228,7 @@ struct MinisReviewView: View {
             }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingPreview = false } } }
             .pinned {
-                Text("This opens up copying and sharing. Nothing is sent yet.").typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center)
+                BarNote("This opens up copying and sharing. Nothing is sent yet.")
                 Button("Use this report") { reviewed = current != nil; showingPreview = false }.buttonStyle(PrimaryButtonStyle())
             }
         }

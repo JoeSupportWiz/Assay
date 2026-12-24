@@ -30,6 +30,7 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 | `PictureLine { … }` | A picture beside its words, or above them once the text is too large to share the line |
 | `EmptyPlate` | An empty state with its one action |
 | `.pinned(when:, docked:) { … }` | The main action. Use `when:` to take it away. Branching around the page instead rebuilds it, which drops the keyboard and the scroll position. `docked` is for a bar that asks a question: a hairline ends the page above it |
+| `BarNote("…")` | The line above the main action: what it needs, or what it did. Two short sentences break between them |
 | `.leaves(when: done)` | Closing a page or sheet from code. Don't read `dismiss` in a pushed page: if the page also holds links, iOS can redraw it for ever and it never appears |
 | `PrimaryButtonStyle`, `SecondaryButtonStyle`, `SmallButtonStyle(tone:)`, `CardButtonStyle`, `ChipStyle` in a `ChipRow` | Buttons |
 | `.featureSurface()`, `.workSurface()`, `.tileSurface(hue)`, `.accentSurface()`, `.slabSurface()` | Ink with the offset sheet; the person's own picture on that sheet; a module's colour; butter for work in progress; plain paper |
@@ -55,7 +56,7 @@ UK English, short, verbs first. Say what is true and what isn't known. An error 
 
 ## Accessibility
 
-Dynamic Type everywhere, with one column where two would crowd. At the largest sizes a pinned bar holds only its button, because a bar can't scroll. 44 point targets. Colour is never the only sign. Drawings are hidden from VoiceOver when the words beside them say the same.
+Dynamic Type everywhere, with one column where two would crowd. At the very largest sizes a pinned bar stops growing, because a bar can't scroll, and a question it would ask moves onto the page. 44 point targets. Colour is never the only sign. Drawings are hidden from VoiceOver when the words beside them say the same.
 
 ## Adding a screen
 

@@ -216,7 +216,7 @@ struct DisplayCheckView: View {
             Button("Start again") { clear() }.buttonStyle(PrimaryButtonStyle())
         } else if let first, !ready {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
-                Text("The second reading opens in \(Self.left(until: first.instant.advanced(by: .seconds(60)))).").typeStyle(.sub).foregroundStyle(t.ink2).monospacedDigit()
+                BarNote("The second reading opens in \(Self.left(until: first.instant.advanced(by: .seconds(60)))).").monospacedDigit()
             }
             Button("Record second reading") { }.buttonStyle(PrimaryButtonStyle()).disabled(true)
         } else {

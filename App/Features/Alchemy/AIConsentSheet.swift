@@ -35,10 +35,7 @@ struct AIConsentSheet: View {
             }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { onCancel() } } }
             .pinned {
-                if !agreed {
-                    Text("Read the words, then turn on the switch at the end.").typeStyle(.note).foregroundStyle(t.ink2)
-                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                }
+                if !agreed { BarNote("Read the words, then turn on the switch at the end.") }
                 Button("Send to \(providerName)") { onConfirm() }.buttonStyle(PrimaryButtonStyle()).disabled(!agreed)
             }
         }

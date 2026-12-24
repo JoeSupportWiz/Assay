@@ -82,7 +82,6 @@ struct EngineArt: View {
 
 struct AppearanceView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var t
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -152,7 +151,6 @@ struct ThemeChoice: View {
 
 struct EngineView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var t
     @State private var availability: EngineAvailability?
 
     var body: some View {

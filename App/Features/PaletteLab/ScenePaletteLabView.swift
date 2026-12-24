@@ -107,14 +107,13 @@ import UniformTypeIdentifiers
 }
 
 private struct PaletteBar: ViewModifier {
-    @Environment(\.theme) private var t
     let ready: Bool, reading: Bool, distinct: Bool, pick: () -> Void, use: () -> Void
     func body(content: Content) -> some View {
         content.pinned {
             if reading {
                 WorkingRow("Reading the colours").frame(minHeight: 52)
             } else if ready {
-                if !distinct { Text("Choose five different colours to use them.").typeStyle(.sub).foregroundStyle(t.ink2) }
+                if !distinct { BarNote("Choose five different colours to use them.") }
                 Button("Use these colours", action: use).buttonStyle(PrimaryButtonStyle()).disabled(!distinct)
             } else {
                 Button("Choose a picture from Files", action: pick).buttonStyle(PrimaryButtonStyle())

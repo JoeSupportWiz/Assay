@@ -18,11 +18,18 @@ enum AssayPreviewArguments {
     }
     /// `-state fix-result,other` puts a screen into a state that is hard to reach from a script.
     static func state(_ name: String) -> Bool { value("-state")?.split(separator: ",").contains(Substring(name)) ?? false }
-    /// `-scroll 0.5` starts a page part-way down: 0 is the top, 1 the bottom.
-    static var scroll: Double? { value("-scroll").flatMap(Double.init) }
 }
 
 extension View {
+    /// CI only: `-scroll 0.5` moves a page part-way down, as a finger would. 0 is the top, 1 the bottom.
+    func previewScroll(_ proxy: ScrollViewProxy) -> some View {
+        #if DEBUG
+        return modifier(PreviewScroll(proxy: proxy))
+        #else
+        return self
+        #endif
+    }
+
     /// CI only: `-state name` opens a page that is otherwise behind a tap. Release builds carry none of it.
     func previewPage<Destination: View>(_ name: String, @ViewBuilder _ destination: @escaping () -> Destination) -> some View {
         #if DEBUG
@@ -34,6 +41,20 @@ extension View {
 }
 
 #if DEBUG
+private struct PreviewScroll: ViewModifier {
+    let proxy: ScrollViewProxy
+    func body(content: Content) -> some View {
+        content.id("whole page").task {
+            guard let part = AssayPreviewArguments.value("-scroll").flatMap(Double.init) else { return }
+            // Twice, because a page may still be growing the first time.
+            for _ in 0..<2 {
+                try? await Task.sleep(for: .seconds(1))
+                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("whole page", anchor: UnitPoint(x: 0.5, y: part)) }
+            }
+        }
+    }
+}
+
 private struct PreviewPage<Destination: View>: ViewModifier {
     @State private var shown = false
     let name: String

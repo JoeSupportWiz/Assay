@@ -60,7 +60,7 @@ enum OpenedPhone {
         let glass = Fold.face(z: glassZ * open)
         switch r.top {
         case .island: pen.g.fill(Path.pill((width - 26) / 2, 6.6, 26, 7.8).applying(glass), ink.glassIsland)
-        case .notch: pen.g.fill(PhoneTop.notch(width, top: 1, height: 9).applying(glass), ink.glassIsland)
+        case .notch: pen.g.fill(PhoneTop.notch(width, top: -1, height: 11).applying(glass), ink.glassIsland) // Over its stretch of the dashed edge.
         case .home:
             pen.g.fill(Path.pill((width - 16) / 2, 8, 16, 2.6).applying(glass), ink.glassIsland)
             pen.g.stroke(Path.ring(width / 2, height - 12, 7.5).applying(glass), with: .color(ink.unknown), lineWidth: 1.5)

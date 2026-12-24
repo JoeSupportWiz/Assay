@@ -40,7 +40,7 @@ struct DisplayPresetCopyView: View {
             } else if pending {
                 Button("Save a separate copy") { saving = true }.buttonStyle(PrimaryButtonStyle())
             } else {
-                if review == nil { Text("A GoldenNugget preset you exported, or its autosave.json.").typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
+                if review == nil { BarNote("A GoldenNugget preset you exported, or its autosave.json.") }
                 Button(review == nil ? "Choose a preset from Files" : "Choose another preset") { picking = true }.buttonStyle(PrimaryButtonStyle())
             }
         }

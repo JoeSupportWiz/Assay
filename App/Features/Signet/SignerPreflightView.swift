@@ -54,7 +54,7 @@ struct SignerPreflightView: View {
             limits
         }
         .pinned {
-            if profiles.isEmpty { Text("Choose at least one profile to check a target.").typeStyle(.note).foregroundStyle(t.ink2) }
+            if profiles.isEmpty { BarNote("Choose at least one profile first.") }
             Button("Check target") { check() }.buttonStyle(PrimaryButtonStyle()).disabled(profiles.isEmpty || work != nil)
         }
         .onChange(of: draft) { _, _ in target = nil; targetProblem = nil }
@@ -70,9 +70,9 @@ struct SignerPreflightView: View {
 
     private var files: some View {
         Slab(note: "No private key is needed. No .p12, keys, or passwords. Files are read here and not kept.") {
-            RowAction("Public certificate", detail: cert == nil ? "A .cer or .pem file, up to 64 KB" : "Read. Its details are below.",
+            RowAction("Public certificate", detail: cert == nil ? "A .cer or .pem file, up to 64\u{A0}KB" : "Read. Its details are below.",
                       glyph: .symbol("checkmark.seal"), verb: cert == nil ? "Choose" : "Replace") { choose(.certificate) }.disabled(work != nil)
-            RowAction("Provisioning profiles", detail: profiles.isEmpty ? "Up to six files, 2 MB each" : "\(profiles.count.of("profile")) chosen.",
+            RowAction("Provisioning profiles", detail: profiles.isEmpty ? "Up to six files, 2\u{A0}MB each" : "\(profiles.count.of("profile")) chosen.",
                       glyph: .symbol("doc.text"), verb: profiles.isEmpty ? "Choose" : "Replace") { choose(.profiles) }.disabled(work != nil)
             if work != nil { WorkingRow("Reading locally…") }
             if let problem { Notice(.problem, "Not read", detail: problem).outcome() }

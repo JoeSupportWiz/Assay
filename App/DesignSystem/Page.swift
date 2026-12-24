@@ -24,7 +24,7 @@ struct Page<Content: View>: View {
     private let heading: Bool
     private let desk: CGFloat
     private let content: Content
-    @State private var under = AssayPreviewArguments.scroll == nil ? Under.heading : .page
+    @State private var under = Under.heading
 
     /// What has reached the navigation bar.
     private enum Under { case heading, field, page }
@@ -48,14 +48,19 @@ struct Page<Content: View>: View {
         ScrollViewReader { proxy in
             ScrollView {
                 // The homage themes tint what sits in the bar differently from what sits on the page.
-                page.tint(t.accentColor).onOutcome { spot in withAnimation(Motion.settle) { proxy.scrollTo(spot) } }
+                page.tint(t.accentColor)
+                    .overlay(alignment: .top) {
+                        // Gone while the page's own heading is there, unless nothing but the clock is above it.
+                        BarGround(color: (under == .field ? hue.flatMap { t.field($0) } : nil) ?? t.bg, root: root).opacity(root || named ? 1 : 0)
+                    }
+                    .onOutcome { spot in withAnimation(Motion.settle) { proxy.scrollTo(spot) } }
+                    .previewScroll(proxy)
             }
             .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(AssayPreviewArguments.scroll.map { UnitPoint(x: 0.5, y: $0) })
         }
         .pageControls()
         .background(ThemedBackground())
-        .modifier(PageTop(title: title, root: root, ground: named ? (under == .field ? hue.flatMap { t.field($0) } : nil) ?? t.bg : nil))
+        .modifier(PageTop(title: title, root: root))
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(root ? .hidden : .automatic, for: .navigationBar)
@@ -202,13 +207,11 @@ struct BarTitle: View {
     }
 }
 
-/// Keeps scrolled rows out from behind the clock and the bar's title, and draws the homage themes' title bars.
+/// Draws the homage themes' title bars. The other themes leave the bar to iOS.
 private struct PageTop: ViewModifier {
     @Environment(\.theme) private var t
     let title: String
     let root: Bool
-    /// The colour behind the bar once it carries the title. Nil while the page's own heading is there.
-    let ground: Color?
 
     func body(content: Content) -> some View {
         if t.isHomage, root {
@@ -226,31 +229,31 @@ private struct PageTop: ViewModifier {
         } else if t.isHomage {
             // iOS 17 and 18 lay their own pale bar over the painted one once the page scrolls.
             content.overlay(alignment: .top) { SystemBarCover() }.toolbarBackground(.hidden, for: .navigationBar)
-        } else if root {
-            content.overlay(alignment: .top) { BarGround(color: t.bg, up: 8, down: 10) }
         } else {
-            content.overlay(alignment: .top) { BarGround(color: ground ?? t.bg, up: 16).opacity(ground == nil ? 0 : 1) }
+            content
         }
     }
 }
 
 /// The page's own ground at the top of the screen. Rows fade out beneath it, as they do above the main action.
 /// iOS only blurs them, which leaves a dark title on a dark card.
+/// It lies on the page and holds still while the page moves. iOS picks the clock's colour from the page alone, so a ground laid over the page would not count.
 private struct BarGround: View {
+    @Environment(\.theme) private var t
+    @Environment(\.statusBarHeight) private var statusBar
     let color: Color
-    /// How far the fade reaches up into the bar, and down into the space above the page's first line.
-    let up: CGFloat
-    var down: CGFloat = 0
+    let root: Bool
     var body: some View {
-        GeometryReader { proxy in
-            // The clock on a phone with a Home button sits close to the edge, so the fade starts below it.
-            let top = proxy.safeAreaInsets.top, up = min(up, top * 0.2)
-            VStack(spacing: 0) {
-                color.frame(height: top - up)
-                LinearGradient(colors: [color, color.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: up + down)
-            }
-            .offset(y: -top)
+        // The fade reaches up into the bar, or down into the space above a first page's heading.
+        // The clock on a phone with a Home button sits close to the edge, so there it starts lower.
+        let up = t.isHomage ? 0 : root ? min(8, statusBar * 0.2) : 16, down: CGFloat = root && !t.isHomage ? 10 : 0
+        VStack(spacing: 0) {
+            color.frame(height: 240)
+            LinearGradient(colors: [color, color.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: up + down)
         }
+        .frame(height: 0, alignment: .bottom)
+        .offset(y: down)
+        .visualEffect { ground, place in ground.offset(y: -place.frame(in: .scrollView).minY) }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
@@ -295,7 +298,6 @@ private struct StatusFill: View {
 
 /// A titled group. Rows inside get equal padding, a full-width tap area and a hairline between them.
 struct Slab<Content: View>: View {
-    @Environment(\.theme) private var t
     private let title: String?
     private let note: String?
     private let demo: Bool
@@ -530,7 +532,6 @@ struct RowAction: View {
 
 /// One option out of several. The chosen one is marked by shape as well as by weight.
 struct ChoiceRow: View {
-    @Environment(\.theme) private var t
     let title: String, detail: String?, glyph: Glyph?, selected: Bool, action: () -> Void
     init(_ title: String, detail: String? = nil, glyph: Glyph? = nil, selected: Bool, action: @escaping () -> Void) {
         self.title = title; self.detail = detail; self.glyph = glyph; self.selected = selected; self.action = action
@@ -688,6 +689,8 @@ struct PinnedBar<Content: View>: View {
     init(docked: Bool = false, @ViewBuilder content: () -> Content) { self.docked = docked; self.content = content() }
     var body: some View {
         VStack(spacing: 8) { content }
+            // A bar can't scroll, so at the very largest sizes it stops growing and leaves the page its room.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .tint(t.accentColor)
             .padding(.horizontal, Metrics.margin).padding(.top, docked ? 18 : 12).padding(.bottom, 10)
             .frame(maxWidth: .infinity)
@@ -703,6 +706,25 @@ struct PinnedBar<Content: View>: View {
                     .padding(.top, -20).allowsHitTesting(false)
                 }
             }
+    }
+}
+
+/// The line above the main action: what it needs, or what it did.
+/// Too long for one line, it breaks where the sense does instead of leaving a word behind.
+struct BarNote: View {
+    @Environment(\.theme) private var t
+    private let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(text)
+            Text(parted)
+        }
+        .typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+    }
+    private var parted: String {
+        guard let gap = text.range(of: ". ") ?? text.range(of: ", ") else { return text }
+        return text.replacingCharacters(in: gap, with: "\(text[gap.lowerBound])\n")
     }
 }
 

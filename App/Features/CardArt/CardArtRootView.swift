@@ -95,7 +95,7 @@ private struct StudioCardFace: View {
         }
         .pinned {
             if let exportProblem { Notice(.problem, "Not exported", detail: exportProblem).outcome() }
-            if exported { Text("Exported. Your phone’s cards haven’t changed.").typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
+            if exported { BarNote("Exported. Your phone’s cards haven’t changed.") }
             Button("Export PNG") { export() }.buttonStyle(PrimaryButtonStyle()).disabled(busy)
         }
         .animation(Motion.settle, value: image == nil)

@@ -22,7 +22,7 @@ import SwiftUI
             checklist.disabled(!enabled || running)
         }
         .pinned {
-            if enabled, archive.checks.isEmpty { Text("Choose at least one check.").typeStyle(.sub).foregroundStyle(t.ink2) }
+            if enabled, archive.checks.isEmpty { BarNote("Choose at least one check.") }
             Button(running ? "Checking" : "Run saved checklist") { Task { await run() } }.buttonStyle(PrimaryButtonStyle()).disabled(running || !enabled || archive.checks.isEmpty)
         }
         .animation(Motion.settle, value: archive.history)

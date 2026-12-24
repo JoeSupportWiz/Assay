@@ -59,7 +59,8 @@ shot() { # name, appearance, args...
   xcrun simctl ui "$UDID" appearance "$look"
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
-  sleep "${WAIT:-4}"
+  # A page that is scrolled starts moving once it has settled.
+  if [[ " $* " == *" -scroll "* ]]; then sleep "${WAIT:-7}"; else sleep "${WAIT:-4}"; fi
   # Done once two pictures in a row are the same and show something. A cold simulator can still be on the empty launch screen.
   # A page with a running clock never rests, so it gets a few tries and keeps the last one.
   snap "$now"
@@ -179,6 +180,7 @@ if [[ "$SET" == all || "$SET" == states ]]; then
   shot "75-signet-opening"   light -uiIPhone -route signet
   shot "75-signet-error"     dark  -uiIPhone -route signet -state signet-error
   shot "76-signet-target"    light -uiDemo -route signet -state signet-target
+  shot "76-signet-lower"     light -uiDemo -route signet -scroll 0.25
   shot "77-signet-matrix"    light -uiDemo -route signet -state signet-matrix
   shot "78-signet-diff"      dark  -uiDemo -route signet -state signet-diff
   shot "79-signet-expiry"    light -uiDemo -route signet -state signet-expiry
@@ -245,6 +247,7 @@ if [[ "$SET" == all || "$SET" == themes ]]; then
     shot "47-receipt-$theme" "$look" -uiDemo -route receipt:213 -theme "$theme"
     shot "47-bluetooth-$theme" "$look" -uiDemo -route bluetooth -theme "$theme"
     shot "47-signet-$theme"  "$look" -uiDemo -route signet -theme "$theme"
+    shot "47-signet-lower-$theme" "$look" -uiDemo -route signet -scroll 0.25 -theme "$theme"
     shot "47-clock-$theme"   "$look" -uiDemo -route display-check -state clock-result -theme "$theme"
   done
   xcrun simctl ui "$UDID" content_size accessibility-extra-large

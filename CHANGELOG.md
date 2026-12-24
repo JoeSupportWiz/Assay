@@ -7,6 +7,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - **New** Receipts look like receipts. A review or a dry run is a dashed draft until something has been written and read back.
 - **New** Scenes library with your saved looks side by side, a scene review that shows before and after, and a Paper design for exported wallpapers next to the gradient.
 - **New** The clock check counts down the minute it needs, puts the two readings next to each other and says what the difference means. A check nobody finishes expires after ten minutes.
+- **New** Every tool in the Studio and the Lab has a colour and a drawing of its own, from Signer preflight to the Privacy lock.
 - **New** Widgets, the Lock Screen activity and the Dynamic Island in Assay's own colours. A tick appears only for a verified ending.
 - **Better** One main action per screen, always within reach, with the reason beside it when it can't be used yet.
 - **Better** Millennium and Pinstripe have their own type, title bars and controls. Wallpaper match keeps text readable whatever the picture.
@@ -16,6 +17,8 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - **Changed** Bluetooth devices are pinned by touching and holding, or with the pin button on the device page. Characteristics are read and written only after discovery, and a write says whether the device confirmed it.
 - **Changed** Resetting network permission also clears what was found. The certificate check no longer goes online for missing issuers.
 - **Changed** Assay asks before it throws away an unfinished scene, an Alchemy chat, a replaced picture that hasn't been exported, or a clock reading.
+- **Changed** Apple developer team is now called Developer team.
+- **Fixed** A saved layout, or a scene with a layout linked to it, could freeze Assay or open as a blank page.
 - **Fixed** A status tick no longer appears in widgets when nothing has been checked.
 
 ## 0.3.0 (8) — readiness review candidate

@@ -25,7 +25,7 @@ struct MacBackupToolsView: View {
                 ShareLink(item: zip) { Text("Send to your Mac") }.buttonStyle(PrimaryButtonStyle())
                     .accessibilityHint("AirDrop the ZIP, or save it to Files.")
             } else {
-                Text("The helper is missing from this build.").typeStyle(.sub).foregroundStyle(t.ink2)
+                BarNote("The helper is missing from this build.")
             }
         }
         .leaves(when: finished)
