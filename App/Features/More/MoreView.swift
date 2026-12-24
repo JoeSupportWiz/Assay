@@ -19,7 +19,7 @@ struct MoreView: View {
             }
             .buttonStyle(CardButtonStyle())
             Slab {
-                RowLink("AI providers", glyph: .symbol("bubble.left.and.text.bubble.right"), to: MoreRoute.providers)
+                RowLink("AI settings", glyph: .symbol("bubble.left.and.text.bubble.right"), to: MoreRoute.providers)
                 RowLink("Privacy lock", glyph: .symbol("lock"), trailing: lock.enabled ? "On" : "Off", to: MoreRoute.lock)
                 RowLink("Support Assay", glyph: .symbol("star"), trailing: supporter.isSupporter ? "Supporter" : nil, to: MoreRoute.supporter)
                 Button { model.selectedTab = .studio; model.studioPath = [.module(.signet), .buildLibrary] } label: {

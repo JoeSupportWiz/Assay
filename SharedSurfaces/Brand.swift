@@ -32,11 +32,8 @@ enum Palette {
 enum ModuleHue: CaseIterable { case lilac, sky, mint, butter, peach
     var tile: Color { switch self { case .lilac: Palette.lilac; case .sky: Palette.sky; case .mint: Palette.mint; case .butter: Palette.butter; case .peach: Palette.peach } }
     var darkTile: Color { switch self { case .lilac: Color(hex: 0x241D45); case .sky: Color(hex: 0x10283D); case .mint: Color(hex: 0x0F3123); case .butter: Color(hex: 0x33290B); case .peach: Color(hex: 0x3A2216) } }
-    var deep: Color { switch self { case .lilac: Palette.lilacDeep; case .sky: Palette.skyDeep; case .mint: Palette.mintDeep; case .butter: Palette.butterDeep; case .peach: Palette.peachDeep } }
-    /// Between tile and deep: the middle sheet in the drawn artwork.
+    /// One step stronger than the tile: the middle sheet in the drawn artwork.
     var mid: Color { switch self { case .lilac: Color(hex: 0xB7A2FF); case .sky: Color(hex: 0x8CCBFF); case .mint: Color(hex: 0x7FE0B1); case .butter: Color(hex: 0xF6CF52); case .peach: Color(hex: 0xFFB088) } }
-    /// The darkest step, for small marks drawn on the tile.
-    var shade: Color { switch self { case .lilac: Color(hex: 0x2B1B73); case .sky: Color(hex: 0x0B3A66); case .mint: Color(hex: 0x0C4A2E); case .butter: Color(hex: 0x5A3F00); case .peach: Color(hex: 0x6E2A08) } }
 }
 
 // MARK: - Fold mark (drawn from brand/svg/symbol.svg; vector, so always sharp)

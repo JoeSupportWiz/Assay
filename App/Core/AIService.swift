@@ -22,14 +22,6 @@ enum AIProviderStatus: Equatable {
     }
 
     var isReady: Bool { self == .configured }
-
-    var tagStyle: TagStyle {
-        switch self {
-        case .configured: return .reversible
-        case .needsKey: return .caution
-        case .notAvailable: return .unknown
-        }
-    }
 }
 
 // MARK: - Prompts (the exact text shown in the "System prompt" disclosure is the text that is sent)
@@ -136,8 +128,6 @@ final class AIService {
         set { settings.demoMode = newValue }
     }
 
-    /// Ready to send for real (ignores demo mode).
-    var liveReady: Bool { status(for: settings.defaultProvider).isReady }
 
     // MARK: Keys
 

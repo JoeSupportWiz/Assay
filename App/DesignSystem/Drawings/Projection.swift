@@ -187,10 +187,6 @@ struct FoldPen {
     /// A guide between the same spot on two sheets.
     func guide(_ x: CGFloat, _ y: CGFloat, from a: CGFloat, to b: CGFloat) { line([Fold.point(x, y, a), Fold.point(x, y, b)], width: 0.8) }
     func dot(_ p: CGPoint, radius: CGFloat = 2.6) { g.fill(.ring(p.x, p.y, radius), with: .color(ink.ink)) }
-    func openDot(_ p: CGPoint, radius: CGFloat = 3.7) {
-        g.fill(.ring(p.x, p.y, radius), with: .color(ink.ground))
-        g.stroke(.ring(p.x, p.y, radius), with: .color(ink.unknown), style: StrokeStyle(lineWidth: 1.5, dash: [2.3, 1.57]))
-    }
 }
 
 extension GraphicsContext {

@@ -134,3 +134,30 @@ extension View {
     /// Plain paper for a group of rows.
     func slabSurface() -> some View { modifier(SlabSurface()) }
 }
+
+// MARK: - Tab bar
+
+private struct ThemedBars: ViewModifier {
+    @Environment(\.theme) private var t
+    func body(content: Content) -> some View {
+        switch t.id {
+        case .millennium:
+            content
+                .toolbarBackground(Color(hex: 0xE3EACE), for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
+                .toolbarColorScheme(.light, for: .tabBar)
+        case .pinstripe:
+            content
+                .toolbarBackground(Color(hex: 0xDCE2EC), for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
+                .toolbarColorScheme(.light, for: .tabBar)
+        default:
+            content
+        }
+    }
+}
+
+extension View {
+    /// The homage themes paint the tab bar. The others keep the one iOS draws.
+    func themedBars() -> some View { modifier(ThemedBars()) }
+}

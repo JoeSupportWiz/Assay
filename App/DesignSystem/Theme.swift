@@ -118,7 +118,6 @@ struct WallpaperPalette: Codable, Equatable {
     static let dusk = WallpaperPalette(hex: [0xFFE58A, 0xFF9E6B, 0xC9783F, 0x7A58FF, 0x2A1660])
     var colors: [Color] { hex.map { Color(hex: $0) } }
     var lightest: Color { Color(hex: Self.lifted(hex.first ?? 0xFFFFFF)) }
-    var darkest: Color { Color(hex: hex.last ?? 0x000000) }
 
     // A photo can be any colour, so the page and the main action are nudged until text on them is readable.
 

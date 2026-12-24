@@ -47,28 +47,6 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    /// One line shown under the name in lists.
-    var blurb: String {
-        switch self {
-        case .minis: return "Local endpoint you set yourself"
-        case .openAI: return "Chat completions"
-        case .anthropic: return "Messages API"
-        case .google: return "generateContent"
-        case .openRouter: return "OpenAI-compatible router"
-        case .ollama: return "Your own server (/api/chat)"
-        case .custom: return "Any OpenAI-compatible endpoint"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .minis: return "app.connected.to.app.below.fill"
-        case .openAI, .anthropic, .google, .openRouter: return "cloud"
-        case .ollama: return "server.rack"
-        case .custom: return "link"
-        }
-    }
-
     var defaultBaseURL: String {
         switch self {
         case .minis: return ""
