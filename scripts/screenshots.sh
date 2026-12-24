@@ -221,8 +221,19 @@ fi
 python3 - "$OUT" <<'PY'
 import sys, pathlib
 out = pathlib.Path(sys.argv[1])
-imgs = sorted(p.name for p in out.glob("*.png"))
-rows = "\n".join(f'<td align="center"><img src="{n}" width="200"><br><sub>{n[:-4]}</sub></td>' + ("</tr><tr>" if (i+1) % 4 == 0 else "") for i, n in enumerate(imgs))
-(out / "README.md").write_text(f"# App screenshots\n\nRendered by CI in the iOS Simulator (9:41 status bar; device-workflow screens use iPhone mode).\n\n<table><tr>{rows}</tr></table>\n")
+groups = {"Every screen": [], "Once something has happened": [], "Themes": [], "Large text": []}
+for path in sorted(out.glob("*.png")):
+    name = path.stem
+    if name.endswith(("-millennium", "-pinstripe", "-wallpaper")): group = "Themes"
+    elif name.endswith(("-large-text", "-largest-text", "-accessibility")): group = "Large text"
+    else: group = "Every screen" if name[:2] < "41" else "Once something has happened"
+    groups[group].append(name)
+text = "# App screenshots\n\nRendered by CI in the iOS Simulator, which is why the clock says 9:41. Values come from the sample device unless a screen says otherwise.\n"
+for title, names in groups.items():
+    if not names: continue
+    cells = [f'<td align="center"><img src="{n}.png" width="200" alt="{n}"><br><sub>{n}</sub></td>' for n in names]
+    rows = "\n".join("<tr>" + "".join(cells[i:i + 4]) + "</tr>" for i in range(0, len(cells), 4))
+    text += f"\n## {title}\n\n<table>\n{rows}\n</table>\n"
+(out / "README.md").write_text(text)
 PY
 echo "Done: $(ls "$OUT"/*.png | wc -l) screenshots"

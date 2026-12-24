@@ -17,7 +17,7 @@ struct HistoryView: View {
                 }
             } else {
                 if let backup = store.lastBackupName {
-                    Slab { Notice(.success, "New history started", detail: "The previous history is kept on this device as \(backup).").outcome() }
+                    Slab { Notice(.success, "New history started", detail: "The previous history is kept on this device as \(backup).") }
                 }
                 if store.receipts.isEmpty {
                     EmptyPlate("Nothing yet.", second: "Receipts are kept here.", detail: "Completed checks and changes leave receipts here. An undo is offered only for verified reversible changes.")
@@ -34,7 +34,10 @@ struct HistoryView: View {
         }
         .alert("Start a new undo history?", isPresented: $confirmNewHistory) {
             Button("Keep existing history", role: .cancel) { }
-            Button("Keep backup and start new history") { store.startNewHistory() }
+            Button("Keep backup and start new history") {
+                store.startNewHistory()
+                if store.storageIssue == nil { Voice.say("New history started.") }
+            }
         } message: {
             Text("Assay will keep the original file as a backup. The new history starts empty; old changes won’t be available to undo from it.")
         }
