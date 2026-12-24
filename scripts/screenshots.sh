@@ -6,8 +6,9 @@
 #   states  what screens look like once something has happened, and the lower half of long pages
 #   themes  the other themes, and large text
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
+# "starts" photographs nothing worth keeping. It opens every tab in every theme, again and again, to see that Assay always gets going.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
-# A page that comes out empty is named at the end and fails the run. Its picture is kept.
+# A page that comes out empty is named at the end and fails the run. Its picture is kept, and the log says what the app was busy with.
 set -euo pipefail
 APP="$1"; OUT="$2"; SET="${ASSAY_CAPTURE_SET:-all}"
 BUNDLE=com.joesupportwiz.assay
@@ -52,6 +53,17 @@ print(found[-1] if sys.argv[1] == "usual" else found[0])' "$1")
 snap() { xcrun simctl io "$UDID" screenshot "$1" >/dev/null; }
 check() { python3 "$HERE/capture_check.py" "$@"; }
 
+# What the app is doing while its page stays empty: whether it runs at all, how hard, and where its main thread is.
+stuck() {
+  local pid report="${TMPDIR:-/tmp}/assay-stuck.txt"
+  pid=$(xcrun simctl spawn "$UDID" launchctl list | awk -v app="$BUNDLE" 'index($3, app) { print $1; exit }')
+  [[ "$pid" =~ ^[0-9]+$ ]] || { echo "    The app isn't running."; return 0; }
+  ps -o pid,state,%cpu,time,etime -p "$pid" | sed 's/^/    /' || true
+  rm -f "$report"
+  sample "$pid" 2 -file "$report" >/dev/null 2>&1 || sudo -n sample "$pid" 2 -file "$report" >/dev/null 2>&1 || true
+  [ -s "$report" ] && sed -n '/^Call graph/,/^Total number/p' "$report" | cut -c1-220 | head -260 || echo "    No sample could be taken."
+}
+
 shot() { # name, appearance, args...
   local name="$1" look="$2" now="$OUT/$1.png" before="$OUT/.before.png"; shift 2
   # The app remembers its theme between launches, so every shot names one.
@@ -69,8 +81,32 @@ shot() { # name, appearance, args...
     if check empty "$now"; then sleep 3; elif check same "$before" "$now"; then break; fi
   done
   rm -f "$before"
-  if check empty "$now"; then EMPTY="$EMPTY $name"; echo "  ✗ $name is empty"; else echo "  ✓ $name"; fi
+  if check empty "$now"; then EMPTY="$EMPTY $name"; echo "  ✗ $name is empty"; stuck; else echo "  ✓ $name"; fi
 }
+
+opens() { # name, args...
+  local name="$1" now="$OUT/.start.png" began=$SECONDS; shift
+  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+  xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
+  sleep 1.5
+  for attempt in $(seq 20); do
+    snap "$now"
+    if ! check empty "$now"; then echo "  ✓ $name, $((SECONDS - began)) s"; rm -f "$now"; return 0; fi
+    sleep 1
+  done
+  EMPTY="$EMPTY $name"; echo "  ✗ $name is empty"; mv "$now" "$OUT/$name.png"; stuck
+}
+
+if [[ "$SET" == starts ]]; then
+  start usual
+  for round in 1 2 3 4 5 6 7 8; do
+    for theme in light dark millennium pinstripe wallpaper; do
+      for tab in home scenes studio lab more; do opens "start-$round-$tab-$theme" -uiDemo -tab "$tab" -theme "$theme"; done
+    done
+  done
+  if [ -n "$EMPTY" ]; then echo "::error::These starts stayed empty:$EMPTY"; exit 1; fi
+  echo "Every start showed a page"; exit 0
+fi
 
 if [[ "$SET" == sizes ]]; then
   for size in smallest largest; do

@@ -11,9 +11,9 @@ on:
         options: [screenshots, ipa]
         default: screenshots
       capture_set:
-        description: "What to photograph. All is pages, states and themes together; dispatch those three separately to run them side by side. Sizes is the smallest and the largest iPhone."
+        description: "What to photograph. All is pages, states and themes together; dispatch those three separately to run them side by side. Sizes is the smallest and the largest iPhone. Starts opens every tab in every theme again and again."
         type: choice
-        options: [all, pages, states, themes, sizes, four-utilities, studio, acceptance, brand-audit, device-workflows]
+        options: [all, pages, states, themes, sizes, starts, four-utilities, studio, acceptance, brand-audit, device-workflows]
         default: all
       system:
         description: "Which iOS to photograph. 18 uses the older Mac image, which still has it. 17, the oldest one Assay runs on, is downloaded first."
@@ -113,7 +113,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         # A page that came out empty fails the run. Its picture is still worth having.
-        if: ${{ !cancelled() && (steps.render.outcome == 'success' || steps.render.outcome == 'failure') }}
+        if: ${{ !cancelled() && inputs.capture_set != 'starts' && (steps.render.outcome == 'success' || steps.render.outcome == 'failure') }}
         with:
           name: Assay-screens
           path: docs/app-screens
