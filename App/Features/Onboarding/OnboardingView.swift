@@ -1,75 +1,122 @@
 import SwiftUI
 
+/// Two steps: what Assay is, shown on this very iPhone, and how it should reach it.
 struct OnboardingView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
-    @State private var step = 0
+    @State private var path: [Step] = AssayPreviewArguments.state("engine-step") ? [.engine] : []
     @State private var choice: EngineMode = .iphone
     @State private var name = ""
+    @State private var facts: [Fact] = []
+    @State private var opened = false
+    @FocusState private var naming: Bool
+
+    private enum Step: Hashable { case engine }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                switch step {
-                case 0: welcome
-                default: engine
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 24)
-
-            VStack(spacing: 10) {
-                Button(step == 0 ? "Continue" : "Get started") { advance() }
-                    .buttonStyle(PrimaryButtonStyle())
-                if step == 1 {
-                    Button("Explore with a demo device") { finish(.demo) }.buttonStyle(.plain).foregroundStyle(t.ink2).font(.system(size: 15))
-                }
-            }
-            .padding(.horizontal, 24).padding(.bottom, 24)
+        NavigationStack(path: $path) {
+            welcome.navigationDestination(for: Step.self) { _ in engine }
         }
-        .background(ThemedBackground())
     }
+
+    // MARK: Welcome
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Spacer().frame(height: 24)
-            Image("fold-symbol").renderingMode(.template).resizable().scaledToFit().frame(width: 94, height: 94).foregroundStyle(t.ink).accessibilityHidden(true)
-            Text("Assay").font(.largeTitle.weight(.bold)).tracking(-1).foregroundStyle(t.ink)
-            Text("Check your iPhone, edit wallpapers and inspect the apps you sign.")
-                .font(.body).foregroundStyle(t.ink2)
-            TextField("Your name (optional)", text: $name)
-                .padding(14).background(t.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .padding(.top, 12)
+        Page("Assay", root: true, heading: false) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    if !t.isHomage {
+                        FoldMark().fill(t.ink).frame(width: 17, height: 24).accessibilityHidden(true)
+                        Text("Assay").typeStyle(.headline).foregroundStyle(t.ink)
+                    }
+                    Spacer(minLength: 0)
+                    StepCue(1)
+                }
+                phone
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                PageHeading("This is your iPhone,", second: "opened up.")
+                Text("Check your iPhone, edit wallpapers and inspect the apps you sign.")
+                    .typeStyle(.body).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            Slab {
+                FieldRow("Your name", hint: "Optional. Only used to greet you on Home.") {
+                    TextField("Your name", text: $name, prompt: Text("Name").foregroundStyle(t.ink2))
+                        .textContentType(.givenName).autocorrectionDisabled().submitLabel(.done).focused($naming)
+                }
+            }
+        }
+        .pinned {
+            Button("Continue") {
+                model.userName = name.trimmingCharacters(in: .whitespaces)
+                naming = false
+                path = [.engine]
+            }
+            .buttonStyle(PrimaryButtonStyle())
+        }
+        .task {
+            // The same public facts Lab shows, read here and sent nowhere.
+            facts = LocalFacts.collect()
+            try? await Task.sleep(for: .milliseconds(250))
+            opened = true
         }
     }
+
+    private var phone: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            DeviceFigure(facts: facts, open: opened)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Read on this iPhone just now").typeStyle(.headline).foregroundStyle(t.heroInk)
+                Text("Nothing was sent and nothing was changed.").typeStyle(.note).foregroundStyle(t.heroInk2)
+            }
+            .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+            .padding(.leading, 14)
+        }
+        .padding(.leading, 6).padding(.trailing, 14).padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .featureSurface()
+    }
+
+    // MARK: Engine
 
     private var engine: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Spacer().frame(height: 40)
-            Text("How should Assay reach your iPhone?").font(.title.bold()).foregroundStyle(t.ink)
-            Text("You can change this later in More › Engine.").foregroundStyle(t.ink2)
-            option(.mac, "Mac companion", "Hand off a standard USB backup to your Mac and import its result.")
-            option(.iphone, "iPhone only", "Check the clock, inspect logs, or save a corrected copy of a display preset.")
+        Page("Engine", heading: false) {
+            VStack(alignment: .leading, spacing: 8) {
+                StepCue(2)
+                PageHeading("How should Assay reach your iPhone?", role: .title)
+                Text("You can change this later in More › Engine.").typeStyle(.body).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(alignment: .leading, spacing: Metrics.gap) {
+                option(.iphone, "iPhone only", "Check the clock, inspect logs, or save a corrected copy of a display preset.", hue: .sky)
+                option(.mac, "Mac companion", "Hand off a standard USB backup to your Mac and import its result.", hue: .peach)
+                NoteText("Neither can change system settings. The demo device can, so you can practise reviewing and undoing a change.")
+            }
+        }
+        .pinned {
+            Button("Get started") { finish(choice) }.buttonStyle(PrimaryButtonStyle())
+            Button("Explore with a demo device") { finish(.demo) }.buttonStyle(SecondaryButtonStyle())
         }
     }
 
-    private func option(_ m: EngineMode, _ title: String, _ detail: String) -> some View {
-        Button { choice = m; Haptics.selection() } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: choice == m ? "largecircle.fill.circle" : "circle").foregroundStyle(choice == m ? t.accentColor : t.ink3).font(.system(size: 22))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(t.ink)
-                    Text(detail).font(.subheadline).foregroundStyle(t.ink2).multilineTextAlignment(.leading)
+    private func option(_ mode: EngineMode, _ title: String, _ detail: String, hue: ModuleHue) -> some View {
+        let selected = choice == mode, shape = RoundedRectangle(cornerRadius: t.tileRadius, style: .continuous)
+        return Button { choice = mode; Haptics.selection() } label: {
+            HStack(alignment: .center, spacing: 14) {
+                EngineArt(mode: mode, hue: hue).frame(width: 92, height: 104)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).typeStyle(.headline).foregroundStyle(t.tileInk)
+                    Text(detail).typeStyle(.sub).foregroundStyle(t.tileInk2)
                 }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
+                ChoiceMark(selected: selected)
             }
-            .padding(14).background(t.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(choice == m ? t.accentColor : .clear, lineWidth: 2))
-        }.buttonStyle(.plain)
-    }
-
-    private func advance() {
-        if step == 0 { model.userName = name.trimmingCharacters(in: .whitespaces); step = 1 } else { finish(choice) }
+            .padding(16)
+            .tileSurface(hue)
+            .overlay { shape.strokeBorder(selected ? t.tileInk : .clear, lineWidth: 2) }
+        }
+        .buttonStyle(CardButtonStyle())
+        .accessibilityElement(children: .combine).accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
     private func finish(_ mode: EngineMode) {
@@ -77,4 +124,11 @@ struct OnboardingView: View {
         model.hasOnboarded = true
         Task { await model.refresh() }
     }
+}
+
+private struct StepCue: View {
+    @Environment(\.theme) private var t
+    let step: Int
+    init(_ step: Int) { self.step = step }
+    var body: some View { Text("Step \(step) of 2").typeStyle(.sub).foregroundStyle(t.ink2).monospacedDigit() }
 }

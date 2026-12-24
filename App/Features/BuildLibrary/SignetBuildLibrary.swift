@@ -2,45 +2,179 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 private struct BuildIPADocument: FileDocument {
-    static let ipa = UTType(filenameExtension:"ipa") ?? .data
-    static var readableContentTypes:[UTType]{[ipa]}
-    var data:Data
-    init(_ bytes:Data){data=bytes}
-    init(configuration:ReadConfiguration)throws{throw CocoaError(.fileReadUnsupportedScheme)}
-    func fileWrapper(configuration:WriteConfiguration)throws->FileWrapper{FileWrapper(regularFileWithContents:data)}
+    static let ipa = UTType(filenameExtension: "ipa") ?? .data
+    static var readableContentTypes: [UTType] { [ipa] }
+    var data: Data
+    init(_ bytes: Data) { data = bytes }
+    init(configuration: ReadConfiguration) throws { throw CocoaError(.fileReadUnsupportedScheme) }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
-struct SignetBuildLibrary:View {
-    @Environment(\.theme) private var theme
-    @State private var token=""
-    @State private var builds:[SignetBuildRef]=[]
-    @State private var selected:SignetBuildRef?
-    @State private var verified:SignetVerifiedPayload?
-    @State private var busy=false
-    @State private var notice=""
-    @State private var exporting=false
-    @State private var sequence=UUID()
-    private let client=SignetBuildClient()
-    var body:some View {
-        List {
-            Section {
-                SecureField("Repository read token",text:$token).textInputAutocapitalization(.never).autocorrectionDisabled(true).privacySensitive().disabled(busy)
-                Button("List available builds",systemImage:"arrow.clockwise"){list()}.disabled(busy || token.isEmpty)
-            } header:{Text("JoeSupportWiz / Assay")} footer:{Text("Use a fine-grained GitHub token restricted to this private repository with Actions: Read. Kept in memory on this screen only. No Apple login is needed. Listing sends a request to GitHub.")}.rowCard()
-            if !builds.isEmpty {
-                Section("Available artifacts") { ForEach(builds){ b in
-                    Button { selected=b;verified=nil;notice="" } label:{HStack{VStack(alignment:.leading){Text("Run #\(String(b.run))");Text("\(b.branch) · \(b.sha.prefix(10))").font(.caption.monospaced()).foregroundStyle(.secondary)};Spacer();if selected?.id==b.id{Image(systemName:"checkmark")}}}.disabled(busy)
-                }}.rowCard()
-            }
-            if let b=selected {
-                Section {LabeledContent("Archive size",value:ByteCountFormatter.string(fromByteCount:Int64(b.size),countStyle:.file));Text(b.digest).font(.caption.monospaced()).textSelection(.enabled);Button("Download and verify",systemImage:"checkmark.shield"){download(b)}.disabled(busy || token.isEmpty)} header:{Text("Review this archive")} footer:{Text("Checks the GitHub workflow, source revision and archive SHA-256 before accepting the IPA. This does not establish an Apple signature or install anything.")}.rowCard()
-            }
-            if let verified {Section("Verified IPA"){LabeledContent("Version",value:"\(verified.version) (\(verified.build))");LabeledContent("Extensions",value:"\(verified.parts)");Text("IPA SHA-256: \(verified.digest)").font(.caption.monospaced()).textSelection(.enabled);Button("Save IPA to Files",systemImage:"square.and.arrow.down"){exporting=true}}.rowCard()}
-            if busy || !notice.isEmpty{Section {HStack{if busy{ProgressView()};Text(notice)} }.rowCard()}
-        }.themedList().navigationTitle("Assay builds").navigationBarTitleDisplayMode(.inline)
-        .fileExporter(isPresented:$exporting,document:verified.map{BuildIPADocument($0.bytes)},contentType:BuildIPADocument.ipa,defaultFilename:"Assay-\(selected.map{String($0.sha.prefix(8))} ?? "unsigned")"){result in if case .success=result{notice="Saved. Open the file in Signet to inspect its app and extension before signing."}}
-        .onChange(of:token){_,_ in builds=[];selected=nil;verified=nil;notice=""}
-        .onDisappear {sequence=UUID();token="";builds=[];selected=nil;verified=nil;busy=false}
+
+/// Lists, checks and saves on one page: leaving it forgets the token and the bytes.
+struct SignetBuildLibrary: View {
+    @Environment(\.theme) private var t
+    @State private var token = ""
+    @State private var builds: [SignetBuildRef] = []
+    @State private var selected: SignetBuildRef?
+    @State private var verified: SignetVerifiedPayload?
+    @State private var working: String?
+    @State private var message: Message?
+    @State private var exporting = false
+    @State private var sequence = UUID()
+    @State private var sample = false
+    @FocusState private var typing: Bool
+    private let client = SignetBuildClient()
+
+    private struct Message { let kind: Notice.Kind, title: String, detail: String? }
+
+    private var second: String {
+        if verified != nil { return "1 build checked." }
+        return builds.isEmpty ? "Unsigned, straight from GitHub." : "\(builds.count.of("build")) available."
     }
-    private func list(){let op=UUID(),key=token.trimmingCharacters(in:.whitespacesAndNewlines);sequence=op;selected=nil;verified=nil;busy=true;notice="Reading GitHub artifact metadata…";Task { do{let v=try await client.list(key);guard sequence==op else{return};builds=v;notice=v.isEmpty ? "No current, eligible unsigned IPA artifacts.":"Select a build to review it."}catch{guard sequence==op else{return};notice=(error as? BuildFetchError)?.rawValue ?? "Cannot list builds."};busy=false }}
-    private func download(_ ref:SignetBuildRef){let op=UUID(),key=token.trimmingCharacters(in:.whitespacesAndNewlines);sequence=op;verified=nil;busy=true;notice="Verifying workflow and downloaded bytes…";Task { do{let v=try await client.fetch(ref,key:key);guard sequence==op else{return};verified=v;notice="Artifact integrity verified. Apple signing has not been checked."}catch{guard sequence==op else{return};notice=(error as? BuildFetchError)?.rawValue ?? "Cannot verify this archive. Nothing was exported."};busy=false }}
+
+    var body: some View {
+        Page("Assay builds", second: second) {
+            if verified == nil { access }
+            if !builds.isEmpty, verified == nil { list }
+            if let selected, verified == nil { archive(selected) }
+            if let verified { checked(verified) }
+            if builds.isEmpty, message == nil {
+                EmptyPlate("Builds will be listed here.", detail: "Choose one and Assay checks its workflow, source revision and SHA-256. Then save the IPA and open it in Signet.")
+            }
+        }
+        .pinned { action }
+        .fileExporter(isPresented: $exporting, document: verified.map { BuildIPADocument($0.bytes) }, contentType: BuildIPADocument.ipa,
+                      defaultFilename: "Assay-\(selected.map { String($0.sha.prefix(8)) } ?? "unsigned")") { result in
+            if case .success = result { message = Message(kind: .success, title: "Saved", detail: "Open the file in Signet to inspect its app and extension before signing.") }
+        }
+        .onChange(of: token) { _, _ in builds = []; selected = nil; verified = nil; message = nil }
+        .task { if AssayPreviewArguments.has("-state") { await seed() } }
+        .onDisappear { sequence = UUID(); token = ""; builds = []; selected = nil; verified = nil; working = nil }
+    }
+
+    @ViewBuilder private var action: some View {
+        if let working {
+            WorkingRow(working).frame(minHeight: 52)
+        } else if verified != nil {
+            Button("Save IPA to Files") { exporting = true }.buttonStyle(PrimaryButtonStyle())
+        } else if let selected {
+            Button("Download and verify") { download(selected) }.buttonStyle(PrimaryButtonStyle()).disabled(token.isEmpty)
+        } else {
+            if token.isEmpty { Text("Enter a read token to list builds.").typeStyle(.note).foregroundStyle(t.ink2) }
+            Button("List available builds") { typing = false; fetchList() }.buttonStyle(PrimaryButtonStyle()).disabled(token.isEmpty)
+        }
+    }
+
+    // MARK: Parts
+
+    private var access: some View {
+        Slab(note: "Use a fine-grained GitHub token restricted to this repository with Actions: Read. Kept in memory on this screen only. No Apple login is needed. Listing sends a request to GitHub.") {
+            ValueRow("Repository", SignetBuildRef.repo)
+            FieldRow("Read token") {
+                SecureField("Read token", text: $token, prompt: Text("github_pat_…").foregroundStyle(t.ink2))
+                    .textInputAutocapitalization(.never).autocorrectionDisabled(true).privacySensitive().focused($typing).disabled(working != nil)
+            }
+            if selected == nil, let message { Notice(message.kind, message.title, detail: message.detail) }
+        }
+    }
+
+    private var list: some View {
+        Slab("Choose a build", demo: sample) {
+            ForEach(builds) { b in
+                ChoiceRow("Run #\(String(b.run))", detail: "\(b.branch), \(b.sha.prefix(10)), \(b.size.fileSize)", selected: selected?.id == b.id) {
+                    selected = b; verified = nil; message = nil; Haptics.selection()
+                }
+                .disabled(working != nil)
+            }
+        }
+    }
+
+    private func archive(_ b: SignetBuildRef) -> some View {
+        Slab("Before you download", note: "Checks the GitHub workflow, source revision and archive SHA-256 before accepting the IPA. This does not establish an Apple signature or install anything.") {
+            ValueRow("Archive size", b.size.fileSize)
+            digest("Expected archive SHA-256", b.digest)
+            if let message { Notice(message.kind, message.title, detail: message.detail) }
+        }
+    }
+
+    private func checked(_ v: SignetVerifiedPayload) -> some View {
+        Slip(tail: .none, draft: sample) {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text("Archive integrity verified").typeStyle(.sub).foregroundStyle(t.ink2)
+                        if sample { DemoStamp() }
+                    }
+                    Text("Assay \(v.version) (\(v.build))").typeStyle(.title).foregroundStyle(t.ink)
+                    Text("With \(v.parts.of("extension")), unsigned").typeStyle(.sub).foregroundStyle(t.ink2)
+                }
+                .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                HStack(alignment: .top, spacing: 6) {
+                    Hallmark(shape: .shield, sign: .symbol("gearshape"), caption: "GitHub workflow", finish: .verified)
+                    Hallmark(shape: .arch, sign: .symbol("arrow.triangle.branch"), caption: "Source revision", finish: .verified)
+                    Hallmark(shape: .cut, sign: .symbol("checkmark"), caption: "SHA-256", finish: .verified)
+                    Hallmark(shape: .oval, sign: .symbol("signature"), caption: "Apple signing not checked", finish: .open)
+                }
+                Hairline()
+                digest("IPA SHA-256", v.digest)
+                if let message { Hairline(); Notice(message.kind, message.title, detail: message.detail) }
+            }
+        } stub: { EmptyView() }
+    }
+
+    private func digest(_ name: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(name).typeStyle(.note).foregroundStyle(t.ink2)
+            Text(value).typeStyle(.monoSmall).foregroundStyle(t.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: Work
+
+    private func fetchList() {
+        let op = UUID(), key = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        sequence = op; selected = nil; verified = nil; message = nil; working = "Reading GitHub artifact metadata…"
+        Task {
+            do {
+                let found = try await client.list(key)
+                guard sequence == op else { return }
+                builds = found
+                if found.isEmpty { message = Message(kind: .info, title: "No builds to list", detail: "GitHub has no current, eligible unsigned IPA artifacts.") }
+            } catch {
+                guard sequence == op else { return }
+                message = Message(kind: .problem, title: "Not listed", detail: (error as? BuildFetchError)?.rawValue ?? "Cannot list builds.")
+            }
+            working = nil
+        }
+    }
+    private func download(_ ref: SignetBuildRef) {
+        let op = UUID(), key = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        sequence = op; verified = nil; message = nil; working = "Verifying workflow and downloaded bytes…"
+        Task {
+            do {
+                let payload = try await client.fetch(ref, key: key)
+                guard sequence == op else { return }
+                withAnimation(Motion.settle) { verified = payload }
+                Haptics.success()
+            } catch {
+                guard sequence == op else { return }
+                message = Message(kind: .problem, title: "Not accepted", detail: (error as? BuildFetchError)?.rawValue ?? "Cannot verify this archive. Nothing was exported.")
+                Haptics.warning()
+            }
+            working = nil
+        }
+    }
+
+    /// CI only: made-up builds, never fetched.
+    private func seed() async {
+        guard AssayPreviewArguments.state("builds-listed") || AssayPreviewArguments.state("build-verified") else { return }
+        token = "sample"
+        try? await Task.sleep(for: .milliseconds(400))
+        func hex(_ seed: Int, _ count: Int) -> String { (0..<count).map { String(($0 * seed + 5) % 16, radix: 16) }.joined() }
+        builds = [(214, 7, 8_912_004), (209, 11, 8_904_120), (198, 3, 8_731_552)].map { run, seed, size in
+            SignetBuildRef(id: run, run: run, sha: hex(seed, 40), branch: "main", digest: hex(seed + 2, 64), size: size)
+        }
+        sample = true; selected = builds[0]
+        if AssayPreviewArguments.state("build-verified") { verified = SignetVerifiedPayload(bytes: Data(), digest: hex(13, 64), version: "1.0", build: "214", parts: 1) }
+    }
 }

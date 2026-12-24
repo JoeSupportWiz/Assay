@@ -3,8 +3,19 @@ import SwiftUI
 @main
 struct AssayApp: App {
     @State private var model = AppModel()
+    private var gate: some View { AssayPrivacyGate { RootView() } }
     var body: some Scene {
-        WindowGroup { AssayPrivacyGate { RootView().environment(model) }.task { await AssaySupporterStore.shared.start() } }
+        WindowGroup {
+            Group {
+                #if DEBUG
+                if AssayPreviewArguments.state("locked") { PrivacyCover(locked: true, active: true) } else { gate }
+                #else
+                gate
+                #endif
+            }
+            .environment(model)
+            .task { await AssaySupporterStore.shared.start() }
+        }
     }
 }
 
@@ -23,7 +34,7 @@ struct RootView: View {
         .environment(\.statusBarHeight, statusBar)
         .environment(\.theme, theme)
         .tint(theme.accentColor)
-        .preferredColorScheme(preferredScheme)
+        .preferredColorScheme(model.themeID.scheme)
         .onOpenURL { url in
             guard model.hasOnboarded, let target = AssaySurfaceRoute(url: url) else { return }
             switch target {
@@ -36,14 +47,6 @@ struct RootView: View {
         .task(id: model.engineGeneration) {
             await model.refresh()
             if AssayPreviewArguments.state("checked") { await model.runCheck() }
-        }
-    }
-
-    private var preferredScheme: ColorScheme? {
-        switch model.themeID {
-        case .auto: nil
-        case .dark, .wallpaper: .dark
-        case .light, .millennium, .pinstripe: .light
         }
     }
 }

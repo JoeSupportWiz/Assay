@@ -192,12 +192,7 @@ extension Receipt {
         case .rolledBack: "Rolled back"
         }
     }
-    var when: String {
-        let time = date.formatted(date: .omitted, time: .shortened)
-        if Calendar.current.isDateInToday(date) { return "Today \(time)" }
-        if Calendar.current.isDateInYesterday(date) { return "Yesterday \(time)" }
-        return date.formatted(date: .abbreviated, time: .shortened)
-    }
+    var when: String { date.when }
 }
 
 extension ReceiptStore {

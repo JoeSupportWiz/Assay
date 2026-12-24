@@ -3,117 +3,221 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct FileVaultView: View {
+    @Environment(\.theme) private var t
     @AppStorage("vault.liveStatus") private var liveStatus = false
     @State private var history = VaultHistory()
+    @State private var reading = Reading.loading
     @State private var picking = false
-    @State private var restore: Selection?
+    /// Set before the importer opens: saving picks many files, restoring picks one folder.
+    @State private var next = Job.save
+    /// What the progress and the outcome below belong to.
+    @State private var job: Job?
     @State private var operation: UUID?
-    @State private var status = ""
-    @State private var loaded = false
-    private struct Selection { let snapshot: UUID, file: UUID }
+    @State private var step = ""
+    @State private var outcome: Outcome?
+
+    private enum Reading { case loading, done, failed }
+    private enum Job: Equatable { case save, restore(snapshot: UUID, file: UUID) }
+    private struct Outcome { let kind: Notice.Kind, title: String, detail: String? }
+
+    private var second: String {
+        if reading == .loading { return "Reading checkpoints." }
+        guard !history.snapshots.isEmpty else { return reading == .failed ? "Checkpoints couldn’t be read." : "Nothing saved yet." }
+        return "\(history.snapshots.count.of("checkpoint")), \(history.snapshots.reduce(0) { $0 + $1.files.count }.of("file"))."
+    }
 
     var body: some View {
-        List {
-            Section {
-                Button {
-                    restore = nil
-                    picking = true
-                } label: { Label("Choose files for checkpoint", systemImage: "doc.badge.plus") }
-                .disabled(operation != nil)
-                .rowCard()
-            } header: { Text("Selected files only") } footer: {
-                Text("Save up to 32 individual files: 16 MiB per file, 64 MiB per checkpoint. Identical contents are stored once. This is not a device or app backup.")
-            }
-            Section { Toggle("Show Live Activity", isOn: $liveStatus) } footer: { Text("Publish the last reported step on the Lock Screen while saving or restoring a file. No filenames, no background keep-alive.") }.rowCard()
-            if !status.isEmpty {
-                Section("Status") {
-                    HStack {
-                        if operation != nil { ProgressView().accessibilityHidden(true) }
-                        Text(status)
-                    }.rowCard()
+        Page("File Vault", second: second, hue: .peach, art: .vault) {
+            if job == .save, let outcome { Slab { notice(outcome) } }
+            if reading == .failed {
+                Slab {
+                    Notice(.problem, "Couldn’t load the checkpoints", detail: "Unlock this iPhone and try again.")
+                    Button("Try again") { Task { await load() } }
                 }
             }
-            Section {
-                if history.unreadable > 0 { Text("Unreadable checkpoints: \(history.unreadable)").rowCard() }
-                if loaded && history.snapshots.isEmpty && history.unreadable == 0 { Text("No checkpoints yet.").rowCard() }
-                ForEach(history.snapshots) { snapshot in
-                    DisclosureGroup {
-                        ForEach(snapshot.files) { file in
-                            Button {
-                                restore = Selection(snapshot: snapshot.id, file: file.id)
-                                picking = true
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading) {
-                                        Text(verbatim: file.name).privacySensitive()
-                                        Text(ByteCountFormatter.string(fromByteCount: Int64(file.size), countStyle: .file))
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "square.and.arrow.up")
-                                }
-                            }
-                            .accessibilityHint("Choose a folder for a verified copy")
-                            .disabled(operation != nil)
-                        }
-                    } label: {
-                        VStack(alignment: .leading) {
-                            Text(snapshot.date.formatted(date: .abbreviated, time: .standard))
-                            Text("Files: \(snapshot.files.count)").font(.caption).foregroundStyle(.secondary)
-                            if let stored = snapshot.storedBytes, let reused = snapshot.reusedBytes {
-                                Text("New: \(stored.formatted()) B · reused: \(reused.formatted()) B").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                            }
-                        }
-                    }.rowCard()
-                }
-            } header: { Text("Checkpoints") } footer: {
-                Text("Open a checkpoint and tap a file to restore it to a folder in Files. An existing file is never replaced. Vault copies stay in Assay until you export them; deleting Assay removes the vault.")
+            if history.unreadable > 0 {
+                Slab { Notice(.caution, "\(history.unreadable.of("checkpoint")) can’t be read", detail: "Its information is damaged or unsupported, so it isn’t listed.") }
+            }
+            checkpoints
+            limits
+            Slab(note: "Shows the last reported step on the Lock Screen while a file is saved or restored. No filenames, no background keep-alive.") {
+                Toggle("Live Activity", isOn: $liveStatus)
             }
         }
-        .themedList()
-        .navigationTitle("Files Vault")
-        .fileImporter(isPresented: $picking, allowedContentTypes: restore == nil ? [.item] : [.folder],
-                      allowsMultipleSelection: restore == nil) { result in
+        .pinned {
+            if operation != nil, job == .save {
+                WorkingRow(step).frame(minHeight: 52)
+            } else {
+                Button("Choose files to save") { next = .save; picking = true }
+                    .buttonStyle(PrimaryButtonStyle()).disabled(operation != nil)
+            }
+        }
+        .fileImporter(isPresented: $picking, allowedContentTypes: next == .save ? [.item] : [.folder], allowsMultipleSelection: next == .save) { result in
+            let chosen = next
             switch result {
             case .success(let urls):
                 guard !urls.isEmpty else { return }
-                let selection = restore
-                Task { await perform(urls, selection) }
+                Task { await perform(urls, chosen) }
             case .failure(let error):
                 let e = error as NSError
-                status = e.domain == NSCocoaErrorDomain && e.code == NSUserCancelledError
-                    ? "Selection cancelled." : "Files could not open the selection. Try again."
+                guard !(e.domain == NSCocoaErrorDomain && e.code == NSUserCancelledError) else { return }
+                job = chosen
+                outcome = Outcome(kind: .problem, title: "Files couldn’t open the selection", detail: "Try choosing it again.")
             }
         }
         .task {
-            do { history = try await VaultStore.shared.history(); loaded = true }
-            catch { status = "Could not load checkpoint history." }
+            await load()
+            if AssayPreviewArguments.state("vault-saved") { await seed() }
         }
     }
 
-    private func perform(_ urls: [URL], _ selection: Selection?) async {
-        guard operation == nil else { return }
-        let token = UUID()
-        operation = token
-        var verified = false
-        VaultStatusActivity.shared.start(id:token,restoring:selection != nil,enabled:liveStatus)
-        defer { VaultStatusActivity.shared.end(id: token,verified: verified); operation = nil }
-        status = "Opening selection…"
-        let progress: @Sendable (String) -> Void = { message in
-            DispatchQueue.main.async { if operation == token { status = message; VaultStatusActivity.shared.update(id:token,stage:message) } }
+    // MARK: Checkpoints
+
+    @ViewBuilder private var checkpoints: some View {
+        if let latest = history.snapshots.first {
+            Slab("Latest checkpoint", note: "Restoring writes a checked copy to a folder you choose. An existing file is never replaced.") {
+                CheckpointLabel(snapshot: latest)
+                files(latest)
+            }
+        } else if reading == .done, history.unreadable == 0 {
+            EmptyPlate("Keep a copy before you change a file.", detail: "Choose files and Assay stores an exact copy of each, checked by its hash. Restore any of them to a folder later.")
         }
+        if history.snapshots.count > 1 {
+            Slab("Earlier") {
+                ForEach(history.snapshots.dropFirst()) { snapshot in
+                    DisclosureGroup {
+                        SlabRows { files(snapshot) }.padding(.horizontal, -Metrics.rowH).padding(.vertical, -Metrics.rowV)
+                    } label: { CheckpointLabel(snapshot: snapshot) }
+                }
+            }
+        }
+    }
+
+    private func files(_ snapshot: VaultSnapshot) -> some View {
+        ForEach(snapshot.files) { file in
+            let mine = Job.restore(snapshot: snapshot.id, file: file.id)
+            RowAction(file.name, detail: file.size.fileSize, glyph: .symbol(Self.symbol(file.name)), verb: "Restore") { next = mine; picking = true }
+                .privacySensitive().disabled(operation != nil)
+                .accessibilityHint("Choose a folder for a verified copy")
+            if job == mine {
+                if operation != nil { WorkingRow(step) } else if let outcome { notice(outcome) }
+            }
+        }
+    }
+
+    private func notice(_ o: Outcome) -> Notice { Notice(o.kind, o.title, detail: o.detail) }
+
+    private static func symbol(_ name: String) -> String {
+        guard let type = UTType(filenameExtension: (name as NSString).pathExtension) else { return "doc" }
+        if type.conforms(to: .image) { return "photo" }
+        if type.conforms(to: .movie) { return "film" }
+        if type.conforms(to: .audio) { return "waveform" }
+        if type.conforms(to: .archive) { return "doc.zipper" }
+        if type.conforms(to: .json) || type.conforms(to: .propertyList) || type.conforms(to: .sourceCode) { return "curlybraces" }
+        return type.conforms(to: .text) || type.conforms(to: .pdf) ? "doc.text" : "doc"
+    }
+
+    private var limits: some View {
+        Slab("What fits", note: "Identical contents are stored once. Copies stay in Assay until you export them; deleting Assay removes the vault. This is not a device or app backup.") {
+            ValueRow("Files in a checkpoint", "Up to 32")
+            ValueRow("One file", "16 MiB")
+            ValueRow("One checkpoint", "64 MiB")
+        }
+    }
+
+    // MARK: Work
+
+    private func load() async {
+        reading = .loading
+        do { history = try await VaultStore.shared.history(); reading = .done } catch { reading = .failed }
+    }
+
+    private func perform(_ urls: [URL], _ work: Job) async {
+        guard operation == nil else { return }
+        let token = UUID(), restoring = work != .save
+        operation = token; job = work; outcome = nil
+        var verified = false
+        VaultStatusActivity.shared.start(id: token, restoring: restoring, enabled: liveStatus)
+        defer { VaultStatusActivity.shared.end(id: token, verified: verified); operation = nil }
+        step = "Opening selection…"
+        let progress: @Sendable (String) -> Void = { message in
+            DispatchQueue.main.async { if operation == token { step = message; VaultStatusActivity.shared.update(id: token, stage: message) } }
+        }
+        func stopped(_ kind: Notice.Kind, _ detail: String) { outcome = Outcome(kind: kind, title: restoring ? "Not restored" : "Not saved", detail: detail) }
         do {
-            if let selection {
-                try await VaultStore.shared.restore(snapshot: selection.snapshot, file: selection.file, to: urls[0], progress: progress)
-                status = "Verified copy saved to the selected folder."
-            } else {
-                let s = try await VaultStore.shared.checkpoint(urls, progress: progress)
-                history.snapshots.insert(s, at: 0)
-                status = "Checkpoint saved and verified. Files: \(s.files.count)."
+            switch work {
+            case .restore(let snapshot, let file):
+                try await VaultStore.shared.restore(snapshot: snapshot, file: file, to: urls[0], progress: progress)
+                outcome = Outcome(kind: .success, title: "Verified copy saved", detail: "In the folder you chose.")
+            case .save:
+                let saved = try await VaultStore.shared.checkpoint(urls, progress: progress)
+                withAnimation(Motion.settle) { history.snapshots.insert(saved, at: 0) }
+                reading = .done
+                outcome = Outcome(kind: .success, title: "Checkpoint saved and verified", detail: "\(saved.files.count.of("file")), \(saved.size.fileSize).")
             }
             verified = true
-        } catch let fault as VaultFault { status = fault.rawValue }
-        catch is CancellationError { status = "Operation cancelled." }
-        catch { status = "Could not complete the operation. Check file availability, free space and access." }
+            Haptics.success()
+        } catch let fault as VaultFault { stopped(.problem, fault.rawValue) }
+        catch is CancellationError { stopped(.info, "Operation cancelled.") }
+        catch { stopped(.problem, "Could not complete the operation. Check file availability, free space and access.") }
+        if !verified { Haptics.warning() }
+    }
+
+    /// CI only: saves generated files twice through the real store, so a checkpoint that reuses bytes can be photographed.
+    private func seed() async {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("vault-sample", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for round in 1...2 {
+            let urls = [("Home layout.json", 48_200), ("Dusk wallpaper.png", 3_420_000), ("Field notes.txt", 912_600 * round)].map { name, size in
+                let url = folder.appendingPathComponent(name)
+                try? Data(repeating: UInt8(name.count), count: size).write(to: url)
+                return url
+            }
+            await perform(urls, .save)
+        }
+    }
+}
+
+extension VaultSnapshot {
+    var size: Int { files.reduce(0) { $0 + $1.size } }
+}
+
+/// When it was saved, how much it holds, and how much of that was new.
+private struct CheckpointLabel: View {
+    @Environment(\.theme) private var t
+    let snapshot: VaultSnapshot
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(snapshot.date.when).typeStyle(.headline).foregroundStyle(t.ink)
+                Text("\(snapshot.files.count.of("file")), \(snapshot.size.fileSize)").typeStyle(.sub).foregroundStyle(t.ink2).monospacedDigit()
+            }
+            // Older checkpoints didn't record the split, so they show none.
+            if let stored = snapshot.storedBytes, let reused = snapshot.reusedBytes, stored + reused > 0 {
+                VStack(alignment: .leading, spacing: 5) {
+                    StorageBar(stored: stored, reused: reused)
+                    Text(reused == 0 ? "All new" : stored == 0 ? "All \(reused.fileSize) already stored" : "\(stored.fileSize) new, \(reused.fileSize) already stored")
+                        .typeStyle(.note).foregroundStyle(t.ink2).monospacedDigit()
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true).padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Solid was written this time. Dashed was already in the vault, so nothing was written.
+private struct StorageBar: View {
+    @Environment(\.theme) private var t
+    let stored: Int, reused: Int
+    var body: some View {
+        GeometryReader { proxy in
+            let share = CGFloat(stored) / CGFloat(max(stored + reused, 1)), room = proxy.size.width - (stored > 0 && reused > 0 ? 3 : 0)
+            HStack(spacing: 3) {
+                if stored > 0 { Capsule().fill(t.ink).frame(width: reused == 0 ? room : max(9, room * share)) }
+                if reused > 0 { Capsule().strokeBorder(t.ink2, style: StrokeStyle(lineWidth: 1.2, dash: [3, 2.4])) }
+            }
+        }
+        .frame(height: 9).accessibilityHidden(true)
     }
 }

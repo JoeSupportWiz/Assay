@@ -45,7 +45,8 @@ enum OpenedPhone {
         pen.sheet(.soft(0, 0, w, h, 12 * k), x: inset, y: inset, z: max(readZ * open, 1), depth: 3, fill: ink.known, edge: ink.knownEdge) { g in
             if r.override != nil || (r.battery == nil && !r.batteryHidden && r.storage == nil) { sample(g, ink, r, w, h) } else { full(g, ink, r, w, h) }
         }
-        pen.ghost(outline, z: glassZ * open)
+        // Folded shut, the glass is simply on the phone. Its outline only appears as it lifts away.
+        if open > 0.02 { pen.ghost(outline, z: glassZ * open) }
         let glass = Fold.face(z: glassZ * open)
         switch r.top {
         case .island: pen.g.fill(Path.pill((width - 26) / 2, 6.6, 26, 7.8).applying(glass), ink.glassIsland)

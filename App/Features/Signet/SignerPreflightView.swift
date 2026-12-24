@@ -17,6 +17,7 @@ private actor PreflightLoader {
 }
 
 struct SignerPreflightView: View {
+    @Environment(\.theme) private var t
     @State private var loader = PreflightLoader()
     @State private var pick = PreflightPick.certificate
     @State private var importing = false
@@ -25,77 +26,90 @@ struct SignerPreflightView: View {
     @State private var profiles: [ProfileRead] = []
     @State private var draft = ""
     @State private var target: String?
-    @State private var notice: String?
+    @State private var problem: String?
+    @State private var targetProblem: String?
     @State private var asOf = Date()
+    @State private var sample = false
+    @FocusState private var typing: Bool
+
+    private var second: String {
+        if work != nil { return "Reading locally." }
+        if cert == nil, profiles.isEmpty { return "Does a certificate match a profile?" }
+        return [cert == nil ? nil : "1 certificate", profiles.isEmpty ? nil : profiles.count.of("profile")].compactMap { $0 }.joined(separator: ", ") + "."
+    }
 
     var body: some View {
-        Form {
-            Section {
-                Text("Compare a public certificate with what provisioning profiles declare. No private key is needed.")
-                Button(cert == nil ? "Choose public certificate" : "Replace public certificate") { choose(.certificate) }
-                Button(profiles.isEmpty ? "Choose profiles" : "Replace profiles") { choose(.profiles) }
-                if work != nil { ProgressView("Reading locally…") }
-                if let notice { Text(notice).foregroundStyle(.secondary) }
-            } footer: {
-                Text("One .cer or certificate-only PEM (64 KiB); up to six .mobileprovision files (2 MiB each). No .p12, keys, or passwords.")
-            }
-            Section("Target bundle ID") {
-                TextField("com.example.app", text: $draft)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
-                    .onChange(of: draft) { _, _ in target = nil }
-                Button("Check target") {
-                    asOf = Date()
-                    if SignerPreflightRules.bundleID(draft) { target = draft; notice = nil }
-                    else { target = nil; notice = "Enter a concrete bundle ID using letters, numbers, hyphens, and nonempty dot-separated components." }
-                }.disabled(profiles.isEmpty || work != nil)
-                if let target { Text("Checked: \(target)") }
-            }
-            if let cert {
-                Section("Public certificate") {
-                    Text("SHA-256 · full DER").font(.caption)
-                    Text(cert.digest.map { String(format: "%02x", $0) }.joined()).font(.system(.footnote, design: .monospaced))
-                    if let starts = cert.starts {
-                        LabeledContent("Not before", value: starts.formatted())
-                        Text(asOf < starts ? "Validity period has not started" : "Validity period has started")
-                    } else { LabeledContent("Validity start", value: "Unknown") }
-                    expiry(cert.expires)
+        Page("Signer preflight", second: second) {
+            files
+            Slab(note: target.map { "Checked: \($0)" }) {
+                FieldRow("Target bundle ID") {
+                    TextField("Target bundle ID", text: $draft, prompt: Text("com.example.app").foregroundStyle(t.ink2))
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
+                        .submitLabel(.done).focused($typing)
                 }
+                if let targetProblem { Notice(.problem, "That isn’t a bundle ID", detail: targetProblem) }
             }
-            ForEach(profiles.indices, id: \.self) { i in
-                Section("Profile \(i + 1)") {
-                    switch profiles[i] {
-                    case .failure(let error): Text(error.rawValue); Text("Profile checks: Unknown")
-                    case .success(let claims):
-                        LabeledContent("Certificate in profile", value: SignerPreflightRules.membership(cert?.digest, in: claims.certificates).rawValue)
-                        expiry(claims.expires)
-                        LabeledContent("Allowed bundle pattern", value: claims.pattern ?? "Unknown")
-                        LabeledContent("Target matches pattern", value: SignerPreflightRules.target(target, allowedBy: claims.pattern).rawValue)
-                    }
-                }
-            }
-            Section("Limits of this check") {
-                Text("CMS signature and issuer trust: Unknown (not verified). Device eligibility, entitlements and signing identity are not checked.")
-                if cert != nil || !profiles.isEmpty { Text("Dates compared at \(asOf.formatted(date: .abbreviated, time: .standard)).") }
-                Button("Clear selected data", role: .destructive) { clear() }
-            }
+            ForEach(profiles.indices, id: \.self) { i in ProfileAnswers(number: i + 1, read: profiles[i], cert: cert, target: target, asOf: asOf, sample: sample) }
+            if let cert { certificate(cert) }
+            limits
         }
-        .navigationTitle("Signer preflight")
-        .fileImporter(isPresented: $importing, allowedContentTypes: allowedTypes,
-                      allowsMultipleSelection: pick == .profiles) { result in
+        .pinned {
+            if profiles.isEmpty { Text("Choose at least one profile to check a target.").typeStyle(.note).foregroundStyle(t.ink2) }
+            Button("Check target") { check() }.buttonStyle(PrimaryButtonStyle()).disabled(profiles.isEmpty || work != nil)
+        }
+        .onChange(of: draft) { _, _ in target = nil; targetProblem = nil }
+        .fileImporter(isPresented: $importing, allowedContentTypes: allowedTypes, allowsMultipleSelection: pick == .profiles) { result in
             if case .success(let urls) = result { load(urls) }
             else if case .failure(let error) = result, (error as NSError).code != NSUserCancelledError {
-                notice = "File selection could not be opened."
+                problem = "File selection could not be opened."
             }
         }
+        .task { if AssayPreviewArguments.state("preflight-read") { await seed() } }
         .onDisappear { clear() }
     }
 
-    @ViewBuilder private func expiry(_ date: Date?) -> some View {
-        let status = SignerPreflightRules.expiry(date, asOf: asOf)
-        LabeledContent("Expiry", value: status == .yes ? "Not expired" : status == .no ? "Expired" : "Unknown")
-        if let date { Text(date.formatted(date: .abbreviated, time: .standard)).font(.footnote) }
+    private var files: some View {
+        Slab(note: "No private key is needed. No .p12, keys, or passwords. Files are read here and not kept.") {
+            RowAction("Public certificate", detail: cert == nil ? "One .cer, or a certificate-only PEM. Up to 64 KiB." : "Read. Its details are below.",
+                      glyph: .symbol("checkmark.seal"), verb: cert == nil ? "Choose" : "Replace") { choose(.certificate) }.disabled(work != nil)
+            RowAction("Provisioning profiles", detail: profiles.isEmpty ? "Up to six .mobileprovision files, 2 MiB each." : "\(profiles.count.of("profile")) chosen.",
+                      glyph: .symbol("doc.text"), verb: profiles.isEmpty ? "Choose" : "Replace") { choose(.profiles) }.disabled(work != nil)
+            if work != nil { WorkingRow("Reading locally…") }
+            if let problem { Notice(.problem, "Not read", detail: problem) }
+        }
     }
 
+    private func certificate(_ cert: SignerPublicCertificate) -> some View {
+        Slab("Public certificate", demo: sample) {
+            ValueRow("Valid from", cert.starts.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Unknown")
+            if let starts = cert.starts, asOf < starts { Notice(.caution, "Not valid yet", detail: "Its validity period has not started.") }
+            ValueRow(SignerPreflightRules.expiry(cert.expires, asOf: asOf) == .no ? "Expired" : "Expires", cert.expires.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Unknown")
+            VStack(alignment: .leading, spacing: 3) {
+                Text("SHA-256 of the full DER").typeStyle(.note).foregroundStyle(t.ink2)
+                Text(cert.digest.map { String(format: "%02x", $0) }.joined()).typeStyle(.monoSmall).foregroundStyle(t.ink)
+                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var limits: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                NoteText("CMS signature and issuer trust: Unknown (not verified). Device eligibility, entitlements and signing identity are not checked.")
+                if cert != nil || !profiles.isEmpty { NoteText("Dates compared at \(asOf.formatted(date: .abbreviated, time: .standard)).") }
+            }
+            if cert != nil || !profiles.isEmpty || !draft.isEmpty { Button("Clear selected data") { clear() }.buttonStyle(SmallButtonStyle()) }
+        }
+    }
+
+    // MARK: Work
+
+    private func check() {
+        typing = false
+        asOf = Date()
+        if SignerPreflightRules.bundleID(draft) { target = draft; targetProblem = nil; Haptics.selection() }
+        else { target = nil; targetProblem = "Use letters, numbers and hyphens, in parts separated by dots, such as com.example.app."; Haptics.warning() }
+    }
     private var allowedTypes: [UTType] {
         (pick == .certificate ? ["cer", "pem"] : ["mobileprovision"]).compactMap { UTType(filenameExtension: $0) }
     }
@@ -104,11 +118,11 @@ struct SignerPreflightView: View {
         pick = kind; importing = true
     }
     private func load(_ urls: [URL]) {
-        work?.cancel(); work = nil; notice = nil; target = nil
+        work?.cancel(); work = nil; problem = nil; target = nil
         let kind = pick
         if kind == .certificate { cert = nil } else { profiles = [] }
         guard !urls.isEmpty, urls.count <= (kind == .profiles ? SignerPreflightReader.maxProfiles : 1) else {
-            notice = "Selection exceeds the file count limit or is empty."; return
+            problem = "Selection exceeds the file count limit or is empty."; return
         }
         work = Task { @MainActor in
             defer { if !Task.isCancelled { work = nil } }
@@ -120,11 +134,57 @@ struct SignerPreflightView: View {
                 }
                 asOf = Date()
             } catch {
-                if !Task.isCancelled { notice = (error as? SignerPreflightError ?? .file).rawValue }
+                if !Task.isCancelled { problem = (error as? SignerPreflightError ?? .file).rawValue }
             }
         }
     }
     private func clear() {
-        work?.cancel(); work = nil; cert = nil; profiles = []; draft = ""; target = nil; notice = nil
+        work?.cancel(); work = nil; cert = nil; profiles = []; draft = ""; target = nil; problem = nil; targetProblem = nil; sample = false
+    }
+
+    /// CI only: made-up claims, one matching, one not, one unreadable.
+    private func seed() async {
+        let day: TimeInterval = 86_400, digest = Data((0..<32).map { UInt8(($0 * 37 + 11) % 256) })
+        cert = SignerPublicCertificate(digest: digest, starts: Date(timeIntervalSinceNow: -200 * day), expires: Date(timeIntervalSinceNow: 165 * day))
+        profiles = [
+            .success(SignerProfileClaims(certificates: [digest], expires: Date(timeIntervalSinceNow: 40 * day), pattern: "com.example.fieldnotes")),
+            .success(SignerProfileClaims(certificates: [Data([1])], expires: Date(timeIntervalSinceNow: -3 * day), pattern: "com.example.widgets.*")),
+            .failure(.profile)
+        ]
+        sample = true; draft = "com.example.fieldnotes"
+        try? await Task.sleep(for: .milliseconds(400))
+        target = draft
+    }
+}
+
+/// What one profile declares about the chosen certificate, today's date and the target. Three separate answers, never one verdict.
+private struct ProfileAnswers: View {
+    @Environment(\.theme) private var t
+    let number: Int, read: ProfileRead, cert: SignerPublicCertificate?, target: String?, asOf: Date, sample: Bool
+
+    var body: some View {
+        Slab("Profile \(number)", demo: sample) {
+            switch read {
+            case .failure(let error):
+                Notice(.problem, "This file couldn’t be read", detail: "\(error.rawValue) Profile checks: Unknown.")
+            case .success(let claims):
+                HStack(alignment: .top, spacing: 6) {
+                    mark(SignerPreflightRules.membership(cert?.digest, in: claims.certificates), "Includes the certificate", "Certificate not in it", cert == nil ? "No certificate chosen" : "Certificate unknown")
+                    mark(SignerPreflightRules.expiry(claims.expires, asOf: asOf), "Not expired", "Expired", "Expiry unknown")
+                    mark(SignerPreflightRules.target(target, allowedBy: claims.pattern), "Allows the target", "Not for this target", target == nil ? "Target not checked" : "Target unknown")
+                }
+                .padding(.vertical, 6)
+                ValueRow("Expires", claims.expires.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Unknown")
+                ValueRow("Allowed bundle IDs", claims.pattern ?? "Unknown", mono: claims.pattern != nil)
+            }
+        }
+    }
+
+    private func mark(_ answer: SignerObservation, _ yes: String, _ no: String, _ unknown: String) -> Hallmark {
+        switch answer {
+        case .yes: Hallmark(shape: .cut, sign: .symbol("checkmark"), caption: yes, finish: .verified)
+        case .no: Hallmark(shape: .lozenge, sign: .symbol("xmark"), caption: no, finish: .warning)
+        case .unknown: Hallmark(shape: .oval, sign: .symbol("questionmark"), caption: unknown, finish: .open)
+        }
     }
 }

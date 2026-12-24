@@ -302,6 +302,21 @@ struct DeviceFigure: View {
     }
 }
 
+/// The phone on its own, without names beside it. Shut, it shows nothing that was read.
+struct PhoneFigure: View {
+    @Environment(\.theme) private var t
+    @Environment(\.accessibilityReduceMotion) private var still
+    var facts: [Fact] = [], open = false, scale: CGFloat = 1
+    var body: some View {
+        // Shut, the phone takes up the left of its drawing only, so the empty part is trimmed.
+        let size = OpenedPhone.size, width = open ? size.width : 100, height = open ? size.height : 240
+        PhoneCanvas(reading: DeviceReading(facts), ink: t.art, open: open ? 1 : 0)
+            .frame(width: size.width * scale, height: size.height * scale)
+            .frame(width: width * scale, height: height * scale, alignment: .topLeading).clipped()
+            .animation(still ? nil : Motion.open, value: open)
+    }
+}
+
 private struct PhoneCanvas: View, Animatable {
     let reading: DeviceReading, ink: ArtInk
     var open: CGFloat

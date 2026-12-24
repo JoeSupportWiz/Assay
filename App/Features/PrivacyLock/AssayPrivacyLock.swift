@@ -29,18 +29,99 @@ import LocalAuthentication
     }
 }
 
-struct AssayPrivacyGate<Content:View>:View {
+/// Takes the app off the screen while it is locked, and whenever iOS might photograph it for the app switcher.
+struct AssayPrivacyGate<Content: View>: View {
     @ObservedObject private var lock = AssayPrivacyLock.shared
     @Environment(\.scenePhase) private var phase
-    @ViewBuilder let content: ()->Content
-    var body:some View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
         Group {
             if !lock.enabled || (lock.unlocked && phase == .active) { content() }
-            else { VStack(spacing:18){Image(systemName:"lock.fill").font(.largeTitle);Text("Assay is locked").font(.title2.bold());if phase == .active {Button("Unlock Assay"){Task {await lock.authenticate(.unlock)}}.buttonStyle(.borderedProminent).disabled(lock.busy);if !lock.note.isEmpty {Text(lock.note).font(.footnote)}}}.padding().frame(maxWidth:.infinity,maxHeight:.infinity).background(Color(uiColor:.systemBackground)).accessibilityElement(children:.contain) }
-        }.onChange(of:phase){_,v in if v == .background {lock.background()} }
+            else { PrivacyCover(locked: !lock.unlocked, active: phase == .active) }
+        }
+        .onChange(of: phase) { _, now in if now == .background { lock.background() } }
     }
 }
-struct AssayPrivacyLockSettings:View {
-    @ObservedObject private var lock=AssayPrivacyLock.shared
-    var body:some View {List {Section {LabeledContent("Assay lock",value:lock.enabled ? "On":"Off");Button(lock.enabled ? "Turn off lock":"Turn on lock"){Task {await lock.authenticate(lock.enabled ? .disable:.enable)}}.disabled(lock.busy);if !lock.note.isEmpty {Text(lock.note)}} footer:{Text("Uses Face ID, Touch ID or your device passcode. Assay locks when backgrounded or relaunched. This protects this app’s interface, not other apps, exported files, widget data or stored-file encryption. You will need working device authentication to turn this off.")}.rowCard()}.themedList().navigationTitle("Privacy lock").navigationBarTitleDisplayMode(.inline)}
+
+/// Stands in for the whole app. It says "locked" only when it is, and never shows a name or a finding.
+struct PrivacyCover: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject private var lock = AssayPrivacyLock.shared
+    let locked: Bool, active: Bool
+
+    var body: some View {
+        let t = model.theme(for: scheme)
+        ZStack {
+            if locked { closed } else { FoldMark().fill(t.ink).frame(width: 52, height: 75).accessibilityLabel("Assay") }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { ThemedBackground() }
+        .environment(\.theme, t).tint(t.accentColor)
+        .preferredColorScheme(model.themeID.scheme)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var closed: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Spacer(minLength: 24)
+            PhoneFigure(scale: 1.15).frame(maxWidth: .infinity)
+            Spacer(minLength: 24)
+            PageHeading("Assay is locked.", second: "Only you can open it.").padding(.horizontal, Metrics.margin)
+            if !lock.note.isEmpty { Slab { Notice(.info, "Still locked", detail: lock.note) }.padding(.horizontal, Metrics.margin).padding(.top, 16) }
+            PinnedBar {
+                Button("Unlock Assay") { Task { await lock.authenticate(.unlock) } }.buttonStyle(PrimaryButtonStyle())
+                    .disabled(lock.busy || !active).opacity(active ? 1 : 0)
+            }
+            .padding(.top, 12)
+        }
+    }
+}
+
+extension ThemeID {
+    /// The appearance a theme asks iOS for. Auto leaves it to the person.
+    var scheme: ColorScheme? {
+        switch self {
+        case .auto: nil
+        case .dark, .wallpaper: .dark
+        case .light, .millennium, .pinstripe: .light
+        }
+    }
+}
+
+struct AssayPrivacyLockSettings: View {
+    @ObservedObject private var lock = AssayPrivacyLock.shared
+    var body: some View {
+        Page("Privacy lock", second: lock.enabled ? "Assay locks when you leave it." : "Off. Anyone holding this iPhone can open Assay.") {
+            Slab(note: "Uses Face ID, Touch ID or your device passcode. Assay locks when backgrounded or relaunched. You will need working device authentication to turn this off.") {
+                RowAction("Assay lock", detail: lock.enabled ? "On" : "Off", glyph: .symbol(lock.enabled ? "lock" : "lock.open"), verb: lock.enabled ? "Turn off lock" : "Turn on lock") {
+                    Task { await lock.authenticate(lock.enabled ? .disable : .enable) }
+                }
+                .disabled(lock.busy)
+                if !lock.note.isEmpty { Notice(.info, "Nothing changed", detail: lock.note) }
+            }
+            Slab("What it covers", note: "This protects this app’s interface, not other apps, exported files, widget data or stored-file encryption.") {
+                scope("Assay’s own screens", true)
+                scope("Its picture in the app switcher", true)
+                scope("Files you exported", false)
+                scope("Widgets and other apps", false)
+            }
+        }
+    }
+    private func scope(_ title: String, _ covered: Bool) -> some View { ScopeRow(title: title, covered: covered) }
+}
+
+private struct ScopeRow: View {
+    @Environment(\.theme) private var t
+    let title: String, covered: Bool
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: covered ? "checkmark" : "minus").font(.body.weight(.semibold)).foregroundStyle(covered ? t.ink : t.ink2).frame(width: 24).accessibilityHidden(true)
+            Text(title).typeStyle(.body).foregroundStyle(covered ? t.ink : t.ink2)
+            Spacer(minLength: 8)
+            Text(covered ? "Covered" : "Not covered").typeStyle(.sub).foregroundStyle(t.ink2)
+        }
+        .accessibilityElement(children: .combine).hairline(from: Metrics.glyphInset)
+    }
 }
