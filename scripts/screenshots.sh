@@ -5,26 +5,41 @@
 #   pages   every screen as it opens, in light and dark
 #   states  what screens look like once something has happened, and the lower half of long pages
 #   themes  the other themes, and large text
+# "sizes" is on its own: the main screens on the smallest and the largest iPhone.
 set -euo pipefail
 APP="$1"; OUT="$2"; SET="${ASSAY_CAPTURE_SET:-all}"
 BUNDLE=com.joesupportwiz.assay
 mkdir -p "$OUT"
 
 RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]]; print(r[-1]["identifier"])')
-TYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; t=[x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if "iPhone" in x["name"] and "Pro" in x["name"] and "Max" not in x["name"]]; print(t[-1])')
-echo "Runtime $RUNTIME · device $TYPE"
-UDID=$(xcrun simctl create AssayShots "$TYPE" "$RUNTIME")
-trap 'xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true; xcrun simctl delete "$UDID" >/dev/null 2>&1 || true' EXIT
-xcrun simctl boot "$UDID"
-xcrun simctl bootstatus "$UDID" -b
-xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-for attempt in 1 2 3 4; do
-  if xcrun simctl install "$UDID" "$APP"; then break; fi
-  echo "install attempt $attempt failed; rebooting simulator"
-  xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true; sleep 8
-  xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b; sleep 5
-  [ "$attempt" = 4 ] && { echo "install failed 4 times"; exit 1; }
-done
+UDID=""
+finish() {
+  [ -n "$UDID" ] || return 0
+  xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true; xcrun simctl delete "$UDID" >/dev/null 2>&1 || true; UDID=""
+}
+trap finish EXIT
+start() { # usual, smallest or largest: a fresh iPhone of that kind with the app on it
+  finish
+  local type
+  type=$(xcrun simctl list devicetypes -j | python3 -c '
+import json, sys
+phones = [(x["name"], x["identifier"]) for x in json.load(sys.stdin)["devicetypes"] if x["name"].startswith("iPhone")]   # newest first
+pick = {"usual": lambda n: "Pro" in n and "Max" not in n, "smallest": lambda n: "SE" in n, "largest": lambda n: "Pro Max" in n}[sys.argv[1]]
+found = [i for n, i in phones if pick(n)]
+print(found[-1] if sys.argv[1] == "usual" else found[0])' "$1")
+  echo "Runtime $RUNTIME · device $type"
+  UDID=$(xcrun simctl create AssayShots "$type" "$RUNTIME")
+  xcrun simctl boot "$UDID"
+  xcrun simctl bootstatus "$UDID" -b
+  xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+  for attempt in 1 2 3 4; do
+    if xcrun simctl install "$UDID" "$APP"; then break; fi
+    echo "install attempt $attempt failed; rebooting simulator"
+    xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true; sleep 8
+    xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b; sleep 5
+    [ "$attempt" = 4 ] && { echo "install failed 4 times"; exit 1; }
+  done
+}
 
 shot() { # name, appearance, args...
   local name="$1" look="$2"; shift 2
@@ -43,7 +58,31 @@ shot() { # name, appearance, args...
   echo "  ✓ $name"
 }
 
-[[ "$SET" == states || "$SET" == themes ]] || for look in light dark; do
+if [[ "$SET" == sizes ]]; then
+  for size in smallest largest; do
+    start "$size"
+    shot "99-$size-onboarding" light -onboarding
+    shot "99-$size-home"       light -uiDemo -tab home -state checked
+    shot "99-$size-studio"     light -uiDemo -tab studio
+    shot "99-$size-scenes"     dark  -uiDemo -tab scenes -state scenes-saved
+    shot "99-$size-lab"        light -uiDemo -tab lab -state checked
+    shot "99-$size-more"       dark  -uiDemo -tab more
+    shot "99-$size-gild"       light -uiDemo -route gild-staged
+    shot "99-$size-review"     light -uiDemo -route fix:clock-941
+    WAIT=8 shot "99-$size-result" light -uiDemo -route fix:clock-941 -state fix-result
+    shot "99-$size-canvas"     light -uiDemo -route canvas -canvasSample
+    shot "99-$size-cards"      light -uiDemo -route cards
+    shot "99-$size-alchemy"    dark  -uiDemo -route alchemy -state alchemy-ask
+    shot "99-$size-clock"      light -uiDemo -route display-check -state clock-result
+    shot "99-$size-locked"     light -uiDemo -state locked
+    shot "99-$size-old-home"   light -uiDemo -tab home -theme millennium
+    shot "99-$size-old-signet" light -uiDemo -route signet -theme pinstripe
+  done
+else
+  start usual
+fi
+
+[[ "$SET" == states || "$SET" == themes || "$SET" == sizes ]] || for look in light dark; do
   if [[ "$SET" == "device-workflows" ]]; then
     shot "38-workbench-home-$look" "$look" -uiIPhone -tab home
     shot "39-workbench-studio-$look" "$look" -uiIPhone -tab studio
@@ -221,10 +260,11 @@ fi
 python3 - "$OUT" <<'PY'
 import sys, pathlib
 out = pathlib.Path(sys.argv[1])
-groups = {"Every screen": [], "Once something has happened": [], "Themes": [], "Large text": []}
+groups = {"Every screen": [], "Once something has happened": [], "Themes": [], "Large text": [], "The smallest and the largest iPhone": []}
 for path in sorted(out.glob("*.png")):
     name = path.stem
-    if name.endswith(("-millennium", "-pinstripe", "-wallpaper")): group = "Themes"
+    if name.startswith("99-"): group = "The smallest and the largest iPhone"
+    elif name.endswith(("-millennium", "-pinstripe", "-wallpaper")): group = "Themes"
     elif name.endswith(("-large-text", "-largest-text", "-accessibility")): group = "Large text"
     else: group = "Every screen" if name[:2] < "41" else "Once something has happened"
     groups[group].append(name)

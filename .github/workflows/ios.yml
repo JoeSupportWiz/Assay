@@ -11,9 +11,9 @@ on:
         options: [screenshots, ipa]
         default: screenshots
       capture_set:
-        description: "What to photograph. All is pages, states and themes together; dispatch those three separately to run them side by side."
+        description: "What to photograph. All is pages, states and themes together; dispatch those three separately to run them side by side. Sizes is the smallest and the largest iPhone."
         type: choice
-        options: [all, pages, states, themes, four-utilities, studio, acceptance, brand-audit, device-workflows]
+        options: [all, pages, states, themes, sizes, four-utilities, studio, acceptance, brand-audit, device-workflows]
         default: all
       commit_screens:
         description: "Legacy input; captures are artifacts only. No commits are made."

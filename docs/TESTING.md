@@ -3,7 +3,7 @@
 ## Review renders (no install needed)
 1. GitHub › **Actions** › **Assay iOS CI** › **Run workflow**, mode `screenshots`.
 2. Wait ~10 min. Open the run › **Artifacts** › `Assay-screens`.
-3. Pick a smaller `capture_set` (`pages`, `states` or `themes`) to photograph one part of the app sooner. Copies of the latest set are kept in [`docs/app-screens/`](app-screens/README.md).
+3. Pick a smaller `capture_set` (`pages`, `states` or `themes`) to photograph one part of the app sooner, or `sizes` for the smallest and the largest iPhone. Copies of the latest set are kept in [`docs/app-screens/`](app-screens/README.md).
 
 ## Install on your iPhone
 1. Run the workflow with mode `ipa`.
