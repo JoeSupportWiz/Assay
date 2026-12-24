@@ -150,7 +150,7 @@ struct BluetoothRootView: View {
         let found = listed
         let pins = found.filter { scanner.isPinned($0.id) }, rest = found.filter { !scanner.isPinned($0.id) }
         let named = rest.filter(\.isNamed), unnamed = rest.filter { !$0.isNamed }
-        let quiet = scanner.demoMode ? 0 : scanner.pinned.filter { id in !scanner.peripherals.contains { $0.id == id } }.count
+        let quiet = scanner.demoMode ? 0 : scanner.pinned.filter { id in !BLEDemo.isDemoID(id) && !scanner.peripherals.contains { $0.id == id } }.count
         if found.isEmpty {
             EmptyPlate("No match", detail: query.isEmpty ? "None of these devices fits the filters." : "Nothing here matches “\(query)”.") {
                 Button("Show all devices") { query = ""; onlyNamed = false; onlyConnectable = false }.buttonStyle(SmallButtonStyle()).padding(.top, 4)
@@ -174,7 +174,7 @@ struct BluetoothRootView: View {
     }
 
     private func unheard(_ count: Int) -> String {
-        count == 1 ? "1 pinned device has not been heard in this session." : "\(count) pinned devices have not been heard in this session."
+        count == 1 ? "1 pinned device has not been heard in this scan." : "\(count) pinned devices have not been heard in this scan."
     }
 
     private func row(_ p: BLEPeripheralInfo, _ now: Date) -> some View {
@@ -370,7 +370,7 @@ struct BLELogCopy: Identifiable {
         events = scanner.events
         names = Dictionary(scanner.peripherals.map { ($0.id, $0.displayName) }, uniquingKeysWith: { a, _ in a })
         started = scanner.sessionStart
-        demo = scanner.demoMode
+        demo = scanner.demoMode && scanner.events.allSatisfy(\.isDemo)
     }
 }
 
@@ -412,7 +412,7 @@ struct BLELogSheet: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(e.date, format: .dateTime.hour().minute().second()).typeStyle(.monoSmall)
-                if let id = e.deviceID, let name = log.names[id] { Text(name).typeStyle(.note) }
+                if let id = e.deviceID { Text(log.names[id] ?? "Device ending \(String(id.uuidString.suffix(4)))").typeStyle(.note) }
                 if e.isDemo && !log.demo { DemoStamp() }
             }
             .foregroundStyle(t.ink2)

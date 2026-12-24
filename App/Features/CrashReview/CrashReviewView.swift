@@ -13,7 +13,7 @@ struct CrashReviewView: View {
 
     var body: some View {
         Page("Crash review", second: evidence == nil ? "How an app stopped, in plain words." : sample ? "A made-up report." : "Read from your file.") {
-            if let notice { Slab { Notice(.problem, "Report not read", detail: notice) } }
+            if let notice { Slab { Notice(.problem, "Report not read", detail: notice).outcome() } }
             if let evidence {
                 CrashPage(evidence: evidence, sample: sample)
                 Slab("What this tells you") {

@@ -22,7 +22,7 @@ struct FileVaultView: View {
 
     private var second: String {
         if reading == .loading { return "Reading checkpoints." }
-        guard !history.snapshots.isEmpty else { return reading == .failed ? "Checkpoints couldn’t be read." : "Nothing saved yet." }
+        guard !history.snapshots.isEmpty else { return reading == .failed || history.unreadable > 0 ? "No checkpoint could be read." : "Nothing saved yet." }
         return "\(history.snapshots.count.of("checkpoint")), \(history.snapshots.reduce(0) { $0 + $1.files.count }.of("file"))."
     }
 
@@ -105,7 +105,7 @@ struct FileVaultView: View {
         }
     }
 
-    private func notice(_ o: Outcome) -> Notice { Notice(o.kind, o.title, detail: o.detail) }
+    private func notice(_ o: Outcome) -> some View { Notice(o.kind, o.title, detail: o.detail).outcome() }
 
     private static func symbol(_ name: String) -> String {
         guard let type = UTType(filenameExtension: (name as NSString).pathExtension) else { return "doc" }
@@ -120,8 +120,8 @@ struct FileVaultView: View {
     private var limits: some View {
         Slab("What fits", note: "Identical contents are stored once. Copies stay in Assay until you export them; deleting Assay removes the vault. This is not a device or app backup.") {
             ValueRow("Files in a checkpoint", "Up to 32")
-            ValueRow("One file", "16 MiB")
-            ValueRow("One checkpoint", "64 MiB")
+            ValueRow("One file", "16 MB")
+            ValueRow("One checkpoint", "64 MB")
         }
     }
 

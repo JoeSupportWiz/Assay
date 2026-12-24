@@ -44,7 +44,8 @@ struct GildView: View {
 
     /// What a switch does here, and what Assay can't know.
     private var rule: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return line {
             if demo { DemoStamp() }
             NoteText(model.engine.canRead
                 ? "Checked for iOS \(system). Switches stage a change. Nothing is applied until you review."
@@ -61,9 +62,10 @@ struct GildView: View {
 
     private var presets: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+            let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            line {
                 SectionTitle("Presets")
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 NavigationLink("Import or export", value: StudioRoute.presetFiles).buttonStyle(SmallButtonStyle())
             }
             ScrollView(.horizontal) {
@@ -160,23 +162,28 @@ struct SettingTile: View {
                         .opacity(support.isSupported ? 1 : 0.45)
                     Text(tweak.title).typeStyle(.sub).fontWeight(.semibold).foregroundStyle(ink)
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    // Without a switch of its own the whole tile opens the setting, its arrow included.
+                    if !tweak.isToggle { Spacer(minLength: 0); foot }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                .frame(maxWidth: .infinity, maxHeight: tweak.isToggle ? nil : .infinity, alignment: .topLeading).contentShape(Rectangle())
             }
             .buttonStyle(CardButtonStyle())
-            Spacer(minLength: 0)
-            HStack(spacing: 6) {
-                Text(state).typeStyle(.note).fontWeight(staged ? .semibold : nil).foregroundStyle(ink2)
-                    .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
-                Spacer(minLength: 0)
-                if tweak.isToggle { SettingSwitch(tweak: tweak).disabled(!support.isSupported) } else { Chevron() }
-            }
-            .frame(minHeight: 32)
+            if tweak.isToggle { Spacer(minLength: 0); foot }
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .modifier(StagedSurface(staged: staged))
         .animation(Motion.settle, value: ts.staged[tweak.id])
+    }
+
+    private var foot: some View {
+        HStack(spacing: 6) {
+            Text(state).typeStyle(.note).fontWeight(staged ? .semibold : nil).foregroundStyle(ink2)
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
+            Spacer(minLength: 0)
+            if tweak.isToggle { SettingSwitch(tweak: tweak).disabled(!support.isSupported) } else { Chevron() }
+        }
+        .frame(minHeight: 32)
     }
 
     /// True once the value is staged, or was read, or is about to be.
@@ -263,14 +270,15 @@ struct ReviewBar: View {
                 Text("\(ts.stagedCount) staged").typeStyle(.headline).foregroundStyle(t.heroInk).monospacedDigit()
                 Tag(style: ts.stagedTier.tag, text: "Highest: \(ts.stagedTier.title)", colour: t.heroInk2)
             }
-            .fixedSize().accessibilityElement(children: .combine).accessibilityLabel("\(ts.stagedCount.of("change")) staged. Highest risk: \(ts.stagedTier.title)")
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine).accessibilityLabel("\(ts.stagedCount.of("change")) staged. Highest risk: \(ts.stagedTier.title)")
             if typeSize < .xxLarge { Spacer(minLength: 0) }
-            HStack(spacing: 4) {
-                Button("Discard") { if ts.stagedCount > 1 { asking = true } else { discard() } }
-                    .buttonStyle(CardButtonStyle()).typeStyle(.sub).foregroundStyle(t.heroInk)
-                    .padding(.horizontal, 10).frame(minHeight: 44).contentShape(Rectangle())
-                Button("Review") { model.activePlan = ts.plan() }.buttonStyle(SmallButtonStyle(tone: .onHero))
+            // The buttons keep their words whole. The line beside them wraps instead.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) { discardButton; reviewButton }
+                VStack(alignment: .leading, spacing: 4) { reviewButton; discardButton }
             }
+            .layoutPriority(1)
         }
         .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -278,6 +286,14 @@ struct ReviewBar: View {
         .confirmationDialog("Discard \(ts.stagedCount) staged changes?", isPresented: $asking, titleVisibility: .visible) {
             Button("Discard changes", role: .destructive, action: discard)
         } message: { Text("Nothing has been applied, so nothing needs undoing.") }
+    }
+    private var discardButton: some View {
+        Button("Discard") { if model.tweaks.stagedCount > 1 { asking = true } else { discard() } }
+            .buttonStyle(CardButtonStyle()).typeStyle(.sub).foregroundStyle(t.heroInk)
+            .padding(.horizontal, 10).frame(minHeight: 44).contentShape(Rectangle())
+    }
+    private var reviewButton: some View {
+        Button("Review") { model.activePlan = model.tweaks.plan() }.buttonStyle(SmallButtonStyle(tone: .onHero))
     }
     private func discard() { withAnimation(Motion.settle) { model.tweaks.discard() } }
 }

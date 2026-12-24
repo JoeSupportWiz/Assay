@@ -52,7 +52,7 @@ struct MoreView: View {
 
     /// The current theme, as it looks on Home.
     private var appearanceArt: some View {
-        SceneFigure(theme: t, sheets: t.deck, reading: DeviceReading(model.snapshot?.facts ?? []), greeting: model.greeting, width: 52, gap: 4)
+        SceneFigure(theme: t, sheets: t.deck, reading: DeviceReading(model.snapshot?.facts ?? []), greeting: model.greeting, width: 43, gap: 4)
     }
 }
 

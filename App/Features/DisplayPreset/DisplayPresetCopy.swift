@@ -2,7 +2,7 @@ import Foundation
 
 /// Only replaces the literal `true` in two known v2 preset entries. No re-encoding of unrelated values.
 struct DisplayPresetCopy {
-    enum Issue: String, LocalizedError { case invalid = "Choose a valid GoldenNugget v2 JSON preset (up to 2 MiB).", ambiguous = "This preset has duplicate fields or an unexpected display entry. Nothing was changed."
+    enum Issue: String, LocalizedError { case invalid = "Choose a valid GoldenNugget v2 JSON preset (up to 2 MB).", ambiguous = "This preset has duplicate fields or an unexpected display entry. Nothing was changed."
         var errorDescription: String? { rawValue }
     }
     static let clock = "SBShowStatusBarOverridesForRecording", line = "SBShowAuthenticationEngineeringUI"

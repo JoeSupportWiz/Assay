@@ -26,7 +26,7 @@ import UniformTypeIdentifiers
             if let picture {
                 Image(decorative: picture, scale: 1).resizable().scaledToFit().workSurface(radius: 16).frame(maxWidth: .infinity, maxHeight: 220, alignment: .leading)
             }
-            if let problem { Slab { Notice(.problem, "No colours taken", detail: problem) } }
+            if let problem { Slab { Notice(.problem, "No colours taken", detail: problem).outcome() } }
             if slots.indices.contains(selected) {
                 chips
                 ChipEditor(swatch: $slots[selected]).id(selected)
@@ -138,7 +138,8 @@ private struct ChipEditor: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            Text("\(ratio, format: .number.precision(.fractionLength(1))):1").typeStyle(.headline).monospacedDigit().foregroundStyle(t.ink)
+            // Rounded down, so 4.499 never reads as the 4.5 it falls short of.
+            Text("\(ratio, format: .number.precision(.fractionLength(2)).rounded(rule: .down)):1").typeStyle(.headline).monospacedDigit().foregroundStyle(t.ink)
         }
         .accessibilityElement(children: .combine)
     }

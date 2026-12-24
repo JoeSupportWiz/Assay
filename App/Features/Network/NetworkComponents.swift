@@ -10,9 +10,10 @@ enum NetPurpose: Int, CaseIterable, Identifiable {
     init(_ types: Set<String>) {
         func any(_ list: String...) -> Bool { !types.isDisjoint(with: list) }
         if any("_ipp._tcp", "_printer._tcp") { self = .printing }
+        // A Mac announces AirPlay too, so what only a computer offers is asked first.
+        else if any("_smb._tcp", "_ssh._tcp", "_workstation._tcp") { self = .files }
         else if any("_airplay._tcp", "_raop._tcp", "_googlecast._tcp", "_spotify-connect._tcp") { self = .media }
         else if any("_hap._tcp") { self = .home }
-        else if any("_smb._tcp", "_ssh._tcp", "_workstation._tcp") { self = .files }
         else if any("_http._tcp", "_https._tcp") { self = .web }
         else { self = .other }
     }
@@ -171,7 +172,7 @@ struct NetTests: View {
 
     var body: some View {
         if let refused = probes.notices[key] {
-            Slab { Notice(.problem, "Not tested", detail: refused) }
+            Slab { Notice(.problem, "Not tested", detail: refused).outcome() }
         } else if let blocked = target.blocked {
             Slab { Notice(.caution, "Tests are off", detail: blocked) }
         } else if probes.isBusy && !timing && !reading {
@@ -197,6 +198,7 @@ struct NetTests: View {
                 NetTimesResult(result: result, losses: probes.losses[key] ?? [])
             }
         }
+        .onChange(of: timing) { was, _ in if was, let result = probes.latency[key] { say(result.spoken) } }
     }
 
     private var certificate: some View {
@@ -217,7 +219,16 @@ struct NetTests: View {
                 }
             }
         }
+        .onChange(of: reading) { was, _ in
+            guard was, let result = probes.cert[key] else { return }
+            guard let info = result.info else { return say("No certificate. \(result.error ?? "None was received.")") }
+            let found = NetCertDetails(info: info, chain: []).verdict
+            say([found.title, found.detail].compactMap { $0 }.joined(separator: ". "))
+        }
     }
+
+    /// Focus is still on the button, and the answer appears below it.
+    private func say(_ words: String) { AccessibilityNotification.Announcement(words).post() }
 
     private func certificateNote(_ result: NetCertResult?) -> String? {
         guard let info = result?.info else { return nil }
@@ -234,6 +245,11 @@ extension NetLatencyResult {
         guard !sorted.isEmpty else { return nil }
         let mid = sorted.count / 2
         return sorted.count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+    }
+    var spoken: String {
+        let missed = lost > 0 ? " \(lost) of \(samples.count) lost." : ""
+        guard let medianMs else { return "No connection." + missed }
+        return "\(ok.count == 1 ? "One attempt connected, in" : "Median") \(NetTimes.text(medianMs))." + missed
     }
 }
 
@@ -433,7 +449,7 @@ private struct NetCertDetails: View {
     }
 
     /// The worst thing found is the headline. Everything else follows it.
-    private var verdict: (kind: Notice.Kind, title: String, detail: String?) {
+    var verdict: (kind: Notice.Kind, title: String, detail: String?) {
         var found: [(Notice.Kind, String)] = []
         if info.isExpired() { found.append((.problem, expired)) }
         if info.notYetValid(), let start = info.notBefore { found.append((.caution, "Not valid until \(start.formatted(NetChain.day))")) }

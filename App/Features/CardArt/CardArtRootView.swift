@@ -94,7 +94,7 @@ private struct StudioCardFace: View {
             picture
         }
         .pinned {
-            if let exportProblem { Notice(.problem, "Not exported", detail: exportProblem) }
+            if let exportProblem { Notice(.problem, "Not exported", detail: exportProblem).outcome() }
             if exported { Text("Exported. Your phone’s cards haven’t changed.").typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
             Button("Export PNG") { export() }.buttonStyle(PrimaryButtonStyle()).disabled(busy)
         }
@@ -119,9 +119,10 @@ private struct StudioCardFace: View {
     private var colours: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionTitle("Colours")
+            let covered = image.map { !$0.hasClearParts } ?? false
             HStack(alignment: .top, spacing: 12) { ForEach(CardPalette.allCases, id: \.self) { choice($0) } }
-                .disabled(image != nil).opacity(image == nil ? 1 : 0.45)
-            Slab(note: image == nil ? nil : "Your picture covers the colours. Remove it to see them.") { Toggle("Contour lines", isOn: $motif) }
+                .disabled(covered).opacity(covered ? 0.45 : 1)
+            Slab(note: image == nil ? nil : covered ? "Your picture covers the colours. Remove it to see them." : "The colours show wherever your picture is clear.") { Toggle("Contour lines", isOn: $motif) }
         }
     }
 
@@ -160,7 +161,7 @@ private struct StudioCardFace: View {
             } else {
                 RowAction("Use a picture", detail: "From Files, up to 20 MB", glyph: .symbol("photo"), verb: "Choose") { picking = true }
             }
-            if let pictureProblem { Notice(.problem, "Picture not opened", detail: pictureProblem) }
+            if let pictureProblem { Notice(.problem, "Picture not opened", detail: pictureProblem).outcome() }
         }
     }
 

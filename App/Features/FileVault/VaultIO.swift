@@ -5,7 +5,7 @@ import Foundation
 // Errors crossing the UI boundary must never interpolate a path or provider error.
 enum VaultFault: String, Error {
     case selection = "Choose between 1 and 32 individual files."
-    case limit = "Selection exceeds 16 MiB per file or 64 MiB per checkpoint."
+    case limit = "Selection exceeds 16 MB per file or 64 MB per checkpoint."
     case unavailable = "A file or location is unavailable. Check access and try again."
     case type = "Only regular files with a usable file name are supported."
     case integrity = "The bytes did not match the checkpoint. No verified copy was published."

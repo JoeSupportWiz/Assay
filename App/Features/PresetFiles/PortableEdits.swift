@@ -7,7 +7,7 @@ struct PortableEdits: Codable {
     let format:String; let title:String; let edits:[Edit]
     static let schema="assay.catalogue-preset.v1"
     enum Failure:LocalizedError { case invalid, unknown, unsupported, wrongValue
-        var errorDescription:String? {switch self {case .invalid:"Not a valid Assay preset (64 KiB and 64 edits maximum).";case .unknown:"Unknown or duplicate catalogue ID. Nothing was staged.";case .unsupported:"A tweak is outside the current iOS range. Nothing was staged.";case .wrongValue:"A value is the wrong type, length, range or step for its catalogue entry."}}
+        var errorDescription:String? {switch self {case .invalid:"Not a valid Assay preset (64 KB and 64 edits maximum).";case .unknown:"Unknown or duplicate catalogue ID. Nothing was staged.";case .unsupported:"A tweak is outside the current iOS range. Nothing was staged.";case .wrongValue:"A value is the wrong type, length, range or step for its catalogue entry."}}
     }
     static func decode(_ d:Data, os:String)throws->Self {
         guard (1...65536).contains(d.count),let p=try? JSONDecoder().decode(Self.self,from:d) else {throw Failure.invalid}; _ = try p.checked(os:os);return p

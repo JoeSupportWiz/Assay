@@ -16,7 +16,7 @@ struct ScenePacket: Encodable, Equatable, Sendable {
         case size, format, schema, name, theme, palette, note
         var errorDescription: String? {
             switch self {
-            case .size: "Use a scene JSON file no larger than 64 KiB."
+            case .size: "Use a scene JSON file no larger than 64 KB."
             case .format: "Expected one Assay scene with only the documented fields, each present at most once."
             case .schema: "This scene format or version is not supported."
             case .name: "Use a trimmed, single-line scene name of 1–80 characters (up to 320 UTF-8 bytes)."

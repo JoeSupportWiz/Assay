@@ -55,7 +55,7 @@ struct GildPresetFilesView: View {
     private var bringIn: some View {
         Slab("Import", note: "Imports can only name known catalogue entries. An import never writes a device setting or triggers a shortcut.") {
             RowAction("Assay preset", detail: "A JSON file someone exported from Gild", glyph: .symbol("square.and.arrow.down"), verb: "Choose") { pick = true }
-            if let imported { Notice(imported.kind, imported.title, detail: imported.detail) }
+            if let imported { Notice(imported.kind, imported.title, detail: imported.detail).outcome() }
         }
     }
 
@@ -101,13 +101,13 @@ struct GildPresetFilesView: View {
             VStack(alignment: .leading, spacing: 10) {
                 SectionTitle("Export")
                 EmptyPlate("Nothing is staged.", detail: "Turn settings on or off in Gild first. Whatever you have staged there can be saved as a preset.")
-                if let exported { Slab { Notice(exported.kind, exported.title, detail: exported.detail) } }
+                if let exported { Slab { Notice(exported.kind, exported.title, detail: exported.detail).outcome() } }
             }
         } else {
             Slab("Export", note: "Exported text edits contain the exact text you entered. No receipt history, device data or keys are included.") {
                 FieldRow("Preset name", hint: nameIssue) { TextField("Preset name", text: $title).submitLabel(.done) }
                 ForEach(edits, id: \.tweak.id) { line($0.tweak, $0.value, now: false) }
-                if let exported { Notice(exported.kind, exported.title, detail: exported.detail) }
+                if let exported { Notice(exported.kind, exported.title, detail: exported.detail).outcome() }
             }
         }
     }

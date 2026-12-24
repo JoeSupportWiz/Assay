@@ -17,7 +17,7 @@ struct HistoryView: View {
                 }
             } else {
                 if let backup = store.lastBackupName {
-                    Slab { Notice(.success, "New history started", detail: "The previous history is kept on this device as \(backup).") }
+                    Slab { Notice(.success, "New history started", detail: "The previous history is kept on this device as \(backup).").outcome() }
                 }
                 if store.receipts.isEmpty {
                     EmptyPlate("Nothing yet.", second: "Receipts are kept here.", detail: "Completed checks and changes leave receipts here. An undo is offered only for verified reversible changes.")
@@ -42,9 +42,19 @@ struct HistoryView: View {
 
     private var second: String {
         if store.storageIssue != nil { return "Paused." }
-        let made = store.changeCount, stuck = store.needsYouCount
         if store.receipts.isEmpty { return "Nothing to undo." }
-        return "\(made.of("change")) made. " + (stuck == 0 ? "All can be undone." : "\(stuck)\u{00A0}can’t be undone.")
+        let made = Self.applied(standing), stuck = Self.applied(standing.filter { !$0.undoable })
+        guard made > 0 else { return store.receipts.contains(where: \.rolledBack) ? "Everything is undone." : "Nothing was changed." }
+        let undo = stuck > 0 ? "\(stuck)\u{00A0}can’t be undone." : made == 1 ? "It can be undone." : "All can be undone."
+        return "\(made.of("change")) made. " + undo
+    }
+
+    /// Changes that are still in place. An undo has a receipt of its own, which isn't a change to undo.
+    private var standing: [Receipt] {
+        store.receipts.filter { !$0.dryRun && !$0.rolledBack && $0.kind != .undo && $0.kind != .restoreAll }
+    }
+    private static func applied(_ receipts: [Receipt]) -> Int {
+        receipts.reduce(0) { $0 + $1.items.filter { $0.outcome.potentiallyApplied }.count }
     }
 
     /// Offered only when every step back is known. Otherwise it says so instead of disappearing.
@@ -67,9 +77,10 @@ struct HistoryView: View {
         }
     }
     private var whyNot: String {
-        let made = store.receipts.filter { $0.engine == model.engine.mode && !$0.dryRun && !$0.rolledBack && $0.kind != .undo && $0.kind != .restoreAll }
-        if !made.contains(where: { $0.items.contains { $0.outcome.potentiallyApplied } }) { return "Nothing to put back with \(model.engine.mode.title)." }
-        return "Not offered: at least one change wasn’t fully verified. Receipts that can be undone still have their own stub."
+        let made = standing.filter { $0.engine == model.engine.mode && Self.applied([$0]) > 0 }
+        if made.isEmpty { return "Nothing to put back with \(model.engine.mode.title)." }
+        let reason = made.allSatisfy(\.undoable) ? "the saved values don’t follow on from each other, so what came first isn’t known." : "at least one change wasn’t fully verified, or its old value isn’t known."
+        return "Not offered: \(reason) Receipts that can be undone still have their own stub."
     }
 
     private var grouped: [(String, [Receipt])] {

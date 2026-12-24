@@ -84,12 +84,14 @@ struct LabView: View {
     private func row(_ finding: Finding, opens: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 14) {
-                FindingPicture(finding)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(finding.title).typeStyle(.headline).foregroundStyle(t.heroInk)
-                    Tag(style: finding.evidenceTag, colour: t.heroInk2)
+                PictureLine(spacing: 14) {
+                    FindingPicture(finding)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(finding.title).typeStyle(.headline).foregroundStyle(t.heroInk)
+                        Tag(style: finding.evidenceTag, colour: t.heroInk2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if opens { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(t.heroInk2).accessibilityHidden(true) }
             }

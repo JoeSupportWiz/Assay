@@ -16,7 +16,7 @@ import SwiftUI
 
     var body: some View {
         Page("Test bench", second: !enabled && note != nil ? "Saved checks can’t be read." : current.first.map { "Last run \($0.at.whenInline)." } ?? "Not run yet.") {
-            if let note { Slab { Notice(note.kind, note.title, detail: note.detail) } }
+            if let note { Slab { Notice(note.kind, note.title, detail: note.detail).outcome() } }
             if let latest = current.first { result(latest, before: current.dropFirst().first) }
             checklist.disabled(!enabled || running)
         }

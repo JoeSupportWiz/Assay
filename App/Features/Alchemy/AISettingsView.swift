@@ -217,7 +217,7 @@ struct AIProviderDetailView: View {
                             SecureField(masked == nil ? "Paste API key" : "Paste a new key to replace it", text: $keyDraft, prompt: Text("Key").foregroundStyle(t.ink2))
                                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                         }
-                        if let keyError { Notice(.problem, "Key not saved", detail: keyError) }
+                        if let keyError { Notice(.problem, "Key not saved", detail: keyError).outcome() }
                         Button("Save key") { saveKey() }.buttonStyle(SmallButtonStyle(tone: .strong)).disabled(trimmedDraft.isEmpty)
                     }
                     .padding(.vertical, 4)
@@ -257,8 +257,8 @@ struct AIProviderDetailView: View {
             if testing {
                 WorkingRow("Waiting for \(kind.displayName)")
             } else if let result = testResult {
-                if result.ok { Notice(.success, "Connected", detail: result.latencyMS.map { "Answered in \($0) ms." } ?? result.message) }
-                else { Notice(.problem, "Test failed", detail: result.message) }
+                if result.ok { Notice(.success, "Connected", detail: result.latencyMS.map { "Answered in \($0) ms." } ?? result.message).outcome() }
+                else { Notice(.problem, "Test failed", detail: result.message).outcome() }
             }
         }
     }

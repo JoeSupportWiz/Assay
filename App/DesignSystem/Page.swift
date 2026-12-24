@@ -41,26 +41,15 @@ struct Page<Content: View>: View {
     private var reach: CGFloat { hue.flatMap { t.field($0) } == nil ? 0 : desk }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.section) {
-                if heading {
-                    head.onGeometryChange(for: Bool.self) { [reach] in $0.frame(in: .scrollView).maxY - reach < 12 } action: { gone in
-                        withAnimation(.easeOut(duration: 0.18)) { scrolled = gone }
-                    }
-                }
-                if reach > 0 {
-                    VStack(alignment: .leading, spacing: Metrics.section) { content }.padding(.top, -(reach + Metrics.section))
-                } else {
-                    content
-                }
+        let named = scrolled || t.isHomage || !heading
+        ScrollViewReader { proxy in
+            ScrollView {
+                // The homage themes tint what sits in the bar differently from what sits on the page.
+                page.tint(t.accentColor).onOutcome { spot in withAnimation(Motion.settle) { proxy.scrollTo(spot) } }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Metrics.margin)
-            .padding(.top, t.isHomage ? 16 : root ? 10 : 2)
-            .padding(.bottom, Metrics.section)
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(AssayPreviewArguments.scroll.map { UnitPoint(x: 0.5, y: $0) })
         }
-        .scrollDismissesKeyboard(.interactively)
-        .defaultScrollAnchor(AssayPreviewArguments.scroll.map { UnitPoint(x: 0.5, y: $0) })
         .pageControls()
         .background(ThemedBackground())
         .modifier(PageTop(title: title, root: root))
@@ -69,9 +58,28 @@ struct Page<Content: View>: View {
         .toolbar(root ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                BarTitle(title).opacity(scrolled || t.isHomage || !heading ? 1 : 0).accessibilityHidden(!scrolled)
+                BarTitle(title).opacity(named ? 1 : 0).accessibilityHidden(!named).accessibilityAddTraits(.isHeader)
             }
         }
+    }
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: Metrics.section) {
+            if heading {
+                head.onGeometryChange(for: Bool.self) { [reach] in $0.frame(in: .scrollView).maxY - reach < 12 } action: { gone in
+                    withAnimation(.easeOut(duration: 0.18)) { scrolled = gone }
+                }
+            }
+            if reach > 0 {
+                VStack(alignment: .leading, spacing: Metrics.section) { content }.padding(.top, -(reach + Metrics.section))
+            } else {
+                content
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Metrics.margin)
+        .padding(.top, t.isHomage ? 16 : root ? 10 : 2)
+        .padding(.bottom, Metrics.section)
     }
 
     @ViewBuilder private var head: some View {
@@ -100,8 +108,7 @@ struct SheetPage<Content: View>: View {
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         NavigationStack { content }
-            // The homage themes' own accent is too close to the bar their buttons sit on.
-            .tint(t.isHomage ? t.ink : t.accentColor)
+            .tint(t.barTint)
             .environment(\.statusBarHeight, 0)
             .presentationDragIndicator(.visible)
     }
@@ -208,7 +215,8 @@ private struct PageTop: ViewModifier {
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             }
         } else if t.isHomage {
-            content.overlay(alignment: .top) { SystemBarCover() }
+            // iOS 17 and 18 lay their own pale bar over the painted one once the page scrolls.
+            content.overlay(alignment: .top) { SystemBarCover() }.toolbarBackground(.hidden, for: .navigationBar)
         } else if root {
             content.overlay(alignment: .top) {
                 Color.clear.frame(height: 0).frame(maxWidth: .infinity)
@@ -387,6 +395,7 @@ struct GlyphView: View {
 struct RowLabel: View {
     enum Accessory { case none, chevron, external }
     @Environment(\.theme) private var t
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     var detail: String? = nil
     var glyph: Glyph? = nil
@@ -403,10 +412,11 @@ struct RowLabel: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).typeStyle(.body)
                 if let detail { Text(detail).typeStyle(.sub).foregroundStyle(t.ink2) }
+                if typeSize.isAccessibilitySize { figure }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            if let value { Text(value).typeStyle(.body).foregroundStyle(t.ink2).multilineTextAlignment(.trailing).monospacedDigit() }
+            if !typeSize.isAccessibilitySize { figure.multilineTextAlignment(.trailing) }
             switch accessory {
             case .none: EmptyView()
             case .chevron: Chevron()
@@ -414,6 +424,22 @@ struct RowLabel: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// On the right, or below the words once the text is too large for both side by side.
+    @ViewBuilder private var figure: some View {
+        if let value { Text(value).typeStyle(.body).foregroundStyle(t.ink2).monospacedDigit() }
+    }
+}
+
+/// A picture beside its words, or above them once the text is too large to share the line.
+struct PictureLine<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let spacing: CGFloat, content: Content
+    init(spacing: CGFloat = Metrics.gap, @ViewBuilder content: () -> Content) { self.spacing = spacing; self.content = content() }
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: spacing))
+        layout { content }
     }
 }
 
@@ -446,9 +472,11 @@ struct RowPush<Destination: View>: View {
 }
 
 /// A row that does something, with its verb in a small capsule on the right so it can't be mistaken for text.
+/// At the largest text sizes the capsule stands below the words, so neither has to break.
 struct RowAction: View {
     @Environment(\.theme) private var t
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String, detail: String?, glyph: Glyph?, verb: String
     var role: ButtonRole? = nil
     let action: () -> Void
@@ -456,14 +484,16 @@ struct RowAction: View {
         self.title = title; self.detail = detail; self.glyph = glyph; self.verb = verb; self.role = role; self.action = action
     }
     var body: some View {
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: Metrics.gap))
         Button(role: role, action: action) {
-            HStack(spacing: Metrics.gap) {
+            layout {
                 RowLabel(title, detail: detail, glyph: glyph)
                 Text(verb).typeStyle(.sub).fontWeight(.semibold)
                     .foregroundStyle(role == .destructive ? t.dangerInk : enabled ? t.ink : t.ink2)
                     .padding(.horizontal, 14).padding(.vertical, 7)
                     .background(t.ink.opacity(enabled ? 0.08 : 0.04), in: t.pill)
-                    .fixedSize()
+                    .fixedSize(horizontal: !large, vertical: true)
             }
         }
         .hairline(from: glyph == nil ? Metrics.rowH : Metrics.glyphInset)
@@ -640,15 +670,16 @@ struct PinnedBar<Content: View>: View {
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         VStack(spacing: 8) { content }
+            .tint(t.accentColor)
             .padding(.horizontal, Metrics.margin).padding(.top, 12).padding(.bottom, 10)
             .frame(maxWidth: .infinity)
             .background {
                 // The fade ends where the bar's own words begin, so nothing shows through them.
                 VStack(spacing: 0) {
-                    LinearGradient(colors: [t.bg.opacity(0), t.bg.opacity(0.97)], startPoint: .top, endPoint: .bottom).frame(height: 30)
-                    t.bg.opacity(0.97)
+                    ThemedBackground().frame(height: 30).mask { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom) }
+                    ThemedBackground()
                 }
-                .padding(.top, -20).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                .padding(.top, -20).allowsHitTesting(false)
             }
     }
 }

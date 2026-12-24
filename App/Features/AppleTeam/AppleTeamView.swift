@@ -22,17 +22,17 @@ private struct TeamProfileDocument: FileDocument {
     @State private var message: Message?
     @State private var credential: TeamCredential?
     @State private var inventory: TeamInventory?
-    @State private var review: TeamGrant?
+    @State private var review: Review?
     @State private var exported: TeamProfileDocument?
     @State private var made: TeamGrant?
     @State private var pick = false
     @State private var busy = false
-    @State private var confirm = false
     @State private var save = false
     @State private var sample = false
     @State private var generation = UUID()
 
     private struct Message { let kind: Notice.Kind, title: String, detail: String? }
+    private struct Review: Identifiable { let id = UUID(), grant: TeamGrant }
 
     private var second: String {
         if exported != nil { return "Your profile is ready to save." }
@@ -42,7 +42,7 @@ private struct TeamProfileDocument: FileDocument {
 
     var body: some View {
         Page("Apple developer team", second: second) {
-            if let message { Slab { Notice(message.kind, message.title, detail: message.detail) } }
+            if let message { Slab { Notice(message.kind, message.title, detail: message.detail).outcome() } }
             if credential == nil { connect; promises }
             else if let made, exported != nil { profile(made) }
             else if let inventory { request(inventory) }
@@ -50,6 +50,7 @@ private struct TeamProfileDocument: FileDocument {
             if credential != nil {
                 Slab(note: exported == nil ? nil : "The profile stays available here until you disconnect.") {
                     if !keyID.isEmpty { ValueRow("Key in memory", keyID, mono: true) }
+                    if inventory != nil, exported == nil { RowAction("Team records", detail: "Added something in the developer portal? Read them again.", verb: "Reload") { load() }.disabled(busy) }
                     Button("Disconnect and forget key", role: .destructive) { forget() }
                 }
             }
@@ -62,8 +63,8 @@ private struct TeamProfileDocument: FileDocument {
                 message = Message(kind: .success, title: "Key loaded locally", detail: "No connection has been made.")
             } catch { message = Message(kind: .problem, title: "Key not loaded", detail: (error as? TeamError)?.localizedDescription ?? "Could not read the selected API key.") }
         }
-        .sheet(isPresented: $confirm, onDismiss: { review = nil }) {
-            if let review { TeamReviewSheet(grant: review) { if let inventory { create(review, inventory) } }.environment(\.theme, t) }
+        .sheet(item: $review) { asked in
+            TeamReviewSheet(grant: asked.grant) { if let inventory { create(asked.grant, inventory) } }.environment(\.theme, t)
         }
         .fileExporter(isPresented: $save, document: exported, contentType: .data, defaultFilename: "Assay-Development.mobileprovision") { result in
             switch result {
@@ -91,7 +92,7 @@ private struct TeamProfileDocument: FileDocument {
         } else if let inventory {
             let ready = grant(inventory)
             if ready == nil { Text(missingChoice(inventory)).typeStyle(.note).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
-            Button("Review profile request") { if let ready { review = ready; confirm = true } }.buttonStyle(PrimaryButtonStyle()).disabled(ready == nil)
+            Button("Review profile request") { review = ready.map { Review(grant: $0) } }.buttonStyle(PrimaryButtonStyle()).disabled(ready == nil)
         } else {
             Button("Load team from Apple") { load() }.buttonStyle(PrimaryButtonStyle())
         }
@@ -203,7 +204,7 @@ private struct TeamProfileDocument: FileDocument {
         return (try? g.body(in: inventory)) == nil ? nil : g
     }
     private func forget() {
-        generation = UUID(); credential = nil; inventory = nil; exported = nil; made = nil; review = nil; busy = false; confirm = false; sample = false
+        generation = UUID(); credential = nil; inventory = nil; exported = nil; made = nil; review = nil; busy = false; sample = false
         issuer = ""; keyID = ""; name = ""; bundle = ""; certificate = ""; phone = ""; message = nil
     }
     private func load() {
@@ -251,7 +252,7 @@ private struct TeamProfileDocument: FileDocument {
         name = "Field Notes development"; bundle = "a1"; certificate = "CERT7F3A"
         let grant = TeamGrant(name: name, bundle: app, cert: cert, device: device)
         if returned { exported = TeamProfileDocument(Data()); made = grant }
-        if asking { phone = "d1"; review = grant; confirm = true }
+        if asking { phone = "d1"; review = Review(grant: grant) }
     }
 }
 

@@ -10,7 +10,7 @@ import SwiftUI
     var body: some View {
         Page("Support Assay", second: !store.checkedEntitlements ? "Checking for past support." : store.isSupporter ? "You support Assay." : "Entirely optional.") {
             status
-            if let notice = store.notice { Slab { Notice(notice.kind, notice.title, detail: notice.detail) } }
+            if let notice = store.notice { Slab { Notice(notice.kind, notice.title, detail: notice.detail).outcome() } }
             if store.verificationIssue { Slab { Notice(.caution, "Not every purchase counted", detail: "One or more transactions could not be verified and did not grant status.") } }
             Slab("App Store options", note: "Apple shows the final price before purchase. An annual subscription renews until cancelled in your App Store account. Lifetime support does not cancel an existing subscription.") {
                 ForEach(store.products, id: \.id) { option($0) }

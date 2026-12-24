@@ -16,7 +16,7 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 2. At most one featured surface, for the page's own answer. Many pages need none.
 3. Rows sit in slabs with hairlines between them. Never a card inside a card.
 4. The main action is pinned above the tab bar and names what happens. When it can't be used, the reason stands beside it. When there is nothing to do, there is no bar.
-5. A result appears next to the thing that caused it.
+5. A result appears next to the thing that caused it. Mark it with `.outcome()`: VoiceOver reads it out, and the page scrolls to it if it landed out of sight.
 6. An empty page says what goes there and offers the one action that fills it.
 
 ## The pieces
@@ -27,6 +27,7 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 | `SheetPage { Page… }` | A page in a sheet. Present it with `.environment(\.theme, t)`, because sheets don't inherit the theme |
 | `Slab("Title", note:, demo:)` | A group of rows with its small print and, once per card, its Demo stamp |
 | `RowLink`, `RowPush`, `RowAction`, `ValueRow`, `ChoiceRow`, `FieldRow`, `PickerRow`, `StepRow`, `Notice`, `WorkingRow` | The rows. Plain `Toggle` and `DisclosureGroup` pick up the same style |
+| `PictureLine { … }` | A picture beside its words, or above them once the text is too large to share the line |
 | `EmptyPlate` | An empty state with its one action |
 | `.pinned(when:) { … }` | The main action. Use `when:` to take it away. Branching around the page instead rebuilds it, which drops the keyboard and the scroll position |
 | `PrimaryButtonStyle`, `SecondaryButtonStyle`, `SmallButtonStyle(tone:)`, `CardButtonStyle`, `ChipStyle` in a `ChipRow` | Buttons |
@@ -44,7 +45,7 @@ Light, Dark, Millennium, Pinstripe and Wallpaper match. Take corners from `t.lis
 
 ## Motion
 
-`Motion.settle` for a change of state, `Motion.press` for a touch, `Motion.open` for something being taken apart. Once, briefly, to explain what changed. Nothing loops, floats or bounces, and Reduce Motion turns movement into a fade.
+`Motion.settle` for a change of state, `Motion.press` for a touch, `Motion.open` for something being taken apart. Once, briefly, to explain what changed. Nothing loops, floats or bounces. With Reduce Motion on, both `settle` and `open` happen at once, so no screen has to check for it.
 
 ## Words
 
@@ -52,7 +53,7 @@ UK English, short, verbs first. Say what is true and what isn't known. An error 
 
 ## Accessibility
 
-Dynamic Type everywhere, with one column where two would crowd. 44 point targets. Colour is never the only sign. Drawings are hidden from VoiceOver when the words beside them say the same.
+Dynamic Type everywhere, with one column where two would crowd. At the largest sizes a pinned bar holds only its button, because a bar can't scroll. 44 point targets. Colour is never the only sign. Drawings are hidden from VoiceOver when the words beside them say the same.
 
 ## Adding a screen
 

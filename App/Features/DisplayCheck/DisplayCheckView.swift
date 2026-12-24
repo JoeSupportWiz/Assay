@@ -112,6 +112,7 @@ struct DisplayCheckView: View {
             } else {
                 StepRow("Second reading", detail: expired ? "More than ten minutes have passed, so this pair can’t be compared." : nil, .waiting)
             }
+            if first != nil, !expired { RowAction("Start again", detail: "Clears the first reading", verb: "Clear") { clearing = true } }
         }
     }
 
@@ -122,7 +123,7 @@ struct DisplayCheckView: View {
         FieldRow("A clock you trust, if you have one", hint: "For your current location, in 24-hour time. Don’t copy this phone’s time. Only a match in both readings can tell a stuck display from a wrong clock.") {
             TextField("Trusted local time, 24-hour", text: $trusted, prompt: Text("21:41").foregroundStyle(t.ink2)).focused($field, equals: .reference).keyboardType(.numbersAndPunctuation)
         }
-        if !clockError.isEmpty { Notice(.problem, "Not recorded", detail: clockError) }
+        if !clockError.isEmpty { Notice(.problem, "Not recorded", detail: clockError).outcome() }
     }
 
     private func time(_ sample: DisplayClockReport.Sample) -> String {
@@ -137,7 +138,7 @@ struct DisplayCheckView: View {
 
     private var result: some View {
         Slab("What the readings show", note: Self.shareNote) {
-            Notice(verdict.kind, verdict.title, detail: clock.summary)
+            Notice(verdict.kind, verdict.title, detail: clock.summary).outcome()
             if typeSize.isAccessibilitySize {
                 ForEach(Array(clock.samples.enumerated()), id: \.offset) { index, sample in
                     VStack(alignment: .leading, spacing: 4) {
@@ -254,7 +255,7 @@ struct DisplayCheckView: View {
                     Text("No complete preset lists found. This does not tell you whether either setting is enabled.").typeStyle(.sub).foregroundStyle(t.ink2)
                 }
             }
-            if !error.isEmpty { Notice(.problem, "Log not read", detail: error) }
+            if !error.isEmpty { Notice(.problem, "Log not read", detail: error).outcome() }
         }
     }
 

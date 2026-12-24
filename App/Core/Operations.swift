@@ -225,12 +225,6 @@ final class ReceiptStore {
                              undoOf: targets.map(\.id), undoEngine: engine)
     }
 
-    var needsYouCount: Int {
-        receipts.filter { !$0.dryRun && !$0.rolledBack }.reduce(0) { acc, r in
-            acc + r.items.filter { !$0.change.beforeKnown && $0.outcome.potentiallyApplied }.count
-        }
-    }
-
     // MARK: Storage
 
     private static var url: URL {

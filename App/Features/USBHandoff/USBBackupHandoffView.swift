@@ -113,10 +113,10 @@ import UniformTypeIdentifiers
     private func steps(_ pending: USBPending) -> some View {
         let id = pending.id.uuidString.lowercased()
         return Slab {
-            HandoffStep("Save the request to Files", place: "On this iPhone", saved == false ? .current : .passed,
+            HandoffStep("Save the request to Files", place: "On this iPhone", saved == true ? .passed : .current,
                         text: "Choose On My iPhone, then touch and hold the saved JSON in Files and choose Share, AirDrop. Or save it in a folder you share with your Mac.") {
                 Text("Made \(pending.created.when)").typeStyle(.note).foregroundStyle(t.ink2).monospacedDigit()
-                if saved != false { Button("Save it again") { export(pending) }.buttonStyle(SmallButtonStyle()) }
+                if saved != false { Button(saved == true ? "Save it again" : "Save request to Files") { export(pending) }.buttonStyle(SmallButtonStyle()) }
                 if let message, message.place == .request { notice(message) }
             }
             HandoffStep("Run the backup", place: "On your Mac", saved == false ? .waiting : .current,
@@ -169,7 +169,7 @@ import UniformTypeIdentifiers
         NoteText("The result is your Mac’s own report, not a paired or live connection. It is not cryptographically authenticated and cannot prove complete data recovery. Only import a receipt from your own Mac.\n\nAssay keeps only the pending request or latest result on this iPhone. Nothing is sent automatically.")
     }
 
-    private func notice(_ m: Message) -> Notice { Notice(m.kind, m.title, detail: m.detail) }
+    private func notice(_ m: Message) -> some View { Notice(m.kind, m.title, detail: m.detail).outcome() }
 
     // MARK: Words
 

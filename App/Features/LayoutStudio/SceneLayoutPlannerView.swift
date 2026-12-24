@@ -13,6 +13,7 @@ import SwiftUI
     @State private var history: [LayoutSnapshot] = []
     @State private var storageIssue: String?
     @State private var lastSave: LayoutSnapshot?
+    @State private var saveProblem: String?
 
     private var sceneMissing: Bool { draft.sceneID != nil && library.state.scene(draft.sceneID) == nil }
 
@@ -49,12 +50,12 @@ import SwiftUI
         }
         .animation(Motion.settle, value: draft)
         .modifier(PlannerBar(saved: lastSave?.recipe == draft ? lastSave : nil, blank: draft == LayoutRecipe(),
-                             reason: draft.title.isEmpty ? "Name the page to save it." : sceneMissing ? "The linked scene is unavailable. Choose another, or No scene." : nil, save: save))
+                             reason: draft.title.isEmpty ? "Name the page to save it." : sceneMissing ? "The linked scene is unavailable. Choose another, or No scene." : nil, problem: saveProblem, save: save))
         .confirmationDialog("Replace this unsaved draft?", isPresented: $confirmStarter, titleVisibility: .visible) {
             Button("Use recipe") { if let starter = awaitingStarter { draft = starter.recipe; lastSave = nil }; awaitingStarter = nil }
             Button("Cancel", role: .cancel) { awaitingStarter = nil }
         } message: { Text("Saved layouts stay unchanged.") }
-        .onChange(of: draft) { _, draft in Self.kept = draft }
+        .onChange(of: draft) { _, draft in Self.kept = draft; saveProblem = nil }
         .previewPage("layout-guide") { if let snapshot = history.first { PlacementWalkthrough(snapshot: snapshot) } }
         .previewPage("layout-review") { if let snapshot = history.first { LayoutSnapshotReview(snapshot: snapshot) { } } }
         .onAppear {
@@ -128,20 +129,21 @@ import SwiftUI
     }
 
     private func reload() {
-        do { history = try LayoutArchive.local().load(); storageIssue = nil }
+        do { history = try LayoutArchive.local().load(); storageIssue = nil; saveProblem = nil }
         catch { storageIssue = "Saved layouts could not be read. \(error.localizedDescription)" }
     }
 
     private func save() {
         guard !draft.title.isEmpty, !sceneMissing else { return }
         let snapshot = LayoutSnapshot(recipe: draft, sceneNameAtSave: library.state.scene(draft.sceneID)?.name)
+        saveProblem = nil
         do {
             history = try LayoutArchive.local().save(snapshot)
             lastSave = snapshot
             storageIssue = nil
         } catch {
             lastSave = nil
-            storageIssue = "Layout not saved. \(error.localizedDescription)"
+            saveProblem = error.localizedDescription
         }
     }
 }
@@ -149,13 +151,14 @@ import SwiftUI
 /// Save first, then place.
 private struct PlannerBar: ViewModifier {
     @Environment(\.theme) private var t
-    let saved: LayoutSnapshot?, blank: Bool, reason: String?, save: () -> Void
+    let saved: LayoutSnapshot?, blank: Bool, reason: String?, problem: String?, save: () -> Void
     func body(content: Content) -> some View {
         content.pinned(when: saved != nil || !blank) {
             if let saved {
                 Text("Saved. Your Home Screen hasn’t changed.").typeStyle(.sub).foregroundStyle(t.ink2)
                 NavigationLink("Place it on your iPhone") { PlacementWalkthrough(snapshot: saved) }.buttonStyle(PrimaryButtonStyle())
             } else {
+                if let problem { Notice(.problem, "Layout not saved", detail: problem).outcome() }
                 if let reason { Text(reason).typeStyle(.sub).foregroundStyle(t.ink2).multilineTextAlignment(.center) }
                 Button("Save layout", action: save).buttonStyle(PrimaryButtonStyle()).disabled(reason != nil)
             }

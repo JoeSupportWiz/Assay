@@ -21,12 +21,12 @@ struct DisplayPresetCopyView: View {
 
     var body: some View {
         Page("Display preset", second: second) {
-            if let problem { Slab { Notice(.problem, problem.title, detail: problem.detail) } }
+            if let problem { Slab { Notice(.problem, problem.title, detail: problem.detail).outcome() } }
             Slab(file ?? "The two switches", note: review == nil ? nil : "Review any other selections separately.") {
                 line(DisplayPresetCopy.clock, "Recording clock override", "Keeps the status bar at 9:41")
                 line(DisplayPresetCopy.line, "Red/green unlock line", "Draws a line across the Lock Screen")
             }
-            if let saved { Slab { Notice(.success, "Saved and read back", detail: "\(saved). Your original and phone settings were not changed.") } }
+            if let saved { Slab { Notice(.success, "Saved and read back", detail: "\(saved). Your original and phone settings were not changed.").outcome() } }
             Slab("What this does", note: "Assay checks only these two entries. It never opens another app’s private data.") {
                 Text("This edits a file, not the iPhone. Keep the original.").typeStyle(.body).foregroundStyle(t.ink)
                 Text("Use the new copy instead of the old preset if you want these switches off in future. It does not undo an earlier system change.").typeStyle(.body).foregroundStyle(t.ink)
@@ -94,7 +94,8 @@ struct DisplayPresetCopyView: View {
     // MARK: Files
 
     private func read(_ url: URL) {
-        busy = true; problem = nil
+        // The file being read replaces the last one, even if it turns out to be no good.
+        busy = true; problem = nil; review = nil; file = nil; saved = nil
         Task { @MainActor in
             defer { busy = false }
             do {
@@ -109,7 +110,7 @@ struct DisplayPresetCopyView: View {
                     }
                     return try DisplayPresetCopy.review(data)
                 }.value
-                file = url.lastPathComponent; saved = nil
+                file = url.lastPathComponent
             } catch let issue as DisplayPresetCopy.Issue {
                 problem = ("Preset not used", issue.localizedDescription)
             } catch {

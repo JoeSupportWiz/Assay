@@ -70,12 +70,12 @@ struct SignerPreflightView: View {
 
     private var files: some View {
         Slab(note: "No private key is needed. No .p12, keys, or passwords. Files are read here and not kept.") {
-            RowAction("Public certificate", detail: cert == nil ? "A .cer, or a PEM with only certificates" : "Read. Its details are below.",
+            RowAction("Public certificate", detail: cert == nil ? "A .cer or a certificate-only PEM, up to 64 KB" : "Read. Its details are below.",
                       glyph: .symbol("checkmark.seal"), verb: cert == nil ? "Choose" : "Replace") { choose(.certificate) }.disabled(work != nil)
-            RowAction("Provisioning profiles", detail: profiles.isEmpty ? "One or more .mobileprovision files" : "\(profiles.count.of("profile")) chosen.",
+            RowAction("Provisioning profiles", detail: profiles.isEmpty ? "Up to six .mobileprovision files, 2 MB each" : "\(profiles.count.of("profile")) chosen.",
                       glyph: .symbol("doc.text"), verb: profiles.isEmpty ? "Choose" : "Replace") { choose(.profiles) }.disabled(work != nil)
             if work != nil { WorkingRow("Reading locally…") }
-            if let problem { Notice(.problem, "Not read", detail: problem) }
+            if let problem { Notice(.problem, "Not read", detail: problem).outcome() }
         }
     }
 
@@ -122,7 +122,7 @@ struct SignerPreflightView: View {
         let kind = pick
         if kind == .certificate { cert = nil } else { profiles = [] }
         guard !urls.isEmpty, urls.count <= (kind == .profiles ? SignerPreflightReader.maxProfiles : 1) else {
-            problem = "Selection exceeds the file count limit or is empty."; return
+            problem = kind == .profiles ? "Choose between one and six profiles." : "Choose one certificate."; return
         }
         work = Task { @MainActor in
             defer { if !Task.isCancelled { work = nil } }
@@ -166,7 +166,7 @@ private struct ProfileAnswers: View {
         Slab("Profile \(number)", demo: sample) {
             switch read {
             case .failure(let error):
-                Notice(.problem, "This file couldn’t be read", detail: "\(error.rawValue) Profile checks: Unknown.")
+                Notice(.problem, "This file couldn’t be read", detail: "\(error.rawValue) Profile checks: Unknown.").outcome()
             case .success(let claims):
                 HStack(alignment: .top, spacing: 6) {
                     mark(SignerPreflightRules.membership(cert?.digest, in: claims.certificates), "Includes the certificate", "Certificate not in it", cert == nil ? "No certificate chosen" : "Certificate unknown")

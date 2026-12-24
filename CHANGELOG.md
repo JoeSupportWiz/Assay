@@ -11,6 +11,8 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - **Better** One main action per screen, always within reach, with the reason beside it when it can't be used yet.
 - **Better** Millennium and Pinstripe have their own type, title bars and controls. Wallpaper match keeps text readable whatever the picture.
 - **Better** Large text gets a layout of its own instead of cut-off rows, and Reduce Motion stops every animation Assay adds.
+- **Better** VoiceOver reads out how something went as soon as it is known, and the page scrolls to the answer.
+- **Better** Canvas names the folder when two pictures in a project have the same file name.
 - **Changed** Bluetooth devices are pinned by touching and holding, or with the pin button on the device page. Characteristics are read and written only after discovery, and a write says whether the device confirmed it.
 - **Changed** Resetting network permission also clears what was found. The certificate check no longer goes online for missing issuers.
 - **Changed** Assay asks before it throws away an unfinished scene, an Alchemy chat, a replaced picture that hasn't been exported, or a clock reading.

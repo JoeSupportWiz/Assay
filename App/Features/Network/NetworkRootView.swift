@@ -112,7 +112,7 @@ struct NetworkRootView: View {
                 Button("Look again") { bonjour.start() }.buttonStyle(SmallButtonStyle())
             }
         } else if bonjour.wifiUp == false, bonjour.startedAt != nil {
-            EmptyPlate("Not on Wi-Fi", detail: "Join the Wi-Fi network your devices are on\(looking ? ". Assay is still listening." : ", then look again.")")
+            EmptyPlate(looking ? "Not on Wi-Fi" : "Wi-Fi was off", detail: looking ? "Join the Wi-Fi network your devices are on. Assay is still listening." : "This iPhone wasn’t on Wi-Fi during the last look. Join the network your devices are on, then look again.")
         } else if looking {
             Slab(note: "Devices appear here as they announce themselves. If iOS asks for Local Network access, Assay needs it to hear them.") {
                 WorkingRow("Listening for \(NetServiceKind.all.count) kinds of service")
@@ -207,6 +207,8 @@ struct NetDeviceView: View {
                 bonjour.resolveAll(inDevice: deviceName)
             }
             .onDisappear { bonjour.screenDisappeared() }
+            // The first service with an address stays chosen. A slower lookup must not swap the tests out from under a finger.
+            .onChange(of: device.services.first { $0.hostPortKey != nil }?.id, initial: true) { _, usable in if chosen == nil { chosen = usable } }
             .task { if testsAtOnce { await runSamples(device) } }
         } else {
             Page(deviceName) {

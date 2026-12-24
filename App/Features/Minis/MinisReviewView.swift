@@ -22,9 +22,14 @@ struct MinisReviewView: View {
     @State private var showingPreview = false
     @State private var reviewed = false
     @State private var exporting = false
-    @State private var notice: (kind: Notice.Kind, title: String, detail: String)?
+    @State private var notice: News?
     @State private var usedDemoHook = false
 
+    /// Shown beside the control that caused it.
+    private struct News {
+        enum Place { case log, handover, action }
+        let place: Place, kind: Notice.Kind, title: String, detail: String
+    }
     private struct Inputs: Equatable {
         let mode: EngineMode?
         let receipts: Bool
@@ -42,11 +47,10 @@ struct MinisReviewView: View {
 
     var body: some View {
         Page("Minis report", second: ready != nil ? "Reviewed. Ready to hand over." : current != nil ? "Waiting for your review." : preparing ? "Reading a snapshot." : "Not prepared yet.") {
-            if let notice { Slab { Notice(notice.kind, notice.title, detail: notice.detail) } }
             slip
             Slab("Choose what goes in", note: "Changing this starts a new report.") {
                 Toggle("Include receipt summaries", isOn: $includeReceipts)
-                if mode != .demo { logRow }
+                if mode != .demo { logRow; news(.log) }
             }
             handover
             Slab(note: "Separate from the report. Paste into your chat if useful.") {
@@ -85,7 +89,7 @@ struct MinisReviewView: View {
                 let summary = await Task.detached(priority: .utility) { try? MinisTransport.fromFile(url) }.value
                 guard token == logGeneration, mode != .demo else { return }
                 loadingLog = false; logSummary = summary
-                if summary == nil { notice = (.problem, "No recognised backup events", "Choose a UTF-8 app or minimuxer log of 8 MB or less. Nothing was saved or shared.") }
+                if summary == nil { notice = News(place: .log, kind: .problem, title: "No recognised backup events", detail: "Choose a UTF-8 app or minimuxer log of 8 MB or less. Nothing was saved or shared.") }
             }
         }
         .fileExporter(isPresented: $exporting, document: ready, contentType: .json,
@@ -95,7 +99,7 @@ struct MinisReviewView: View {
             case .failure(let error):
                 let nsError = error as NSError
                 guard nsError.domain != NSCocoaErrorDomain || nsError.code != NSUserCancelledError else { return }
-                notice = (.problem, "File not saved", "Try another folder, share the JSON or copy it into your chat.")
+                notice = News(place: .handover, kind: .problem, title: "File not saved", detail: "Try another folder, share the JSON or copy it into your chat.")
             }
         }
     }
@@ -164,16 +168,22 @@ struct MinisReviewView: View {
         }
     }
 
+    @ViewBuilder private func news(_ place: News.Place) -> some View {
+        if let notice, notice.place == place { Notice(notice.kind, notice.title, detail: notice.detail).outcome() }
+    }
+
     // MARK: Handing it over
 
     @ViewBuilder private var action: some View {
+        news(.action)
         if preparing {
             WorkingRow("Preparing the report").frame(minHeight: 52)
         } else if let ready {
             Button("Copy report and open Minis") {
                 guard let url = URL(string: "minis://action/new_chat") else { return }
+                notice = nil
                 copy(Self.prompt + "\n\n" + ready.text)
-                openURL(url) { ok in if !ok { notice = (.caution, "Minis didn’t open", "Report copied. Open Minis manually and paste it into a chat.") } }
+                openURL(url) { ok in if !ok { notice = News(place: .action, kind: .caution, title: "Minis didn’t open", detail: "Report copied. Open Minis manually and paste it into a chat.") } }
             }
             .buttonStyle(PrimaryButtonStyle())
         } else if current != nil {
@@ -194,7 +204,8 @@ struct MinisReviewView: View {
                     copy(ready.text)
                     model.show(Toast(kind: .success, title: "Report copied", subtitle: "Paste it into the chat you choose"))
                 }
-                RowAction("A file of it", detail: "The same bytes, in a folder you choose", glyph: .symbol("folder"), verb: "Save") { exporting = ready != nil }
+                RowAction("A file of it", detail: "The same bytes, in a folder you choose", glyph: .symbol("folder"), verb: "Save") { notice = nil; exporting = ready != nil }
+                news(.handover)
             }
             .disabled(ready == nil)
             NoteText("For optional read-only MCP access, choose the Assay Reports folder you set up in Minis. Assay runs no live server or background sync. A file is exported only when you save it.")
@@ -275,7 +286,7 @@ struct MinisReviewView: View {
         } catch {
             guard accepts(candidate) else { return }
             invalidate()
-            notice = (.problem, "Report not prepared", "Nothing was shared. Check the selected engine and try again.")
+            notice = News(place: .action, kind: .problem, title: "Report not prepared", detail: "Nothing was shared. Check the selected engine and try again.")
         }
     }
 

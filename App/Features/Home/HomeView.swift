@@ -119,12 +119,14 @@ struct HomeView: View {
             else { model.selectedTab = .lab; model.labPath = [] }
         } label: {
             HStack(spacing: 14) {
-                FindingPicture(finding)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(finding.title).typeStyle(.headline).foregroundStyle(t.ink)
-                    Text(context).typeStyle(.sub).foregroundStyle(t.ink2)
+                PictureLine(spacing: 14) {
+                    FindingPicture(finding)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(finding.title).typeStyle(.headline).foregroundStyle(t.ink)
+                        Text(context).typeStyle(.sub).foregroundStyle(t.ink2)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Chevron()
             }

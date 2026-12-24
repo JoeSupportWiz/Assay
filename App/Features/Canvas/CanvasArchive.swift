@@ -18,7 +18,7 @@ struct CanvasIndex {
     }
 }
 enum CanvasFailure:LocalizedError {case limit,entry,missing,png
-    var errorDescription:String? {switch self {case .limit:return "Choose a project under 96 MiB, with at most 3,000 entries of up to 8 MiB each.";case .entry:return "This archive has duplicate or unsupported entries.";case .missing:return "The selected image is no longer present.";case .png:return "Replacement is available for PNG layers only."}}
+    var errorDescription:String? {switch self {case .limit:return "Choose a project under 96 MB, with at most 3,000 entries of up to 8 MB each.";case .entry:return "This archive has duplicate or unsupported entries.";case .missing:return "The selected image is no longer present.";case .png:return "Replacement is available for PNG layers only."}}
 }
 struct CanvasArchive {
     private static func read<T>(_ url:URL,_ body:(SignetZipReader)throws->T)throws->T {

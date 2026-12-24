@@ -21,7 +21,7 @@ import UniformTypeIdentifiers
             incoming
         }
         .disabled(reading)
-        .pinned(when: library.state.scene(selected) != nil) { Button("Review export", action: reviewExport).buttonStyle(PrimaryButtonStyle()) }
+        .pinned(when: library.state.scene(selected) != nil) { Button("Review export", action: reviewExport).buttonStyle(PrimaryButtonStyle()).disabled(reading) }
         .animation(Motion.settle, value: selected)
         .onChange(of: selected) { _, _ in includeNotes = false; sent = nil }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json], onCompletion: read)
@@ -62,7 +62,7 @@ import UniformTypeIdentifiers
                 .scrollIndicators(.hidden).padding(.horizontal, -Metrics.margin)
                 Slab(note: "Name, theme and palette are shared. Notes are off by default; check them for private information before sharing.") {
                     Toggle("Include placement notes", isOn: $includeNotes).disabled(library.state.scene(selected) == nil)
-                    if let sent { Notice(sent.kind, sent.title, detail: sent.detail) }
+                    if let sent { Notice(sent.kind, sent.title, detail: sent.detail).outcome() }
                 }
             }
         }
@@ -92,10 +92,10 @@ import UniformTypeIdentifiers
     private var incoming: some View {
         Slab("Import", note: "Review the fields before saving a new scene. Import never changes your appearance or replaces a saved scene.") {
             if reading { WorkingRow("Reading the scene") } else {
-                RowAction("Scene file", detail: "A JSON file exported from Assay, up to 64 KiB", glyph: .symbol("square.and.arrow.down"), verb: "Choose") { received = nil; picking = true }
+                RowAction("Scene file", detail: "A JSON file exported from Assay, up to 64 KB", glyph: .symbol("square.and.arrow.down"), verb: "Choose") { received = nil; picking = true }
                     .disabled(!library.readable)
             }
-            if let received { Notice(received.kind, received.title, detail: received.detail) }
+            if let received { Notice(received.kind, received.title, detail: received.detail).outcome() }
         }
     }
 
@@ -190,7 +190,7 @@ private struct TransferReview: Identifiable {
             }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .pinned {
-                if !problem.isEmpty { Notice(.problem, item.importing ? "Not saved" : "Not exported", detail: problem) }
+                if !problem.isEmpty { Notice(.problem, item.importing ? "Not saved" : "Not exported", detail: problem).outcome() }
                 if item.importing {
                     Button("Save as new scene", action: save).buttonStyle(PrimaryButtonStyle()).disabled(committed)
                 } else {

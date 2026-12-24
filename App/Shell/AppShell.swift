@@ -65,6 +65,12 @@ extension Theme {
     }
     /// Selected tab, chosen to read on that theme's tab bar.
     var tabTint: Color { id == .millennium ? Color(hex: 0x205A31) : id == .pinstripe ? Color(hex: 0x204F85) : accentColor }
+    /// Buttons in a navigation bar. From iOS 26 they sit in light glass. Before that they lie straight on the homage themes' painted bar.
+    var barTint: Color {
+        guard isHomage else { return accentColor }
+        if #available(iOS 26, *) { return ink }
+        return .white
+    }
 }
 
 struct MainShell: View {
@@ -84,6 +90,7 @@ struct MainShell: View {
                     case .more: MoreRoot()
                     }
                 }
+                .tint(t.barTint)
                 .tabItem { Label { Text(tab.title) } icon: { Image("fold-" + tab.rawValue).renderingMode(.template) } }
                 .tag(tab)
             }

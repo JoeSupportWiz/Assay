@@ -49,6 +49,8 @@ import SwiftUI
 
     private func inUse(_ live: SceneAppearance) -> some View {
         let scene = library.state.scene(library.state.selectedID)
+        // Saving a look doesn't put it in use, so it can be both on screen and saved without being the chosen scene.
+        let twin = scene == nil ? scenes.first { $0.appearance == live } : nil
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(alignment: .center, spacing: 18))
         return layout {
             // What is on screen now, in front of the colours it is made of.
@@ -57,7 +59,7 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: 3) {
                     Text("In use in Assay").typeStyle(.sub).foregroundStyle(t.ink2)
                     Text(scene?.name ?? live.theme.title).typeStyle(.title).foregroundStyle(t.ink)
-                    Text(scene == nil ? "Not saved as a scene" : live.theme.title).typeStyle(.sub).foregroundStyle(t.ink2)
+                    Text(scene != nil ? live.theme.title : twin.map { "Saved as \($0.name)" } ?? "Not saved as a scene").typeStyle(.sub).foregroundStyle(t.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
                 VStack(alignment: .leading, spacing: 6) {
@@ -71,7 +73,8 @@ import SwiftUI
                         do { try library.undo(undo.id, on: model) } catch { problem = error.localizedDescription }
                     }
                     .buttonStyle(SmallButtonStyle()).accessibilityHint("Restores the previous theme and palette.")
-                } else if scene == nil, library.readable {
+                }
+                if scene == nil, twin == nil, library.readable {
                     Button("Save this look") { draft = SavedScene(appearance: live) }.buttonStyle(SmallButtonStyle(tone: .strong))
                 }
             }

@@ -11,6 +11,11 @@ struct StudioDataDocument: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
+extension CGImage {
+    /// True when something behind the picture can show through it.
+    var hasClearParts: Bool { ![CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(alphaInfo) }
+}
+
 enum StudioArtwork {
     enum Problem: LocalizedError { case unsupported, size
         var errorDescription: String? { self == .size ? "Image exceeds the local editor’s size limit." : "This image could not be opened." }

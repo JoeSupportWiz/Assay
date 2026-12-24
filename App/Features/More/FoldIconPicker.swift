@@ -15,7 +15,7 @@ struct FoldIconPicker: View {
                     ForEach(["Default", "Millennium", "Pinstripe"], id: \.self) { choice($0) }
                     Spacer(minLength: 0)
                 }
-                if failed { Notice(.caution, "iOS didn’t change the icon", detail: "Your previous choice is still in use if shown above.") }
+                if failed { Notice(.caution, "iOS didn’t change the icon", detail: "Your previous choice is still in use if shown above.").outcome() }
             } else {
                 Text("Alternate icons aren’t available in this installation.").typeStyle(.body).foregroundStyle(t.ink)
             }

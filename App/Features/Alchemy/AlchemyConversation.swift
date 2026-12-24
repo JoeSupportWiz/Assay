@@ -71,7 +71,8 @@ enum ReplyText {
         var code = false
         for (index, line) in raw.components(separatedBy: "\n").enumerated() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") { code.toggle(); continue }
+            // A fence stands alone. A line with more backticks after it holds the code itself, so it is shown.
+            if trimmed.hasPrefix("```"), !trimmed.drop(while: { $0 == "`" }).contains("`") { code.toggle(); continue }
             if index > 0, !out.characters.isEmpty { out += AttributedString("\n") }
             out += code ? literal(line) : prose(line)
         }

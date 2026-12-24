@@ -149,13 +149,14 @@ struct AssayToggleStyle: ToggleStyle {
         default:
             HStack(spacing: 12) {
                 if !bare {
-                    configuration.label.typeStyle(.body).foregroundStyle(t.ink)
-                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
+                    configuration.label.typeStyle(.body).foregroundStyle(t.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                 }
-                // The system switch lays itself out with the page's LabeledContent style unless it is told not to.
-                Toggle(configuration).toggleStyle(SwitchToggleStyle(tint: Palette.on)).labeledContentStyle(.automatic).labelsHidden()
+                // From iOS 26 the system switch draws the label it was given even when labels are hidden, so it is given none.
+                Toggle(isOn: configuration.$isOn) { EmptyView() }
+                    .toggleStyle(SwitchToggleStyle(tint: Palette.on)).labeledContentStyle(.automatic).labelsHidden().fixedSize()
             }
+            .accessibilityRepresentation { Toggle(configuration).toggleStyle(.switch) }
         }
     }
 
@@ -254,6 +255,41 @@ struct Notice: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
+}
+
+extension Notice {
+    /// For the result of something the person just did. VoiceOver is still on the button that caused it, and the notice may be further
+    /// down the page, so it is read out and brought into view. Standing facts don't need this.
+    func outcome() -> some View { modifier(Outcome(words: [title, detail].compactMap { $0 }.joined(separator: ". "))) }
+}
+
+private struct Outcome: ViewModifier {
+    @Environment(\.bringIntoView) private var bringIntoView
+    let words: String
+    @State private var spot = UUID()
+    @State private var said: String?
+
+    func body(content: Content) -> some View {
+        content.id(spot).task(id: words) {
+            // Coming back to the page is not news.
+            guard said != words else { return }
+            said = words
+            AccessibilityNotification.Announcement(words).post()
+            // It has its place on the page a moment after it appears.
+            try? await Task.sleep(for: .milliseconds(80))
+            bringIntoView?(spot)
+        }
+    }
+}
+
+private struct BringIntoView: EnvironmentKey { static let defaultValue: ((UUID) -> Void)? = nil }
+extension EnvironmentValues {
+    /// Scrolls the page to an outcome. Nil in a pinned bar, which is always in view.
+    var bringIntoView: ((UUID) -> Void)? { get { self[BringIntoView.self] } set { self[BringIntoView.self] = newValue } }
+}
+extension View {
+    /// Set once, by `Page`.
+    func onOutcome(_ show: @escaping (UUID) -> Void) -> some View { environment(\.bringIntoView, show) }
 }
 
 struct NoticeMark: View {

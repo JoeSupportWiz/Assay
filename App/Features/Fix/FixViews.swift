@@ -86,12 +86,14 @@ struct DiagnoseView: View {
     private func row(_ s: Symptom) -> some View {
         NavigationLink(value: LabRoute.symptom(s.id)) {
             HStack(spacing: 14) {
-                SymptomPicture(s)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(s.title).typeStyle(.body)
-                    Text(s.detail).typeStyle(.sub).foregroundStyle(t.ink2)
+                PictureLine(spacing: 14) {
+                    SymptomPicture(s)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.title).typeStyle(.body)
+                        Text(s.detail).typeStyle(.sub).foregroundStyle(t.ink2)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Chevron()
             }
@@ -120,7 +122,7 @@ struct DiagnoseView: View {
                 WorkingRow("Checking for a known symptom")
             } else if let requestError {
                 VStack(alignment: .leading, spacing: 12) {
-                    Notice(.problem, "No second opinion", detail: requestError)
+                    Notice(.problem, "No second opinion", detail: requestError).outcome()
                     Button("Try again", action: ask).buttonStyle(SmallButtonStyle()).disabled(busy)
                 }
                 .padding(.vertical, 4)
@@ -496,12 +498,13 @@ struct FixSheet: View {
     @ViewBuilder private func result(_ r: Receipt) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             ReceiptSlip(receipt: r)
+            if typeSize.isAccessibilitySize, asks(r), let question = plan.userCheck { ask(question, r).padding(.top, 8) }
             if let issue = model.receipts.storageIssue {
-                Slab { Notice(.problem, "History update not saved", detail: issue.message) }
+                Slab { Notice(.problem, "History update not saved", detail: issue.message).outcome() }
             }
             if r.userConfirmed == false {
                 Slab {
-                    Notice(.caution, undoing ? "You said it isn’t back" : "You said it’s still wrong", detail: "Assay read the setting back correctly, so something else may be the cause.")
+                    Notice(.caution, undoing ? "You said it isn’t back" : "You said it’s still wrong", detail: "Assay read the setting back correctly, so something else may be the cause.").outcome()
                     Button { dismiss(); model.selectedTab = .lab; model.labPath = [.diagnose] } label: { RowLabel("Look at other problems", accessory: .chevron) }
                 }
             }
@@ -525,18 +528,8 @@ struct FixSheet: View {
             EmptyView()
         case .result:
             if let saved, asks(saved), let question = plan.userCheck {
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(question).typeStyle(.section).foregroundStyle(t.ink).accessibilityAddTraits(.isHeader)
-                        Text(demo ? "This was the sample device, so your own screen hasn’t changed." : "Assay can read the setting back, but only you can see whether the screen looks right.")
-                            .typeStyle(.note).foregroundStyle(t.ink2)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 10) {
-                        Button(yes) { answer(saved, true) }.buttonStyle(PrimaryButtonStyle())
-                        Button(no) { answer(saved, false) }.buttonStyle(SecondaryButtonStyle())
-                    }
-                }
+                // At the largest text sizes the question would fill the sheet, so there it scrolls with the receipt.
+                if typeSize.isAccessibilitySize { Button("Done") { dismiss() }.buttonStyle(SecondaryButtonStyle()) } else { ask(question, saved) }
             } else if let saved, saved.dryRun, writes {
                 Button(undoing ? (demo ? "Undo in Demo" : "Undo") : applyLabel) {
                     withAnimation(Motion.settle) { receipt = nil; dryRun = false; understood = false; phase = .review }
@@ -544,6 +537,21 @@ struct FixSheet: View {
                 .buttonStyle(PrimaryButtonStyle())
             } else {
                 Button("Done") { dismiss() }.buttonStyle(PrimaryButtonStyle())
+            }
+        }
+    }
+    private func ask(_ question: String, _ r: Receipt) -> some View {
+        let answers = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(question).typeStyle(.section).foregroundStyle(t.ink).accessibilityAddTraits(.isHeader)
+                Text(demo ? "This was the sample device, so your own screen hasn’t changed." : "Assay can read the setting back, but only you can see whether the screen looks right.")
+                    .typeStyle(.note).foregroundStyle(t.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            answers {
+                Button(yes) { answer(r, true) }.buttonStyle(PrimaryButtonStyle())
+                Button(no) { answer(r, false) }.buttonStyle(SecondaryButtonStyle())
             }
         }
     }

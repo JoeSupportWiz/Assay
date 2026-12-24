@@ -33,8 +33,8 @@ struct SceneWallpaperOutput: View {
                 RowAction("Export PNG", detail: "\(pixels.width) × \(pixels.height) pixels, this display’s size", verb: "Export", action: export)
             }
             switch failure {
-            case .drawing: Notice(.problem, "The picture wasn’t made", detail: "Try again. If it keeps failing, close other apps first.")
-            case .saving: Notice(.problem, "The picture wasn’t saved", detail: "Try another folder in Files.")
+            case .drawing: Notice(.problem, "The picture wasn’t made", detail: "Try again. If it keeps failing, close other apps first.").outcome()
+            case .saving: Notice(.problem, "The picture wasn’t saved", detail: "Try another folder in Files.").outcome()
             case nil: EmptyView()
             }
         }

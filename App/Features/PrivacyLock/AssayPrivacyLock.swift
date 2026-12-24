@@ -48,6 +48,7 @@ struct AssayPrivacyGate<Content: View>: View {
 struct PrivacyCover: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var lock = AssayPrivacyLock.shared
     let locked: Bool, active: Bool
 
@@ -63,18 +64,27 @@ struct PrivacyCover: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// The words scroll once they are taller than the phone. The button never leaves the screen.
     private var closed: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 24)
-            PhoneFigure(scale: 1.15).frame(maxWidth: .infinity)
-            Spacer(minLength: 24)
-            PageHeading("Assay is locked.", second: "Only you can open it.").padding(.horizontal, Metrics.margin)
-            if !lock.note.isEmpty { Slab { Notice(.info, "Still locked", detail: lock.note) }.padding(.horizontal, Metrics.margin).padding(.top, 16) }
-            PinnedBar {
-                Button("Unlock Assay") { Task { await lock.authenticate(.unlock) } }.buttonStyle(PrimaryButtonStyle())
-                    .disabled(lock.busy || !active).opacity(active ? 1 : 0)
+        GeometryReader { space in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Spacer(minLength: 24)
+                    if !typeSize.isAccessibilitySize {
+                        PhoneFigure(scale: 1.15).frame(maxWidth: .infinity)
+                        Spacer(minLength: 24)
+                    }
+                    PageHeading("Assay is locked.", second: "Only you can open it.")
+                    if !lock.note.isEmpty { Slab { Notice(.info, "Still locked", detail: lock.note).outcome() }.padding(.top, 16) }
+                }
+                .padding(.horizontal, Metrics.margin).padding(.bottom, 12)
+                .frame(minHeight: space.size.height)
             }
-            .padding(.top, 12)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .pinned {
+            Button("Unlock Assay") { Task { await lock.authenticate(.unlock) } }.buttonStyle(PrimaryButtonStyle())
+                .disabled(lock.busy || !active).opacity(active ? 1 : 0)
         }
     }
 }
@@ -99,7 +109,7 @@ struct AssayPrivacyLockSettings: View {
                     Task { await lock.authenticate(lock.enabled ? .disable : .enable) }
                 }
                 .disabled(lock.busy)
-                if !lock.note.isEmpty { Notice(.info, "Nothing changed", detail: lock.note) }
+                if !lock.note.isEmpty { Notice(.info, "Nothing changed", detail: lock.note).outcome() }
             }
             Slab("What it covers", note: "This protects this app’s interface, not other apps, exported files, widget data or stored-file encryption.") {
                 scope("Assay’s own screens", true)

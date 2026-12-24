@@ -127,7 +127,7 @@ struct SignetRootView: View {
             Slab { WorkingRow(store.progress) }
         } else if let err = store.errorText {
             Slab(note: store.current.map { "Below is still \($0.app.name)." }) {
-                Notice(.problem, "File not inspected", detail: err)
+                Notice(.problem, "File not inspected", detail: err).outcome()
                 if store.current == nil { Button("Choose another file") { showImporter = true } }
             }
         }

@@ -10,6 +10,11 @@ import UniformTypeIdentifiers
     @Environment(\.theme) private var t
     @State private var project: URL?
     @State private var index: CanvasIndex?
+    /// New for every file opened, even the same one twice, so no thumbnail outlives its file.
+    @State private var opened = UUID()
+    /// For pictures that share a file name: the folder that tells them apart.
+    @State private var folders: [String: String] = [:]
+    @ScaledMetric(relativeTo: .footnote) private var labelLine: CGFloat = 18
     @State private var selected: String?
     @State private var original: CGImage?
     @State private var originalSize: CGSize?
@@ -44,8 +49,8 @@ import UniformTypeIdentifiers
                 } else if busy {
                     Slab { WorkingRow("Reading the pictures") }
                 }
-                if let problem { Slab { Notice(.problem, problem.title, detail: problem.detail) } }
-                if exported { Slab { Notice(.success, "Edited copy exported", detail: "Check it in your wallpaper app. Assay hasn’t tested system playback.") } }
+                if let problem { Slab { Notice(.problem, problem.title, detail: problem.detail).outcome() } }
+                if exported { Slab { Notice(.success, "Edited copy exported", detail: "Check it in your wallpaper app. Assay hasn’t tested system playback.").outcome() } }
                 strip(index)
                 file(index)
             } else {
@@ -89,7 +94,7 @@ import UniformTypeIdentifiers
                 Button("Look at the sample") { if let url = Self.sample { open(url) } }.buttonStyle(SmallButtonStyle())
             }
         }
-        if let problem { Slab { Notice(.problem, problem.title, detail: problem.detail) } }
+        if let problem { Slab { Notice(.problem, problem.title, detail: problem.detail).outcome() } }
         Slab("What it can read", note: "No project scripts or animations are executed. The included art sample is not a system wallpaper installation.") {
             ValueRow("Projects", ".tendies or ZIP")
             ValueRow("Pictures", "PNG, JPEG, HEIC, WebP")
@@ -127,6 +132,7 @@ import UniformTypeIdentifiers
                 Text(verbatim: (name as NSString).lastPathComponent).typeStyle(.title).foregroundStyle(t.ink)
                 if isSample { DemoStamp(text: "Sample") }
             }
+            if let folder = folders[name] { Text(verbatim: "In \(folder)").typeStyle(.sub).foregroundStyle(t.ink2) }
             if let size = originalSize { Text("\(CanvasIndex.ext(name).uppercased()), \(Int(size.width)) × \(Int(size.height)) pixels").typeStyle(.sub).foregroundStyle(t.ink2) }
             if !replaceable { Text("Only PNG pictures can be replaced.").typeStyle(.sub).foregroundStyle(t.ink2) }
             if replacement != nil {
@@ -148,19 +154,20 @@ import UniformTypeIdentifiers
                     SectionTitle("Pictures"); Spacer(minLength: 8)
                     Text(search.isEmpty ? "By file name" : "\(images.count) of \(index.images.count)").typeStyle(.sub).foregroundStyle(t.ink2).monospacedDigit()
                 }
-                if index.images.count > 8 { SearchField("Find by name", text: $search) }
-                if images.isEmpty { Text("No picture has “\(search)” in its name.").typeStyle(.body).foregroundStyle(t.ink2) }
+                if index.images.count > 8 { SearchField("Find by name or folder", text: $search) }
+                if images.isEmpty { Text("No picture or folder has “\(search)” in its name.").typeStyle(.body).foregroundStyle(t.ink2) }
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 14) {
                         ForEach(images, id: \.self) { name in
-                            Button { pick(name) } label: { CanvasThumb(project: project, name: name, selected: name == selected, replaced: name == selected ? replaced : nil) }
+                            Button { pick(name) } label: { CanvasThumb(project: project, name: name, folder: folders[name], selected: name == selected, replaced: name == selected ? replaced : nil) }
                                 .buttonStyle(CardButtonStyle()).disabled(busy)
                                 .accessibilityAddTraits(name == selected ? .isSelected : [])
                         }
                     }
                     .padding(.horizontal, Metrics.margin)
                 }
-                .scrollIndicators(.hidden).padding(.horizontal, -Metrics.margin).frame(height: images.isEmpty ? 0 : 162)
+                .id(opened)
+                .scrollIndicators(.hidden).padding(.horizontal, -Metrics.margin).frame(height: images.isEmpty ? 0 : 144 + labelLine * (folders.isEmpty ? 1 : 2))
             }
         }
     }
@@ -188,9 +195,9 @@ import UniformTypeIdentifiers
         let token = begin()
         Task {
             do {
-                let found = try await Task.detached { try CanvasArchive.inspect(url) }.value
+                let (found, places) = try await Task.detached { let found = try CanvasArchive.inspect(url); return (found, found.foldersOfTwins) }.value
                 guard validTask == token else { return }
-                project = url; index = found; selected = nil; original = nil; originalSize = nil; replacement = nil; replaced = nil; exported = false; search = ""; busy = false
+                opened = UUID(); folders = places; project = url; index = found; selected = nil; original = nil; originalSize = nil; replacement = nil; replaced = nil; exported = false; search = ""; busy = false
                 if let first = found.images.first { load(first) }
             } catch { failed(token, .open, error) }
         }
@@ -299,7 +306,7 @@ private actor CanvasThumbs {
 
 private struct CanvasThumb: View {
     @Environment(\.theme) private var t
-    let project: URL?, name: String, selected: Bool, replaced: CGImage?
+    let project: URL?, name: String, folder: String?, selected: Bool, replaced: CGImage?
     @State private var image: CGImage?
     @State private var unread = false
 
@@ -317,14 +324,18 @@ private struct CanvasThumb: View {
             .frame(width: 72, height: 112).clipShape(shape).overlay { shape.strokeBorder(t.ink.opacity(0.14), lineWidth: 1) }
             .padding(4)
             .overlay { RoundedRectangle(cornerRadius: min(12, t.tileRadius) + 4, style: .continuous).strokeBorder(selected ? t.ink : .clear, lineWidth: 2) }
-            HStack(spacing: 4) {
-                if selected { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
-                Text(verbatim: (name as NSString).lastPathComponent).typeStyle(.note).fontWeight(selected ? .semibold : nil).lineLimit(1).truncationMode(.middle)
+            VStack(spacing: 0) {
+                HStack(spacing: 4) {
+                    if selected { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                    Text(verbatim: (name as NSString).lastPathComponent).typeStyle(.note).fontWeight(selected ? .semibold : nil).lineLimit(1).truncationMode(.middle)
+                }
+                .foregroundStyle(t.ink)
+                if let folder { Text(verbatim: folder).typeStyle(.note).foregroundStyle(t.ink2).lineLimit(1).truncationMode(.middle) }
             }
-            .foregroundStyle(t.ink).frame(width: 84)
+            .frame(width: 84)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: (name as NSString).lastPathComponent)).accessibilityValue(replaced == nil ? "" : "Replacement staged")
+        .accessibilityLabel(Text(verbatim: (name as NSString).lastPathComponent + (folder.map { ", in \($0)" } ?? ""))).accessibilityValue(replaced == nil ? "" : "Replacement staged")
         .task(id: name) {
             guard let project else { return }
             image = await CanvasThumbs.shared.read(project, name); unread = image == nil
@@ -332,8 +343,19 @@ private struct CanvasThumb: View {
     }
 }
 
-private extension CGImage {
-    var hasClearParts: Bool { ![CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(alphaInfo) }
+private extension CanvasIndex {
+    /// Two layers can hold a picture with the same file name. For those, the folder nearest the picture that isn't shared by all of them.
+    var foldersOfTwins: [String: String] {
+        var found: [String: String] = [:]
+        for twins in Dictionary(grouping: images, by: { ($0 as NSString).lastPathComponent }).values where twins.count > 1 {
+            let paths = twins.map { Array($0.split(separator: "/").dropLast().reversed()) }
+            for (name, path) in zip(twins, paths) {
+                let telling = path.indices.first { depth in paths.contains { $0.count <= depth || $0[depth] != path[depth] } }
+                found[name] = (telling ?? path.indices.last).map { String(path[$0]) } ?? "the top folder"
+            }
+        }
+        return found
+    }
 }
 
 /// Shows wherever a picture is see-through.

@@ -3,7 +3,7 @@ import CoreFoundation
 
 enum CrashReviewError: String, Error {
     case file = "Choose a local, regular .ips file that can be opened."
-    case size = "The file exceeds the 5 MiB limit."
+    case size = "The file exceeds the 5 MB limit."
     case malformed = "The report is empty, incomplete or not readable JSON."
     case unsupported = "This is not a supported app crash report. Jetsam, panic and other analytics logs need a different reader."
 }

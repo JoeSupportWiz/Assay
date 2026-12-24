@@ -57,11 +57,12 @@ struct SignetBuildLibrary: View {
             WorkingRow(working).frame(minHeight: 52)
         } else if verified != nil {
             Button("Save IPA to Files") { exporting = true }.buttonStyle(PrimaryButtonStyle())
+            Button("Choose another build") { withAnimation(Motion.settle) { verified = nil; selected = nil; message = nil } }.buttonStyle(SecondaryButtonStyle())
         } else if let selected {
             Button("Download and verify") { download(selected) }.buttonStyle(PrimaryButtonStyle()).disabled(token.isEmpty)
         } else {
             if token.isEmpty { Text("Enter a read token to list builds.").typeStyle(.note).foregroundStyle(t.ink2) }
-            Button("List available builds") { typing = false; fetchList() }.buttonStyle(PrimaryButtonStyle()).disabled(token.isEmpty)
+            Button(builds.isEmpty ? "List available builds" : "List again") { typing = false; fetchList() }.buttonStyle(PrimaryButtonStyle()).disabled(token.isEmpty)
         }
     }
 
@@ -74,7 +75,7 @@ struct SignetBuildLibrary: View {
                 SecureField("Read token", text: $token, prompt: Text("github_pat_…").foregroundStyle(t.ink2))
                     .textInputAutocapitalization(.never).autocorrectionDisabled(true).privacySensitive().focused($typing).disabled(working != nil)
             }
-            if selected == nil, let message { Notice(message.kind, message.title, detail: message.detail) }
+            if selected == nil, let message { Notice(message.kind, message.title, detail: message.detail).outcome() }
         }
     }
 
@@ -86,6 +87,7 @@ struct SignetBuildLibrary: View {
                 }
                 .disabled(working != nil)
             }
+            if selected != nil { Button("List again") { fetchList() }.disabled(working != nil || token.isEmpty) }
         }
     }
 
@@ -93,7 +95,7 @@ struct SignetBuildLibrary: View {
         Slab("Before you download", note: "Checks the GitHub workflow, source revision and archive SHA-256 before accepting the IPA. This does not establish an Apple signature or install anything.") {
             ValueRow("Archive size", b.size.fileSize)
             digest("Expected archive SHA-256", b.digest)
-            if let message { Notice(message.kind, message.title, detail: message.detail) }
+            if let message { Notice(message.kind, message.title, detail: message.detail).outcome() }
         }
     }
 
@@ -117,7 +119,7 @@ struct SignetBuildLibrary: View {
                 }
                 Hairline()
                 digest("IPA SHA-256", v.digest)
-                if let message { Hairline(); Notice(message.kind, message.title, detail: message.detail) }
+                if let message { Hairline(); Notice(message.kind, message.title, detail: message.detail).outcome() }
             }
         } stub: { EmptyView() }
     }

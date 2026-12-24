@@ -38,6 +38,9 @@ struct BLEDeviceView: View {
             .onChange(of: link.isOpen) { _, begun in
                 if begun { withAnimation(still ? nil : Motion.settle) { proxy.scrollTo("link", anchor: .top) } }
             }
+            .onChange(of: link) { _, now in
+                if now == .ready, !scanner.services.isEmpty { AccessibilityNotification.Announcement("Connected. \(scanner.services.count.of("service")).").post() }
+            }
         }
         .pinned { if let d = device { action(d) } }
         .toolbar {
@@ -108,11 +111,11 @@ struct BLEDeviceView: View {
                 case .connecting: Slab { WorkingRow("Connecting…") }
                 case .discovering: Slab { WorkingRow("Discovering services…") }
                 case .ready:
-                    if scanner.services.isEmpty { Slab { Notice(.info, "Connected", detail: "The device lists no services.") } }
+                    if scanner.services.isEmpty { Slab { Notice(.info, "Connected", detail: "The device lists no services.").outcome() } }
                     else { NoteText((d.isDemo ? "Sample services; no real connection was made. " : "Connected. ") + "Reading is safe: it only asks the device for a value. Writing is separate and always asks first.") }
-                case .failed(let why): Slab { Notice(.problem, "Not connected", detail: why) }
+                case .failed(let why): Slab { Notice(.problem, "Not connected", detail: why).outcome() }
                 case .disconnected(let why):
-                    Slab { Notice(.caution, "Disconnected", detail: [why, scanner.services.isEmpty ? nil : "What was read is still below."].compactMap { $0 }.joined(separator: " ")) }
+                    Slab { Notice(.caution, "Disconnected", detail: [why, scanner.services.isEmpty ? nil : "What was read is still below."].compactMap { $0 }.joined(separator: " ")).outcome() }
                 }
             }
             ForEach(scanner.services) { service($0) }
@@ -252,10 +255,13 @@ private struct BLECharacteristicRow: View {
             } else {
                 HStack(alignment: .top, spacing: 10) { name; Spacer(minLength: 0); if live { buttons } }
             }
-            if let error { Notice(.problem, "Not read", detail: error) }
+            if let error { Notice(.problem, "Not read", detail: error).outcome() }
             if let latest = history.first { value(latest) }
             if let write { BLEWriteOutcome(write: write) }
             if !history.isEmpty || !info.descriptors.isEmpty { details }
+        }
+        .onChange(of: history.first?.date) { _, now in
+            if now != nil, let latest = history.first { AccessibilityNotification.Announcement("\(info.name ?? "Value"): \(latest.answer)").post() }
         }
     }
 
@@ -323,16 +329,21 @@ private struct BLECharacteristicRow: View {
 /// How a write really went. Only the device's own answer counts as confirmed.
 struct BLEWriteOutcome: View {
     let write: BLEWrite
+    /// True where the write was sent from, which is where its answer is read out.
+    var fresh = false
     private var bytes: String { "\(write.data.count) byte\(write.data.count == 1 ? "" : "s")" }
-    var body: some View {
+    private var answer: Notice? {
         switch write.outcome {
-        case .waiting: WorkingRow("Sent. Waiting for the device to confirm…")
+        case .waiting: nil
         case .confirmed: Notice(.success, "Confirmed", detail: "The device acknowledged \(bytes). That says they arrived, not what they did.")
         case .unconfirmed: Notice(.info, "Sent without confirmation", detail: "\(bytes) went out. The device does not answer this kind of write.")
         case .unanswered: Notice(.caution, "No answer", detail: "\(bytes) went out, but the link closed before the device confirmed.")
         case .refused(let why): Notice(.problem, "Not written", detail: why)
         case .demo: Notice(.info, "Nothing was sent", detail: "This is a demo device. Its sample value now holds \(bytes).")
         }
+    }
+    var body: some View {
+        if let answer { if fresh { answer.outcome() } else { answer } } else { WorkingRow("Sent. Waiting for the device to confirm…") }
     }
 }
 
@@ -431,7 +442,7 @@ struct BLEWriteSheet: View {
     @ViewBuilder private var action: some View {
         if sent, let write = scanner.writes[characteristic.id] {
             VStack(alignment: .leading, spacing: 6) {
-                BLEWriteOutcome(write: write)
+                BLEWriteOutcome(write: write, fresh: true)
                 if write.outcome != .waiting { Text("Change the value to write again.").typeStyle(.note).foregroundStyle(t.ink2).padding(.leading, 38) }
             }
             .padding(.horizontal, Metrics.rowH).padding(.vertical, 12)
