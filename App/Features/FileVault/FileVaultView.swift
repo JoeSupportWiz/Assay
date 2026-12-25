@@ -60,6 +60,7 @@ struct FileVaultView: View {
                     .buttonStyle(PrimaryButtonStyle()).disabled(operation != nil)
             }
         }
+        .animation(Motion.settle, value: operation)
         .fileImporter(isPresented: $picking, allowedContentTypes: next == .save ? [.item] : [.folder], allowsMultipleSelection: next == .save) { result in
             let chosen = next
             switch result {
@@ -159,7 +160,7 @@ struct FileVaultView: View {
                 outcome = Outcome(kind: .success, title: "Verified copy saved", detail: "In the folder you chose.")
             case .save:
                 let saved = try await VaultStore.shared.checkpoint(urls, progress: progress)
-                withAnimation(Motion.settle) { history.snapshots.insert(saved, at: 0) }
+                history.snapshots.insert(saved, at: 0)
                 reading = .done
                 outcome = Outcome(kind: .success, title: "Checkpoint saved and verified", detail: "\(saved.files.count.of("file")), \(saved.size.fileSize).")
             }

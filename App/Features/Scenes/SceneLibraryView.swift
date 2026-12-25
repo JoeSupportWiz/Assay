@@ -38,6 +38,7 @@ import SwiftUI
                 RowLink("Share or import a scene", glyph: .symbol("square.and.arrow.up.on.square"), to: PlannerRoute.transfer)
             }
         }
+        .animation(Motion.settle, value: scenes.map(\.id))
         .onAppear { library.attach(to: model); preview() }
         .previewPage("scene-review") { if let scene = scenes.last { SceneReviewView(sceneID: scene.id) } }
         .previewPage("palette-lab") { ScenePaletteLabView(current: live.palette) { _ in } }
@@ -109,6 +110,9 @@ import SwiftUI
                           SavedScene(name: "Harbour", appearance: SceneAppearance(theme: .light, palette: ScenePalettes.options[1].value)),
                           SavedScene(name: "Studio night", appearance: SceneAppearance(theme: .dark, palette: ScenePalettes.options[2].value))]
             for scene in sample { try? library.save(scene, creating: true) }
+        }
+        if AssayPreviewArguments.state("scene-late"), !scenes.contains(where: { $0.name == "Morning" }) {
+            Task { try? await Task.sleep(for: .seconds(4)); try? library.save(SavedScene(name: "Morning", appearance: SceneAppearance(model: model)), creating: true) }
         }
         if AssayPreviewArguments.state("scene-active"), library.state.selectedID == nil, let first = scenes.first {
             try? library.activate(first, reviewedFrom: SceneAppearance(model: model), on: model)

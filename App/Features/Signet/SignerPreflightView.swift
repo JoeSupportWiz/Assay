@@ -57,6 +57,8 @@ struct SignerPreflightView: View {
             if profiles.isEmpty { BarNote("Choose at least one profile first.") }
             Button("Check target") { check() }.buttonStyle(PrimaryButtonStyle()).disabled(profiles.isEmpty || work != nil)
         }
+        .animation(Motion.settle, value: work == nil)
+        .animation(Motion.settle, value: target)
         .onChange(of: draft) { _, _ in target = nil; targetProblem = nil }
         .fileImporter(isPresented: $importing, allowedContentTypes: allowedTypes, allowsMultipleSelection: pick == .profiles) { result in
             if case .success(let urls) = result { load(urls) }

@@ -43,6 +43,7 @@ struct SignetBuildLibrary: View {
             }
         }
         .pinned { action }
+        .animation(Motion.settle, value: working)
         .fileExporter(isPresented: $exporting, document: verified.map { BuildIPADocument($0.bytes) }, contentType: BuildIPADocument.ipa,
                       defaultFilename: "Assay-\(selected.map { String($0.sha.prefix(8)) } ?? "unsigned")") { result in
             switch result {
@@ -162,7 +163,7 @@ struct SignetBuildLibrary: View {
             do {
                 let payload = try await client.fetch(ref, key: key)
                 guard sequence == op else { return }
-                withAnimation(Motion.settle) { verified = payload }
+                verified = payload
                 Haptics.success()
             } catch {
                 guard sequence == op else { return }

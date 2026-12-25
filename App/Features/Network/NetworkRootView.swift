@@ -55,6 +55,8 @@ struct NetworkRootView: View {
             }
         }
         .pinned { if !typing { action } }
+        .animation(Motion.settle, value: devices.map { "\($0.id) \($0.isPresent)" })
+        .animation(Motion.settle, value: looking)
         .sheet(isPresented: $showScope) { NetScopeSheet(scope: scope, isPresented: $showScope).environment(\.theme, t) }
         .sheet(item: $report) { NetReportSheet(report: $0).environment(\.theme, t) }
         .onAppear {
@@ -64,9 +66,8 @@ struct NetworkRootView: View {
         }
         .task {
             // CI only. A sheet can't open while its page is still sliding in.
-            guard AssayPreviewArguments.state("network-report") else { return }
-            try? await Task.sleep(for: .milliseconds(700))
-            share()
+            if AssayPreviewArguments.state("network-report") { try? await Task.sleep(for: .milliseconds(700)); share() }
+            if AssayPreviewArguments.state("network-late") { bonjour.setDemo(false); try? await Task.sleep(for: .seconds(4)); bonjour.setDemo(true) }
         }
         .onDisappear { bonjour.screenDisappeared() }
         .onChange(of: scenePhase) { _, phase in
@@ -217,6 +218,9 @@ struct NetDeviceView: View {
                 bonjour.resolveAll(inDevice: deviceName)
             }
             .onDisappear { bonjour.screenDisappeared() }
+            .animation(Motion.settle, value: device.services.map(\.resolve))
+            .animation(Motion.settle, value: chosen)
+            .animation(Motion.settle, value: probes.activeKey)
             // The first service with an address stays chosen. A slower lookup must not swap the tests out from under a finger.
             .onChange(of: device.services.first { $0.hostPortKey != nil }?.id, initial: true) { _, usable in if chosen == nil { chosen = usable } }
             .task { if testsAtOnce { await runSamples(device) } }
@@ -403,5 +407,6 @@ private struct NetAddressView: View {
             NetTests(target: NetTarget(host: host, port: port, source: .manual), probes: probes)
             NoteText("The certificate check needs a service that speaks TLS on this port.")
         }
+        .animation(Motion.settle, value: probes.activeKey)
     }
 }

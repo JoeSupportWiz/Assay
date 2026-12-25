@@ -74,7 +74,7 @@ import UniformTypeIdentifiers
         .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "Assay-USB-request.json") { result in
             document = nil
             switch result {
-            case .success: saved = true; message = nil
+            case .success: withAnimation(Motion.settle) { saved = true; message = nil }
             case .failure(let error):
                 if !cancelled(error) { message = Message(kind: .problem, title: "Request not saved", detail: "Choose another folder in Files.", place: .request) }
             }
@@ -234,8 +234,10 @@ import UniformTypeIdentifiers
     }
 
     private func change(at place: Place, _ operation: (USBJobStore) throws -> USBJob) {
-        do { withAnimation(Motion.settle) { message = nil }; job = try operation(USBJobStore.local()) }
-        catch {
+        do {
+            let next = try operation(USBJobStore.local())
+            withAnimation(Motion.settle) { message = nil; job = next }
+        } catch {
             reload()
             let (title, detail): (String, String) = switch error {
             case USBFault.time: ("Receipt times don’t fit", "They are invalid for this request. Check both clocks and choose the current receipt.")

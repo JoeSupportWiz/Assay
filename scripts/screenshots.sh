@@ -10,7 +10,7 @@
 # "iphone" is the app as a real iPhone shows it: no samples, and nothing saved yet.
 # "asks" is what Assay asks before it throws something away, and the file picker it opens.
 # "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
-# "moves" films Assay as it welcomes someone, changes tabs, opens and closes pages, runs a check and a fix, and changes its look, to be watched one frame at a time.
+# "moves" films Assay as it welcomes someone, changes tabs, opens and closes pages, runs a check and a fix, finds things, and changes its look, to be watched one frame at a time.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
 # A page that comes out empty is named at the end and fails the run. Its picture is kept, and the log says what the app and iOS were doing.
 set -euo pipefail
@@ -181,6 +181,9 @@ if [[ "$SET" == moves ]]; then
   film "move-check"  12 -uiDemo -theme auto -moves "check"
   film "move-fix"    26 -uiDemo -theme auto -tab lab -state fix-later -moves "check fix:touch-dots wait wait wait back"
   film "move-look"   22 -uiDemo -route appearance -theme auto -moves "look:millennium look:pinstripe look:dark look:auto"
+  film "move-tools"  50 -uiDemo -theme auto -state scenes-saved,scene-late,network-late,vault-saved,alchemy-late,preflight-read \
+    -moves "network wait wait back file-vault wait back scenes wait wait alchemy wait wait wait wait signer-preflight wait"
+  film "move-tests"  14 -uiDemo -route network -state network-speaker -theme auto
   film "move-scenes" 20 -uiDemo -theme auto -moves "scenes layout-planner back scene-transfer back"
   if [ -n "$EMPTY" ]; then echo "::error::Not filmed:$EMPTY"; exit 1; fi
   exit 0
