@@ -102,7 +102,8 @@ struct GildView: View {
                 NoteText(tier.explanation(applies: model.engine.canWritePreferences))
             }
             let columns = typeSize >= .xxLarge ? 1 : 2
-            VStack(spacing: Metrics.gap) {
+            // The longest page there is. Rows are built as they come near, so it opens as quickly as the others.
+            LazyVStack(spacing: Metrics.gap) {
                 ForEach(Array(stride(from: 0, to: tweaks.count, by: columns)), id: \.self) { start in
                     // Tiles side by side are as tall as the taller of the two.
                     HStack(alignment: .top, spacing: Metrics.gap) {
