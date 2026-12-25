@@ -6,17 +6,17 @@
 #   states  what screens look like once something has happened, and the lower half of long pages
 #   themes  the other themes, and large text
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
-# "starts" photographs nothing worth keeping. It opens every tab in every theme, again and again, to see that Assay always gets going.
+# "starts" photographs nothing worth keeping. It opens every tab in every theme, again and again, the second half on a busy Mac, to see that Assay always gets going.
 # "iphone" is the app as a real iPhone shows it: no samples, and nothing saved yet.
 # "asks" is what Assay asks before it throws something away, and the file picker it opens.
 # "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
-# A page that comes out empty is named at the end and fails the run. Its picture is kept, and the log says what the app was busy with.
+# A page that comes out empty is named at the end and fails the run. Its picture is kept, and the log says what the app and iOS were doing.
 set -euo pipefail
 APP="$1"; OUT="$2"; SET="${ASSAY_CAPTURE_SET:-all}"
 BUNDLE=com.joesupportwiz.assay
 HERE=$(cd "$(dirname "$0")" && pwd)
-EMPTY=""
+EMPTY=""; BUSY=""; SINCE=""
 mkdir -p "$OUT"
 
 RUNTIME=$(xcrun simctl list runtimes -j | python3 -c '
@@ -26,6 +26,7 @@ found = [x["identifier"] for x in json.load(sys.stdin)["runtimes"] if x["platfor
 print(found[-1]) if found else sys.exit(f"No iOS {want} simulator on this Mac")' "${ASSAY_IOS:-}")
 UDID=""
 finish() {
+  if [ -n "$BUSY" ]; then kill $BUSY 2>/dev/null || true; BUSY=""; fi
   [ -n "$UDID" ] || return 0
   xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true; xcrun simctl delete "$UDID" >/dev/null 2>&1 || true; UDID=""
 }
@@ -56,21 +57,31 @@ print(found[-1] if sys.argv[1] == "usual" else found[0])' "$1")
 snap() { xcrun simctl io "$UDID" screenshot "$1" >/dev/null; }
 check() { python3 "$HERE/capture_check.py" "$@"; }
 
-# What the app is doing while its page stays empty: whether it runs at all, how hard, and where its main thread is.
+# What iOS did with the app and its window since it was last asked to open it.
+story() {
+  local about='eventMessage CONTAINS[c] "scene" OR eventMessage CONTAINS[c] "launch" OR eventMessage CONTAINS[c] "foreground" OR eventMessage CONTAINS[c] "terminat"'
+  xcrun simctl spawn "$UDID" log show --start "$SINCE" --style compact --info --predicate "(process == \"Assay\" OR (process == \"SpringBoard\" AND eventMessage CONTAINS \"$BUNDLE\")) AND ($about)" 2>/dev/null | cut -c1-240 | head -n 200 | sed 's/^/    /' || true
+}
+
+# What the app is doing while its page stays empty: whether it runs at all, how hard, where its main thread is, what became of its window, and whether the page comes when Assay is asked for once more.
 stuck() {
   local pid report="${TMPDIR:-/tmp}/assay-stuck.txt"
+  story
   pid=$(xcrun simctl spawn "$UDID" launchctl list | awk -v app="$BUNDLE" 'index($3, app) { print $1; exit }')
   [[ "$pid" =~ ^[0-9]+$ ]] || { echo "    The app isn't running."; return 0; }
   ps -o pid,state,%cpu,time,etime -p "$pid" | sed 's/^/    /' || true
   rm -f "$report"
   sample "$pid" 2 -file "$report" >/dev/null 2>&1 || sudo -n sample "$pid" 2 -file "$report" >/dev/null 2>&1 || true
   [ -s "$report" ] && sed -n '/^Call graph/,/^Total number/p' "$report" | cut -c1-220 | head -260 || echo "    No sample could be taken."
+  xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null || true; sleep 5; snap "$report.png"
+  if check empty "$report.png"; then echo "    Asked for again, it is still empty."; else echo "    Asked for again, the page is there."; fi
 }
 
 shot() { # name, appearance, args...
   local name="$1" look="$2" now="$OUT/$1.png" before="$OUT/.before.png"; shift 2
   # The app remembers its theme between launches, so every shot names one.
   [[ " $* " == *" -theme "* ]] || set -- "$@" -theme auto
+  SINCE=$(date '+%Y-%m-%d %H:%M:%S')
   xcrun simctl ui "$UDID" appearance "$look"
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
@@ -87,14 +98,16 @@ shot() { # name, appearance, args...
   if check empty "$now"; then EMPTY="$EMPTY $name"; echo "  ✗ $name is empty"; stuck; else echo "  ✓ $name"; fi
 }
 
-opens() { # name, args...
-  local name="$1" now="$OUT/.start.png" began=$SECONDS; shift
+opens() { # name, appearance, args...
+  local name="$1" look="$2" now="$OUT/.start.png" began=$SECONDS pid; shift 2
+  SINCE=$(date '+%Y-%m-%d %H:%M:%S')
+  xcrun simctl ui "$UDID" appearance "$look"
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
-  xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
+  pid=$(xcrun simctl launch "$UDID" "$BUNDLE" "$@" | awk '{ print $NF }')
   sleep 1.5
   for attempt in $(seq 20); do
     snap "$now"
-    if ! check empty "$now"; then echo "  ✓ $name, $((SECONDS - began)) s"; rm -f "$now"; return 0; fi
+    if ! check empty "$now"; then echo "  ✓ $name, $((SECONDS - began)) s, of which the app worked$(ps -o time= -p "$pid" || true)"; rm -f "$now"; return 0; fi
     sleep 1
   done
   EMPTY="$EMPTY $name"; echo "  ✗ $name is empty"; mv "$now" "$OUT/$name.png"; stuck
@@ -102,9 +115,13 @@ opens() { # name, args...
 
 if [[ "$SET" == starts ]]; then
   start usual
+  opens "start-first" light -uiDemo -theme light
+  echo "    A start that goes well looks like this:"; story
   for round in 1 2 3 4 5 6 7 8; do
+    look=light; if [ $((round % 2)) = 0 ]; then look=dark; fi
+    if [ "$round" = 5 ]; then for core in $(seq "$(sysctl -n hw.ncpu)"); do yes >/dev/null & BUSY="$BUSY $!"; done; fi
     for theme in light dark millennium pinstripe wallpaper; do
-      for tab in home scenes studio lab more; do opens "start-$round-$tab-$theme" -uiDemo -tab "$tab" -theme "$theme"; done
+      for tab in home scenes studio lab more; do opens "start-$round-$tab-$theme" "$look" -uiDemo -tab "$tab" -theme "$theme"; done
     done
   done
   if [ -n "$EMPTY" ]; then echo "::error::These starts stayed empty:$EMPTY"; exit 1; fi
