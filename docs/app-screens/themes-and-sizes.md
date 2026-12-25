@@ -1,6 +1,6 @@
 # Themes and sizes
 
-The same pages in the other three themes, with large text, and on the smallest and the largest iPhone.
+The same pages in the other three themes, with large text, with Increase Contrast, and on the smallest and the largest iPhone.
 
 [Pages](README.md) · [In use](in-use.md) · **Themes and sizes**
 
@@ -33,6 +33,14 @@ The same pages in the other three themes, with large text, and on the smallest a
 <table>
 <tr><td align="center" valign="top"><img src="49-staged-largest-text.png" width="200" alt="Staged changes"><br><sub>Staged changes</sub></td><td align="center" valign="top"><img src="49-review-largest-text.png" width="200" alt="Review a fix"><br><sub>Review a fix</sub></td><td align="center" valign="top"><img src="49-result-largest-text.png" width="200" alt="A fix, read back"><br><sub>A fix, read back</sub></td><td align="center" valign="top"><img src="49-receipt-largest-text.png" width="200" alt="A receipt"><br><sub>A receipt</sub></td></tr>
 <tr><td align="center" valign="top"><img src="49-clock-largest-text.png" width="200" alt="Clock check"><br><sub>Clock check</sub></td><td align="center" valign="top"><img src="49-more-largest-text.png" width="200" alt="More"><br><sub>More</sub></td><td align="center" valign="top"><img src="49-locked-largest-text.png" width="200" alt="Locked"><br><sub>Locked</sub></td></tr>
+</table>
+
+## Increase Contrast
+
+<table>
+<tr><td align="center" valign="top"><img src="55-home-contrast.png" width="200" alt="Home"><br><sub>Home</sub></td><td align="center" valign="top"><img src="55-home-contrast-dark.png" width="200" alt="Home, dark"><br><sub>Home, dark</sub></td><td align="center" valign="top"><img src="55-home-contrast-millennium.png" width="200" alt="Home, Millennium"><br><sub>Home, Millennium</sub></td><td align="center" valign="top"><img src="55-home-contrast-pinstripe.png" width="200" alt="Home, Pinstripe"><br><sub>Home, Pinstripe</sub></td></tr>
+<tr><td align="center" valign="top"><img src="55-home-contrast-wallpaper.png" width="200" alt="Home, Wallpaper match"><br><sub>Home, Wallpaper match</sub></td><td align="center" valign="top"><img src="55-scenes-contrast.png" width="200" alt="Scenes"><br><sub>Scenes</sub></td><td align="center" valign="top"><img src="55-staged-contrast.png" width="200" alt="Staged changes"><br><sub>Staged changes</sub></td><td align="center" valign="top"><img src="55-staged-contrast-dark.png" width="200" alt="Staged changes, dark"><br><sub>Staged changes, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="55-lab-contrast.png" width="200" alt="Lab"><br><sub>Lab</sub></td><td align="center" valign="top"><img src="55-lab-contrast-dark.png" width="200" alt="Lab, dark"><br><sub>Lab, dark</sub></td><td align="center" valign="top"><img src="55-fix-contrast.png" width="200" alt="Review a fix"><br><sub>Review a fix</sub></td><td align="center" valign="top"><img src="55-more-contrast-dark.png" width="200" alt="More, dark"><br><sub>More, dark</sub></td></tr>
 </table>
 
 ## The smallest iPhone
