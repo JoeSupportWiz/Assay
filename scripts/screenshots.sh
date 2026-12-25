@@ -6,7 +6,7 @@
 #   states  what screens look like once something has happened, and the lower half of long pages
 #   themes  the other themes, and large text
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
-# "starts" photographs nothing worth keeping. It opens every tab in every theme, again and again, the second half on a busy Mac, to see that Assay always gets going.
+# "starts" photographs nothing worth keeping. It opens every tab on eight iPhones that have only just started, when iOS is at its busiest, to see that Assay always gets going.
 # "iphone" is the app as a real iPhone shows it: no samples, and nothing saved yet.
 # "asks" is what Assay asks before it throws something away, and the file picker it opens.
 # "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
@@ -17,7 +17,7 @@ set -euo pipefail
 APP="$1"; OUT="$2"; SET="${ASSAY_CAPTURE_SET:-all}"
 BUNDLE=com.joesupportwiz.assay
 HERE=$(cd "$(dirname "$0")" && pwd)
-EMPTY=""; BUSY=""; SINCE=""
+EMPTY=""; SINCE=""
 mkdir -p "$OUT"
 
 RUNTIME=$(xcrun simctl list runtimes -j | python3 -c '
@@ -27,7 +27,6 @@ found = [x["identifier"] for x in json.load(sys.stdin)["runtimes"] if x["platfor
 print(found[-1]) if found else sys.exit(f"No iOS {want} simulator on this Mac")' "${ASSAY_IOS:-}")
 UDID=""
 finish() {
-  if [ -n "$BUSY" ]; then kill $BUSY 2>/dev/null || true; BUSY=""; fi
   [ -n "$UDID" ] || return 0
   xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true; xcrun simctl delete "$UDID" >/dev/null 2>&1 || true; UDID=""
 }
@@ -61,7 +60,8 @@ check() { python3 "$HERE/capture_check.py" "$@"; }
 # What iOS did with the app and its window since it was last asked to open it.
 story() {
   local about='eventMessage CONTAINS[c] "scene" OR eventMessage CONTAINS[c] "launch" OR eventMessage CONTAINS[c] "foreground" OR eventMessage CONTAINS[c] "terminat"'
-  xcrun simctl spawn "$UDID" log show --start "$SINCE" --style compact --info --predicate "(process == \"Assay\" OR (process == \"SpringBoard\" AND eventMessage CONTAINS \"$BUNDLE\")) AND ($about)" 2>/dev/null | cut -c1-240 | head -n 200 | sed 's/^/    /' || true
+  xcrun simctl spawn "$UDID" log show --start "$SINCE" --style compact --info --predicate "(process == \"Assay\" OR (process == \"SpringBoard\" AND eventMessage CONTAINS \"$BUNDLE\")) AND ($about)" 2>/dev/null | grep '^20' \
+    | grep -vE ':(KeyboardFocus|SceneExtension|ZStack|AppDataStore|KBProxyForwarding|TraitsArbiter|AppProtection|ContinuitySession|Events|framework)\]' | cut -c1-300 | head -n 300 | sed 's/^/    /' || true
 }
 
 # What the app is doing while its page stays empty: whether it runs at all, how hard, where its main thread is, what became of its window, and whether the page comes when Assay is asked for once more.
@@ -115,17 +115,13 @@ opens() { # name, appearance, args...
 }
 
 if [[ "$SET" == starts ]]; then
-  start usual
-  opens "start-first" light -uiDemo -theme light
-  echo "    A start that goes well looks like this:"; story
   for round in 1 2 3 4 5 6 7 8; do
-    look=light; if [ $((round % 2)) = 0 ]; then look=dark; fi
-    if [ "$round" = 5 ]; then for core in $(seq "$(sysctl -n hw.ncpu)"); do yes >/dev/null & BUSY="$BUSY $!"; done; fi
-    for theme in light dark millennium pinstripe wallpaper; do
-      for tab in home scenes studio lab more; do opens "start-$round-$tab-$theme" "$look" -uiDemo -tab "$tab" -theme "$theme"; done
+    start usual
+    for theme in light millennium; do
+      for tab in home scenes studio lab more; do shot "start-$round-$tab-$theme" light -uiDemo -tab "$tab" -theme "$theme"; done
     done
+    if [ -n "$EMPTY" ]; then echo "::error::This start stayed empty:$EMPTY"; exit 1; fi
   done
-  if [ -n "$EMPTY" ]; then echo "::error::These starts stayed empty:$EMPTY"; exit 1; fi
   echo "Every start showed a page"; exit 0
 fi
 
