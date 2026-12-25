@@ -12,9 +12,16 @@ enum Motion {
     static let press = Animation.easeOut(duration: 0.14)
     /// The phone opening, or a part of it lifting off.
     static var open: Animation { still ? instant : .smooth(duration: 0.7) }
+    /// Something giving up its place.
+    static var leave: Animation { still ? instant : .easeOut(duration: 0.14) }
 
     private static let instant = Animation.linear(duration: 0)
     private static var still: Bool { UIAccessibility.isReduceMotionEnabled }
+}
+
+extension AnyTransition {
+    /// Gone before what follows has arrived, so the two never lie over each other.
+    static var makesWay: AnyTransition { .asymmetric(insertion: .opacity, removal: .opacity.animation(Motion.leave)) }
 }
 
 @MainActor enum Voice {

@@ -83,15 +83,15 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 6) {
             DeviceFigure(facts: model.snapshot?.facts ?? [], open: model.lastCheck != nil && !model.checking)
                 .padding(.leading, typeSize >= .xxLarge ? 14 : 6)
-            HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .center, spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(summary).typeStyle(.headline).foregroundStyle(t.heroInk)
                     checked.typeStyle(.note).foregroundStyle(t.heroInk2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                Button("Run check") { Task { await model.runCheck() } }
+                Spacer(minLength: 10)
+                Button(model.checking ? "Checking" : "Run check") { Task { await model.runCheck() } }
                     .buttonStyle(SmallButtonStyle(tone: .onHero)).disabled(model.checking)
                     .accessibilityHint("Reads only. Changes nothing.")
             }
@@ -102,13 +102,12 @@ struct HomeView: View {
         .featureSurface()
     }
 
+    /// Stays as it is while a check runs, so nothing below jumps. The button says that one is running.
     private var summary: String {
-        if model.checking { return "Checking" }
         guard model.lastCheck != nil, let facts = model.snapshot?.facts else { return "Not checked yet" }
         return demo ? "Sample device check" : DeviceSnapshot.tally(facts)
     }
     private var checked: Text {
-        if model.checking { return Text("Reads only. Changes nothing.") }
         guard let date = model.lastCheck else { return Text("Reads only. Changes nothing.") }
         return Text("Checked at \(date, style: .time)")
     }

@@ -364,15 +364,12 @@ struct FixSheet: View {
     var body: some View {
         SheetPage {
             Page(receipt == nil ? running ? "Working" : "Review" : "Receipt", heading: false) {
-                switch phase {
-                case .review:
-                    object
-                    review.transition(.opacity)
-                case .running(let stage):
-                    object
-                    steps(stage).transition(.opacity)
-                case .result:
-                    if let saved { result(saved).transition(still ? .opacity : .move(edge: .top).combined(with: .opacity)) }
+                if let saved {
+                    result(saved).transition(still ? .opacity : .move(edge: .top).combined(with: .opacity))
+                } else {
+                    // One drawing from the review to the last step, so it doesn't shut and open again in between.
+                    object.transition(.makesWay)
+                    if case .running(let stage) = phase { steps(stage).transition(.makesWay) } else { review.transition(.makesWay) }
                 }
             }
             .toolbar {
@@ -386,6 +383,7 @@ struct FixSheet: View {
             if AssayPreviewArguments.state("fix-running") { phase = .running(.writing(1, plan.changes.count)) }
             if AssayPreviewArguments.state("fix-dry") { dryRun = true; await run() }
             if AssayPreviewArguments.state("fix-result") { understood = true; await run() }
+            if AssayPreviewArguments.state("fix-later") { understood = true; try? await Task.sleep(for: .seconds(4)); await run() }
         }
     }
 

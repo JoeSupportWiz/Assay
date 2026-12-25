@@ -182,7 +182,7 @@ if [[ "$SET" == moves ]]; then
   film "move-pages"  26 -uiDemo -theme auto -moves "lab history receipt:213 back back bluetooth back"
   film "move-studio" 26 -uiDemo -theme auto -moves "studio gild gild-staged back alchemy back more"
   film "move-check"  12 -uiDemo -theme auto -moves "check"
-  film "move-fix"    22 -uiDemo -theme auto -tab lab -state fix-result -moves "fix:touch-dots back"
+  film "move-fix"    26 -uiDemo -theme auto -tab lab -state fix-later -moves "check fix:touch-dots wait wait wait back"
   film "move-look"   22 -uiDemo -route appearance -theme auto -moves "look:millennium look:pinstripe look:dark look:auto"
   film "move-scenes" 20 -uiDemo -theme auto -moves "scenes layout-planner back scene-transfer back"
   if [ -n "$EMPTY" ]; then echo "::error::Not filmed:$EMPTY"; exit 1; fi

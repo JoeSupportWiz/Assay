@@ -63,6 +63,7 @@ extension AppModel {
             if let tab = AppTab(rawValue: move) { selectedTab = tab }
             else if move == "check" { await runCheck() }
             else if move == "back" { goBack() }
+            else if move == "wait" { continue }
             else if move.hasPrefix("look:"), let look = ThemeID(rawValue: String(move.dropFirst(5))) { themeID = look }
             else { open(previewRoute: move) }
         }

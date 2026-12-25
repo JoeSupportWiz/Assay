@@ -8,8 +8,8 @@ struct LabView: View {
     private var demo: Bool { model.engine.mode == .demo }
     /// Things about the device, not the standing limits of this build.
     private var needsLook: Int { model.findings.filter { $0.id != "prefs-unreadable" }.count }
+    /// Stays as it is while a check runs, like the line in the card, so nothing below jumps. The button says that one is running.
     private var second: String {
-        if model.checking { return "Checking." }
         guard model.lastCheck != nil else { return "Not checked yet." }
         // Without the settings behind them, most known problems can't be ruled out.
         if needsLook == 0 { return model.engine.canRead ? "Nothing needs a look." : "What iOS shares looks fine." }
@@ -41,7 +41,7 @@ struct LabView: View {
     private var check: some View {
         VStack(alignment: .leading, spacing: 0) {
             let stacked = typeSize.isAccessibilitySize
-            let line = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 10))
+            let line = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 0))
             line {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 8) {
@@ -51,7 +51,7 @@ struct LabView: View {
                     checked.typeStyle(.note).foregroundStyle(t.heroInk2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                if !stacked { Spacer(minLength: 0) }
+                if !stacked { Spacer(minLength: 10) }
                 Button(model.checking ? "Checking" : "Run check") { Task { await model.runCheck() } }
                     .buttonStyle(SmallButtonStyle(tone: .onHero)).disabled(model.checking)
                     .accessibilityLabel(model.checking ? "Checking" : "Run device check").accessibilityHint("Reads only. Changes nothing.")
@@ -79,7 +79,7 @@ struct LabView: View {
         .featureSurface()
     }
     private var checked: Text {
-        guard let date = model.lastCheck, !model.checking else { return Text("Reads only. Changes nothing.") }
+        guard let date = model.lastCheck else { return Text("Reads only. Changes nothing.") }
         return Text("Checked at \(date, style: .time). Reads only.")
     }
 
