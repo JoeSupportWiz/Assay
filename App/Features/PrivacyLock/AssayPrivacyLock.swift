@@ -208,7 +208,7 @@ struct PrivacyCover: View {
                         Spacer(minLength: 24)
                     }
                     PageHeading("Assay is locked.", second: "Only you can open it.").opacity(locked ? 1 : 0).accessibilityHidden(!locked)
-                    if !note.isEmpty { Slab { Notice(.info, "Still locked", detail: note).outcome() }.padding(.top, 16) }
+                    if locked, !note.isEmpty { Slab { Notice(.info, "Still locked", detail: note).outcome() }.padding(.top, 16) }
                 }
                 .padding(.horizontal, Metrics.margin).padding(.bottom, 12)
                 .frame(minHeight: space.size.height)
