@@ -1,5 +1,6 @@
 import SwiftUI
 import LocalAuthentication
+import UIKit
 
 /// Controls access to the UI only. Never stores a passcode, and never overrides iOS authentication.
 @MainActor final class AssayPrivacyLock: ObservableObject {
@@ -9,17 +10,20 @@ import LocalAuthentication
     @Published private(set) var unlocked: Bool
     @Published private(set) var busy = false
     @Published private(set) var note = ""
+    /// Puts the cover up there and then. The app's window hands this over.
+    var close: (@MainActor () -> Void)?
     private var generation = UUID()
     private var context: LAContext?
     private init() {
         let v=UserDefaults.standard.bool(forKey:Self.key) || Self.opensItself; enabled=v; unlocked = !v
-        // iOS says this before it puts Assay to sleep. The lock mustn't depend on a page being redrawn in time.
+        // iOS says this before it puts Assay to sleep, and photographs it for the app switcher right after. Neither the lock nor its cover may depend on a page being redrawn in time.
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated { self?.background() }
         }
     }
     private func background() {
         generation=UUID(); context?.invalidate(); context=nil; busy=false; unlocked = !enabled; note=""
+        if enabled { close?() }
         if Self.opensItself { AssayPreviewArguments.spent = true }
     }
     #if DEBUG
@@ -65,13 +69,18 @@ struct AssayPrivacyGate<Content: View>: View {
     @State private var opened = false
     /// On the way to another app, iOS moves a photo it has just taken of the page. A cover put up before that photo starts to move would only flash, so while Assay is merely inactive it waits almost half a second. In the background, and once locked, it never waits: what the app switcher keeps is always covered.
     @State private var away = false
+    /// From the moment Assay locks until the page is back. iOS says yes while its own prompt is still up, and until that has gone the cover stays as it was.
+    @State private var shut = false
     @State private var curtain = PrivacyCurtain()
     @ViewBuilder let content: () -> Content
 
     private struct Cover: Equatable { let locked: Bool, active: Bool }
     private var cover: Cover? {
         let shown = lock.unlocked && (phase == .active || phase == .inactive && !away)
-        return lock.enabled && !shown ? Cover(locked: !lock.unlocked, active: phase == .active) : nil
+        return lock.enabled && !shown ? Cover(locked: !lock.unlocked || shut, active: phase == .active) : nil
+    }
+    private func close(_ cover: Cover) {
+        curtain.close(PrivacyCover(locked: cover.locked, active: cover.active).environment(model), look: model.themeID.scheme, locked: cover.locked)
     }
 
     var body: some View {
@@ -88,15 +97,19 @@ struct AssayPrivacyGate<Content: View>: View {
         .animation(cover == nil && !opened ? .easeOut(duration: 0.2) : nil, value: cover)
         .onChange(of: cover, initial: true) { _, cover in
             if let cover {
-                if opened { curtain.close(PrivacyCover(locked: cover.locked, active: cover.active).environment(model), look: model.themeID.scheme, locked: cover.locked) }
+                if cover.locked { shut = true }
+                if opened { close(cover) }
             } else {
-                opened = true; curtain.open()
+                shut = false; opened = true; curtain.open()
             }
         }
+        .onAppear { lock.close = { if opened { close(Cover(locked: true, active: false)); curtain.draw() } } }
         .task(id: phase) {
-            away = phase == .background
-            guard phase == .inactive else { return }
-            try? await Task.sleep(for: .milliseconds(400))
+            // The prompt that unlocks Assay makes it inactive too. By then the cover is up, and it stays.
+            away = phase == .background || phase == .inactive && shut
+            // The prompts that turn the lock on and off come from this page. It can stay behind them.
+            guard phase == .inactive, !away, lock.enabled else { return }
+            repeat { try? await Task.sleep(for: .milliseconds(400)) } while lock.busy && !Task.isCancelled
             if !Task.isCancelled { away = true }
         }
         #if DEBUG
@@ -127,6 +140,9 @@ struct AssayPrivacyGate<Content: View>: View {
         }
         if locked, !self.locked { lock() }
     }
+
+    /// Draws the cover now, instead of when iOS next gets round to it.
+    func draw() { window?.layoutIfNeeded(); CATransaction.flush() }
 
     /// Only a lock takes the keyboard away. After a glance at Control Centre, or while Face ID fills in a key, the field keeps it.
     private func lock() {

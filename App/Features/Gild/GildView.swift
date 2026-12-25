@@ -7,6 +7,7 @@ struct GildView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var t
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private var demo: Bool { model.engine.mode == .demo }
     private var system: String { model.snapshot?.osVersion ?? "0" }
@@ -102,17 +103,16 @@ struct GildView: View {
                 NoteText(tier.explanation(applies: model.engine.canWritePreferences))
             }
             let columns = typeSize >= .xxLarge ? 1 : 2
-            // The longest page there is. Rows are built as they come near, so it opens as quickly as the others.
-            LazyVStack(spacing: Metrics.gap) {
-                ForEach(Array(stride(from: 0, to: tweaks.count, by: columns)), id: \.self) { start in
-                    // Tiles side by side are as tall as the taller of the two.
-                    HStack(alignment: .top, spacing: Metrics.gap) {
-                        ForEach(tweaks[start..<min(start + columns, tweaks.count)]) { SettingTile(tweak: $0) }
-                        if columns == 2, start + 1 == tweaks.count { Color.clear.frame(maxWidth: .infinity, maxHeight: 0) }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
+            let rows = ForEach(Array(stride(from: 0, to: tweaks.count, by: columns)), id: \.self) { start in
+                // Tiles side by side are as tall as the taller of the two.
+                HStack(alignment: .top, spacing: Metrics.gap) {
+                    ForEach(tweaks[start..<min(start + columns, tweaks.count)]) { SettingTile(tweak: $0) }
+                    if columns == 2, start + 1 == tweaks.count { Color.clear.frame(maxWidth: .infinity, maxHeight: 0) }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
+            // The longest page there is. Rows are built as they come near, so it opens as quickly as the others. VoiceOver goes from one to the next, so for VoiceOver they are all there.
+            if voiceOver { VStack(spacing: Metrics.gap) { rows } } else { LazyVStack(spacing: Metrics.gap) { rows } }
         }
     }
 

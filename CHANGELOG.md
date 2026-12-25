@@ -47,6 +47,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - Alchemy suggests models you can use. Anthropic and Google had retired the old ones, and OpenAI’s end in January. Assay also leaves a model room to think first, which could use up the whole reply.
 - File pickers and dialogs no longer have green buttons, a leftover from the first version.
 - The title of a fix keeps the capitals of a name: “Fix: no Apple logo on restart”.
+- Gild, File Vault and Engine open on what they will show. They used to change shortly after they appeared, and Gild prepared all its settings before you saw one.
 - A status tick no longer appears in widgets when nothing has been checked.
 - The time since your last restart counts the hours your iPhone was asleep. It used to leave them out.
 

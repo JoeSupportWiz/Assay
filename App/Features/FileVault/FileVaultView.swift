@@ -57,7 +57,9 @@ struct FileVaultView: View {
             }
         }
         .task {
-            await load()
+            // The vault may still be busy with a save from before. The page waits for the list, but not for that.
+            let late = Task { try? await Task.sleep(for: .milliseconds(300)); if !Task.isCancelled, reading == .opening { reading = .again } }
+            await load(); late.cancel()
             if AssayPreviewArguments.state("vault-saved") { await seed() }
         }
     }
