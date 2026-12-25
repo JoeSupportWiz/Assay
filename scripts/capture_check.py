@@ -3,6 +3,7 @@
 
   capture_check.py same A.png B.png   succeeds if both show exactly the same picture
   capture_check.py page A.png B.png   succeeds if both show the same page, whatever iOS does with its status bar and home indicator
+  capture_check.py page A.png B.png 0.2   the same, with up to a fifth of the lines different: glass is never drawn twice alike
   capture_check.py empty A.png        succeeds if there is nothing between the navigation bar and the tab bar
 """
 import struct
@@ -28,10 +29,16 @@ def parts(path):
 
 
 def page(path):
-    """The size and the lines between the status bar and the home indicator."""
+    """The lines between the status bar and the home indicator."""
     (width, height, pixel), packed = parts(path)
-    line = 1 + width * pixel
-    return (width, height), zlib.decompress(packed)[height // 15 * line:height * 19 // 20 * line]
+    rows, line = zlib.decompress(packed), 1 + width * pixel
+    return [rows[y * line:(y + 1) * line] for y in range(height // 15, height * 19 // 20)]
+
+
+def apart(one, other):
+    """The share of a page's lines that differ between two pictures."""
+    first, second = page(one), page(other)
+    return sum(a != b for a, b in zip(first, second)) / len(first) if len(first) == len(second) else 1
 
 
 def busy(path):
@@ -47,8 +54,8 @@ def busy(path):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["same"] and len(sys.argv) == 4:
         sys.exit(parts(sys.argv[2]) != parts(sys.argv[3]))
-    if sys.argv[1:2] == ["page"] and len(sys.argv) == 4:
-        sys.exit(page(sys.argv[2]) != page(sys.argv[3]))
+    if sys.argv[1:2] == ["page"] and len(sys.argv) in (4, 5):
+        sys.exit(apart(sys.argv[2], sys.argv[3]) > float((sys.argv[4:] or [0])[0]))
     if sys.argv[1:2] == ["empty"] and len(sys.argv) == 3:
         sys.exit(busy(sys.argv[2]) > 0.02)
     sys.exit(__doc__)

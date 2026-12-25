@@ -58,11 +58,15 @@ class CaptureCheck(unittest.TestCase):
     def test_the_status_bar_and_the_home_indicator_do_not_make_another_page(self):
         first, second = self.file("a.png", png([4, 60, 116])), self.file("b.png", png([5, 60, 117]))
         self.assertNotEqual(capture_check.parts(first), capture_check.parts(second))
-        self.assertEqual(capture_check.page(first), capture_check.page(second))
+        self.assertEqual(capture_check.apart(first, second), 0)
 
-    def test_a_moved_line_makes_another_page(self):
+    def test_a_moved_line_is_a_small_difference(self):
         first, second = self.file("a.png", png([60])), self.file("b.png", png([61]))
-        self.assertNotEqual(capture_check.page(first), capture_check.page(second))
+        self.assertTrue(0 < capture_check.apart(first, second) < 0.1)
+
+    def test_another_page_is_a_large_one(self):
+        first, second = self.file("a.png", png(range(20, 50))), self.file("b.png", png(range(60, 100)))
+        self.assertGreater(capture_check.apart(first, second), 0.5)
 
 
 if __name__ == "__main__":

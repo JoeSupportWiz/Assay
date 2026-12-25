@@ -117,8 +117,8 @@ leaves() { # name, args...: opens Settings, comes back to a locked Assay, and wa
   xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null; sleep 3; snap "$OUT/$name-locked.png"
   sleep 10; snap "$OUT/$name-after.png"
 }
-alike() { # one, other, what it means if they differ
-  if check page "$OUT/$1.png" "$OUT/$2.png"; then echo "  ✓ $1 and $2 are the same"; else echo "  ✗ $1 and $2 differ: $3"; LOST="$LOST $2"; fi
+alike() { # one, other, how much of the page may differ, what it means if more does
+  if check page "$OUT/$1.png" "$OUT/$2.png" "$3"; then echo "  ✓ $1 and $2 are the same"; else echo "  ✗ $1 and $2 differ: $4"; LOST="$LOST $2"; fi
 }
 
 if [[ "$SET" == returns ]]; then
@@ -126,11 +126,11 @@ if [[ "$SET" == returns ]]; then
   start usual
   shot "locked"           light -uiDemo -state locked
   leaves "scene"          -uiDemo -tab scenes -state scene-draft,lock-round -theme auto
-  alike "locked" "scene-locked"          "something shows through the privacy lock"
-  alike "scene-before" "scene-after"     "the open scene is gone"
+  alike "locked" "scene-locked" 0         "something shows through the privacy lock"
+  alike "scene-before" "scene-after" 0.2  "the open scene is gone"
   shot "canvas-pinstripe" light -uiDemo -route canvas -canvasSample -state canvas-replaced -theme pinstripe
   WAIT=12 shot "canvas-switched" light -uiDemo -route canvas -canvasSample -state canvas-replaced,look-round
-  alike "canvas-pinstripe" "canvas-switched" "changing the look built the page again"
+  alike "canvas-pinstripe" "canvas-switched" 0.2 "changing the look built the page again"
   if [ -n "$LOST$EMPTY" ]; then echo "::error::Something was lost or showed through:$LOST$EMPTY"; exit 1; fi
   echo "Everything was still there"; exit 0
 fi
