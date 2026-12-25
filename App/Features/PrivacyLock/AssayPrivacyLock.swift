@@ -216,8 +216,9 @@ struct PrivacyCover: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .pinned {
+            // Always there while Assay is locked, so the picture in the app switcher is the page you come back to. Grey from the tap until Assay opens.
             Button("Unlock Assay") { Task { await lock.authenticate(.unlock) } }.buttonStyle(PrimaryButtonStyle())
-                .disabled(lock.busy || !active).opacity(active ? 1 : 0)
+                .disabled(lock.busy || lock.enabled && lock.unlocked).allowsHitTesting(active).opacity(locked ? 1 : 0)
         }
     }
 }
