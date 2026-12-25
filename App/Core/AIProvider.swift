@@ -81,10 +81,10 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Codable {
     var defaultModel: String {
         switch self {
         case .minis, .custom: return ""
-        case .openAI: return "gpt-4.1"
-        case .anthropic: return "claude-sonnet-4-5"
-        case .google: return "gemini-2.5-flash"
-        case .openRouter: return "openai/gpt-4.1"
+        case .openAI: return "gpt-6-luna"
+        case .anthropic: return "claude-sonnet-5-6"
+        case .google: return "gemini-3.5-flash-lite"
+        case .openRouter: return "openai/gpt-6-luna"
         case .ollama: return "llama3.2"
         }
     }
@@ -93,10 +93,10 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Codable {
     var economyModel: String {
         switch self {
         case .minis, .custom: return ""
-        case .openAI: return "gpt-4.1-mini"
-        case .anthropic: return "claude-haiku-4-5"
-        case .google: return "gemini-2.5-flash-lite"
-        case .openRouter: return "openai/gpt-4.1-mini"
+        case .openAI: return "gpt-6-luna"
+        case .anthropic: return "claude-haiku-5-5"
+        case .google: return "gemini-3.5-flash-lite"
+        case .openRouter: return "openai/gpt-6-luna"
         case .ollama: return "llama3.2:1b"
         }
     }

@@ -43,6 +43,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - A Bluetooth pairing request, or a look at Control Centre, no longer cuts the connection.
 - An undo on the sample device still works after Assay has been closed, and a fix leaves what you’ve staged in Gild alone.
 - If a file can’t be opened or saved, every page says so, and a saved backup request that is damaged can be removed.
+- Alchemy suggests models you can use. Anthropic and Google had retired the old ones, and OpenAI’s end in January. Assay also leaves a model room to think first, which could use up the whole reply.
 - File pickers and dialogs no longer have green buttons, a leftover from the first version.
 - The title of a fix keeps the capitals of a name: “Fix: no Apple logo on restart”.
 - A status tick no longer appears in widgets when nothing has been checked.

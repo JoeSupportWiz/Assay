@@ -50,6 +50,13 @@ struct ReadinessNetworkFixture {
                 precondition(request.url?.absoluteString == base + "chat/completions", "Changed destination: \(base)")
             }
         }
+        // A model that thinks first needs room for it, and a slow one at home mustn't run into the time limit.
+        let hosted = try AIClient.buildRequest(provider: .openAI, baseURL: URL(string: AIProviderKind.openAI.defaultBaseURL)!, model: "sample",
+                                               messages: [AIMessage(role: .user, content: "Hello")], system: nil,
+                                               maxTokens: AIClient.replyLimit(300, local: false), key: nil, timeout: 1)
+        let sent = try JSONSerialization.jsonObject(with: hosted.httpBody!) as! [String: Any]
+        precondition(sent["max_completion_tokens"] as? Int == 3_300 && sent["max_tokens"] == nil)
+        precondition(AIClient.replyLimit(300, local: true) == 300)
         let externalBase = "https://100.64.0.1/v1"
         let externalEndpoint = try AIHost.endpoint(provider: .custom, base: externalBase)
         precondition(externalEndpoint.label.needsConsent)

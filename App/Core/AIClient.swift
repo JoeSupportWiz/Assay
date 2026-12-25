@@ -20,6 +20,9 @@ actor AIClient {
     static let requestTimeout: TimeInterval = 60
     static let testTimeout: TimeInterval = 10
     static let anthropicVersion = "2023-06-01"
+    /// Hosted models think before they answer, and the thinking counts towards the reply limit. Without room for it a reply can come back empty.
+    static let thinkingRoom = 3_000
+    static func replyLimit(_ answer: Int, local: Bool) -> Int { local ? answer : answer + thinkingRoom }
 
     private let session: URLSession
     private let redirectGuard = AINoRedirectDelegate()
@@ -95,9 +98,9 @@ actor AIClient {
         if key != nil && endpoint.url.scheme?.lowercased() != "https" { throw AIError.insecureEndpoint }
         if provider.needsKey(baseURL: base) && key == nil { throw AIError.noKey }
 
-        let request = try AIClient.buildRequest(provider: provider, baseURL: endpoint.url, model: model, messages: trimmed,
-                                                system: system, maxTokens: maxTokens, key: key, timeout: timeout)
         let local = endpoint.label != .leavesPhone
+        let request = try AIClient.buildRequest(provider: provider, baseURL: endpoint.url, model: model, messages: trimmed, system: system,
+                                                maxTokens: AIClient.replyLimit(maxTokens, local: local), key: key, timeout: timeout)
         let started = Date()
         let data: Data
         let status: Int
