@@ -199,7 +199,7 @@ struct PrivacyCover: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Spacer(minLength: 24)
                     if !typeSize.isAccessibilitySize {
-                        PhoneFigure(scale: 1.15).frame(maxWidth: .infinity)
+                        CoverPhone().frame(maxWidth: .infinity)
                         Spacer(minLength: 24)
                     }
                     PageHeading("Assay is locked.", second: "Only you can open it.")
@@ -214,6 +214,22 @@ struct PrivacyCover: View {
             Button("Unlock Assay") { Task { await lock.authenticate(.unlock) } }.buttonStyle(PrimaryButtonStyle())
                 .disabled(lock.busy || !active).opacity(active ? 1 : 0)
         }
+    }
+}
+
+/// The closed phone as a picture. iOS doesn't carry out an app's drawings once the app has left, and the app switcher kept the words without the phone.
+private struct CoverPhone: View {
+    @Environment(\.theme) private var t
+    @Environment(\.displayScale) private var scale
+    private let phone = PhoneFigure(scale: 1.15)
+
+    var body: some View {
+        if let picture { Image(uiImage: picture).accessibilityHidden(true) } else { phone }
+    }
+    private var picture: UIImage? {
+        let renderer = ImageRenderer(content: phone.environment(\.theme, t))
+        renderer.scale = scale
+        return renderer.uiImage
     }
 }
 
