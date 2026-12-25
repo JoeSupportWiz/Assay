@@ -8,7 +8,6 @@ import SwiftUI
     @Environment(\.dynamicTypeSize) private var typeSize
     private let library = SceneLibraryStore.shared
     @State private var editing: SavedScene?
-    @State private var confirmDelete = false
     @State private var problem = ""
     @State private var linked: LayoutSnapshot?
     @State private var planIssue = false
@@ -30,14 +29,11 @@ import SwiftUI
                 SceneWallpaperOutput(palette: scene.appearance.palette)
                 Slab {
                     ShareLink(item: scene.shareText) { RowLabel("Share notes and colours", glyph: .symbol("square.and.arrow.up")) }.hairline(from: Metrics.glyphInset)
-                    Button(role: .destructive) { confirmDelete = true } label: { RowLabel("Delete scene", glyph: .symbol("trash")) }
-                        .confirmationDialog("Delete \(scene.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                            Button("Delete scene", role: .destructive) {
-                                removed = scene
-                                do { try library.delete(sceneID); finished = true } catch { removed = nil; problem = error.localizedDescription }
-                            }
-                            Button("Cancel", role: .cancel) { }
-                        } message: { Text("This removes the saved scene and its notes. Your current appearance won’t change.") }
+                    RowRemove("Delete scene", glyph: .symbol("trash"),
+                              asking: RowQuestion(title: "Delete \(scene.name)?", message: "This removes the saved scene and its notes. Your current appearance won’t change.", verb: "Delete scene")) {
+                        removed = scene
+                        do { try library.delete(sceneID); finished = true } catch { removed = nil; problem = error.localizedDescription }
+                    }
                 }
             }
             .toolbar { ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = scene } } }
@@ -52,7 +48,6 @@ import SwiftUI
             .task(id: sceneID) {
                 do { linked = try LayoutArchive.local().load().first { $0.recipe.sceneID == sceneID }; planIssue = false } catch { planIssue = true }
             }
-            .previewAsk($confirmDelete)
             // An alert, because the button that led here is gone once the scene is in use.
             .alert("Review this scene’s Home Screen plan?", isPresented: $offerLinked) {
                 Button("Review placement guide") { showLinked = true }

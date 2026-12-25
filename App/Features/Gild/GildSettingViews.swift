@@ -220,7 +220,7 @@ struct PresetView: View {
     private func state(_ tweak: Tweak) -> String {
         let target = tweak.words(tweak.onValue)
         if ts.staged[tweak.id] != nil, ts.effectiveValue(tweak) == tweak.onValue { return "Staged: \(target)" }
-        guard model.engine.canRead else { return "Sets \(target). Now not read" }
+        guard model.engine.canRead else { return "Unknown now, sets \(target)" }
         let now = ts.current[tweak.id]
         return now == tweak.onValue ? "Already \(target.lowercased())" : "\(tweak.words(now)) now, sets \(target)"
     }

@@ -29,6 +29,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - You can read the network report and the clock check’s summary word for word before you share them.
 - Assay asks before you drop an unfinished scene, start a new Alchemy chat, clear a clock reading, or move on from a picture you’ve replaced in Canvas and not exported. On iOS 26 the question opens from the button you tapped. Leaving Canvas or the clock check still drops what’s open there. An Alchemy chat stays until you start a new one or close Assay.
 - Apple developer team is now called Developer team.
+- On your own iPhone, Assay says that iOS doesn’t share its settings with apps. It used to say “not yet”, as if that would change.
 
 **Fixed**
 

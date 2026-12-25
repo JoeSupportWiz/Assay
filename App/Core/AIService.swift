@@ -101,7 +101,7 @@ final class AIService {
         let base = settings.baseURL(for: kind)
         switch kind {
         case .minis:
-            if !settings.minisHasEndpoint() { return .notAvailable("Not available from inside this app yet") }
+            if !settings.minisHasEndpoint() { return .notAvailable("Add an address") }
             if settings.model(for: kind).isEmpty { return .notAvailable("Add a model name") }
             return .configured
         case .custom:

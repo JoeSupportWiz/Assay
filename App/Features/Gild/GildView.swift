@@ -49,7 +49,7 @@ struct GildView: View {
             if demo { DemoStamp() }
             NoteText(model.engine.canRead
                 ? "Checked for iOS \(system). Switches stage a change. Nothing is applied until you review."
-                : "This engine can’t read your device yet, so current states are unknown. You can still stage changes and review them.")
+                : "iOS doesn’t let apps read these settings, so Assay doesn’t know which are on. You can still stage changes and review them.")
         }
     }
 

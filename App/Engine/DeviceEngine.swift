@@ -46,9 +46,9 @@ extension DeviceEngine {
             }
         }
         if !canRead {
-            findings.append(Finding(id: "prefs-unreadable", title: "System preferences not readable yet",
-                reason: "This build reads device details but not SpringBoard preferences. It can’t verify whether a system tweak caused the problem.",
-                severity: .info, evidence: [Fact(label: "Preference access", value: "Not available in this build", evidence: .unknown, source: displayName)],
+            findings.append(Finding(id: "prefs-unreadable", title: "iOS settings can’t be read",
+                reason: "iOS shares details about this iPhone with apps, but not its own settings. Assay can’t tell whether a changed setting caused a problem.",
+                severity: .info, evidence: [Fact(label: "Preference access", value: "Not shared with apps", evidence: .unknown, source: displayName)],
                 fix: nil, symptomID: nil, confidence: nil))
         }
         for f in snapshot.facts {
@@ -144,8 +144,10 @@ enum LocalFacts {
         var f: [Fact] = []
         f.append(Fact(label: "Model", value: modelIdentifier(), evidence: .observed, source: "uname()"))
         f.append(Fact(label: "iOS", value: d.systemVersion, evidence: .observed, source: "UIDevice"))
-        if d.batteryLevel >= 0 {
-            f.append(Fact(label: "Battery", value: "\(Int(d.batteryLevel * 100))%", evidence: .observed, source: "UIDevice"))
+        // The simulator has no battery, so a capture can bring one along: `-battery 82`.
+        let level = AssayPreviewArguments.value("-battery").flatMap(Float.init).map { $0 / 100 } ?? d.batteryLevel
+        if level >= 0 {
+            f.append(Fact(label: "Battery", value: "\(Int(level * 100))%", evidence: .observed, source: "UIDevice"))
         } else {
             f.append(Fact(label: "Battery", value: "Not reported", evidence: .unknown, source: "Simulator or unavailable"))
         }

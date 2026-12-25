@@ -23,11 +23,12 @@ extension AppModel {
         case "crash-review": lab(.crashReview)
         case "minis-report": lab(.minis)
         case "gild": studio(.module(.gild))
-        case "gild-staged":
+        case "gild-staged", "gild-review":
             studio(.module(.gild))
             for id in ["SBShowStatusBarOverridesForRecording", "SBShowAuthenticationEngineeringUI", "SBDontDimOrLockOnAC", "SBHideLowPowerAlerts"] {
                 if let tweak = TweakCatalog.tweak(id) { tweaks.stage(tweak, value: nil) }
             }
+            if parts[0] == "gild-review" { activePlan = tweaks.plan() }
         case "tweak": studio(.module(.gild), .gild(.tweak(id)))
         case "preset": studio(.module(.gild), .gild(.preset(id)))
         case "preset-files": studio(.module(.gild), .presetFiles)
@@ -47,7 +48,7 @@ extension AppModel {
         case "supporter": more(.supporter)
         case "fix":
             guard let symptom = Knowledge.symptoms.first(where: { $0.id == id }) else { return }
-            selectedTab = .lab; activePlan = symptom.plan(current: symptom.culpritValue)
+            selectedTab = .lab; activePlan = symptom.plan(current: engine.canRead ? symptom.culpritValue : nil)
         default: selectedTab = .lab
         }
     }

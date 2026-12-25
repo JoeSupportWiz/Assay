@@ -155,7 +155,7 @@ struct EngineView: View {
                     }
                 }
             }
-            Slab("System preference access") {
+            Slab("Access to iOS settings") {
                 switch availability {
                 case .ready: Notice(.success, "Ready", detail: "On the sample device")
                 case .needsSetup(let step): Notice(.caution, "Needs setting up", detail: step)

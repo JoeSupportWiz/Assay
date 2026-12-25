@@ -157,6 +157,7 @@ if [[ "$SET" == asks ]]; then
   WAIT=11 shot "ask-delete" light -uiDemo -tab scenes -state scenes-saved,scene-review,ask -scroll 1
   WAIT=11 shot "ask-canvas" light -uiDemo -route canvas -canvasSample -state canvas-replaced,ask
   WAIT=11 shot "ask-reset"  light -uiDemo -route network -assay.network.scopeAccepted YES -state ask -scroll 1
+  WAIT=11 shot "ask-abandon" light -uiIPhone -route usb-backup -state usb-pending,ask -scroll 1
   WAIT=11 shot "ask-picker" light -uiDemo -route crash-review -state crash-picker
   if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi
   exit 0
@@ -165,21 +166,20 @@ fi
 if [[ "$SET" == iphone ]]; then
   start usual
   for look in light dark; do
-    shot "real-home-$look"       "$look" -uiIPhone -tab home
+    shot "real-home-$look"       "$look" -uiIPhone -battery 82 -tab home
     shot "real-lab-$look"        "$look" -uiIPhone -tab lab -state checked
   done
-  shot "real-home-checked"  light -uiIPhone -tab home -state checked
-  shot "real-home-lower"    light -uiIPhone -tab home -state checked -scroll 1
-  shot "real-lab-lower"     light -uiIPhone -tab lab -state checked -scroll 1
+  shot "real-home-lower"    light -uiIPhone -tab home -scroll 1
+  shot "real-lab-lower"     light -uiIPhone -battery 82 -tab lab -state checked -scroll 1
   shot "real-studio"        light -uiIPhone -tab studio
   shot "real-scenes"        light -uiIPhone -tab scenes
   shot "real-more"          light -uiIPhone -tab more
   shot "real-engine"        light -uiIPhone -route engine
   shot "real-diagnose"      light -uiIPhone -route diagnose
   shot "real-symptom"       light -uiIPhone -route symptom:clock-941
-  shot "real-symptom-lower" light -uiIPhone -route symptom:clock-941 -scroll 1
-  shot "real-review"        light -uiIPhone -route fix:clock-941
-  shot "real-review-lower"  light -uiIPhone -route fix:clock-941 -scroll 1
+  shot "real-symptom-dots"  light -uiIPhone -route symptom:touch-dots
+  shot "real-review"        light -uiIPhone -route fix:touch-dots
+  shot "real-review-lower"  light -uiIPhone -route gild-review -scroll 1
   shot "real-gild"          light -uiIPhone -route gild
   shot "real-setting"       light -uiIPhone -route tweak:SBShowStatusBarOverridesForRecording
   shot "real-staged"        dark  -uiIPhone -route gild-staged
@@ -194,11 +194,11 @@ if [[ "$SET" == iphone ]]; then
   # The Mac engine, and what expert mode adds.
   shot "mac-home"           light -hasOnboarded YES -engineMode mac -tab home
   shot "mac-lab"            light -hasOnboarded YES -engineMode mac -tab lab
-  shot "mac-review"         light -hasOnboarded YES -engineMode mac -route fix:clock-941
-  shot "expert-setting"     light -uiDemo -expertMode YES -route tweak:SBShowStatusBarOverridesForRecording -scroll 0.6
+  shot "mac-review"         light -hasOnboarded YES -engineMode mac -route fix:touch-dots
+  shot "mac-engine"         light -hasOnboarded YES -engineMode mac -route engine -scroll 1
+  shot "expert-setting"     light -uiDemo -expertMode YES -route tweak:SBShowStatusBarOverridesForRecording -scroll 1
   # Last, because a dry run leaves a receipt.
-  shot "real-dry-run"       light -uiIPhone -route fix:clock-941 -state fix-dry
-  shot "real-refused"       light -uiIPhone -route fix:clock-941 -state fix-result
+  shot "real-dry-run"       light -uiIPhone -route fix:touch-dots -state fix-dry
   shot "real-history-after" light -uiIPhone -route history
   if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi
   exit 0

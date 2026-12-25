@@ -29,7 +29,7 @@ struct DiagnoseView: View {
             }
             if searching {
                 if found.isEmpty {
-                    Slab { Notice(.info, "No match", detail: "Nothing in the catalogue matches that yet. Try different words, or pick from the list below.") }
+                    Slab { Notice(.info, "No match", detail: "Nothing in the catalogue matches that. Try different words, or pick from the list below.") }
                 } else {
                     Slab(found.count == 1 ? "Best match" : "Best matches") { ForEach(found) { row($0) } }
                 }
@@ -276,14 +276,14 @@ struct SymptomView: View {
 
     private var value: String {
         guard loaded else { return "Reading" }
-        guard model.engine.canRead else { return "Can’t read yet" }
+        guard model.engine.canRead else { return "Can’t be read" }
         return current?.display ?? "Not set"
     }
     private func verdict(_ s: Symptom) -> String {
         guard loaded else { return "Reads only. Changes nothing." }
         guard model.engine.canRead else {
-            return fromPreset ? "Assay cannot read or reset that system preference. Editing a copy of the original preset can prevent that copy from selecting it again."
-                : "Assay cannot read or reset that system preference on a real iPhone. You can preview what the fix would change."
+            return "iOS doesn’t let apps read or reset this setting. "
+                + (fromPreset ? "If a display preset turned it on, you can take it out of a copy of that preset." : "You can still preview what the fix would change.")
         }
         return current == s.culpritValue ? "The setting is on. You’ll see exactly what changes, and can do a dry run first." : "This setting isn’t on, so it isn’t the cause here."
     }
@@ -441,7 +441,7 @@ struct FixSheet: View {
     private var promises: [Promise] {
         var all: [Promise] = []
         if !writes {
-            all.append(.init(symbol: "eye", text: "Preview only. This engine can’t change system preferences."))
+            all.append(.init(symbol: "eye", text: "Preview only. Assay can’t change settings on a real iPhone."))
         } else if undoing {
             all.append(.init(symbol: "arrow.uturn.backward", text: plan.undoOf.count == 1 ? "Puts back what receipt #\(plan.undoOf[0]) saved. An undo can’t itself be undone." : "Puts back what \(plan.undoOf.count) receipts saved. This can’t itself be undone."))
             all.append(.init(symbol: "arrow.triangle.2.circlepath", text: "Current values are read again first. If any has changed since, nothing is written."))
@@ -450,7 +450,7 @@ struct FixSheet: View {
                        : .init(symbol: "exclamationmark.triangle", text: "Some values can’t be read first, so those can’t be undone."))
             all.append(.init(symbol: "arrow.triangle.2.circlepath", text: "Current values are read again right before writing."))
         }
-        if plan.needsRespring { all.append(.init(symbol: "arrow.clockwise", text: "On a real iPhone this normally needs SpringBoard to restart. Assay won’t restart it.")) }
+        if plan.needsRespring { all.append(.init(symbol: "arrow.clockwise", text: (demo ? "On a real iPhone this" : "This") + " normally needs SpringBoard to restart. Assay won’t restart it.")) }
         return all
     }
     private func promise(_ p: Promise) -> some View {

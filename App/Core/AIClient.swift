@@ -74,7 +74,7 @@ actor AIClient {
         // Resolve and vet the address.
         let base = (override ?? settings.baseURL(for: provider)).trimmingCharacters(in: .whitespacesAndNewlines)
         if provider == .minis && !settings.minisHasEndpoint() && override == nil {
-            throw AIError.notAvailable("Not available from inside this app yet. Add a local OpenAI-compatible endpoint under Minis in AI settings to use it.")
+            throw AIError.notAvailable("Minis needs an address first. Add a local OpenAI-compatible one under Minis in AI settings.")
         }
         let endpoint = try AIHost.endpoint(provider: provider, base: base)
         if case .conversation(let withContext) = purpose, endpoint.label.needsConsent {

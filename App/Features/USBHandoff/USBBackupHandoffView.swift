@@ -8,7 +8,6 @@ import UniformTypeIdentifiers
     @State private var exporting = false
     @State private var importing = false
     @State private var selectedJob: USBPending?
-    @State private var abandoning = false
     @State private var reading = false
     @State private var launcherHelp = false
     /// Whether the request was saved during this visit. nil when it was found on disk: Assay doesn't record that.
@@ -44,11 +43,10 @@ import UniformTypeIdentifiers
                 steps(pending)
                 helper
                 Slab {
-                    Button("Abandon this request", role: .destructive) { selectedJob = pending; abandoning = true }
-                        .confirmationDialog("Abandon this request?", isPresented: $abandoning, titleVisibility: .visible, presenting: selectedJob) { pending in
-                            Button("Abandon request", role: .destructive) { change(at: .request) { try $0.abandon(pending) } }
-                            Button("Keep request", role: .cancel) {}
-                        } message: { _ in Text("This iPhone will reject its receipt. This does not stop a backup already running on your Mac.") }
+                    RowRemove("Abandon this request",
+                              asking: RowQuestion(title: "Abandon this request?", message: "This iPhone will reject its receipt. This does not stop a backup already running on your Mac.", verb: "Abandon request")) {
+                        change(at: .request) { try $0.abandon(pending) }
+                    }
                 }
             case .received(let receipt)?:
                 result(receipt)

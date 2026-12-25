@@ -26,12 +26,12 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 | `Page("Title", second:, hue:, art:, desk:)` | Every screen: the ground, margins, two-line heading and toolbar title. `hue` and `art` give a tool its colour and drawing; `desk` runs that colour down behind the first thing on the page. A tool shares the colour of the one it belongs to: everything for signing is butter. Most settings, sheets and pages deeper inside a tool stay plain. A page about one device has a colour, and Preset files, Mac helper and Privacy lock have a drawing too |
 | `SheetPage { Page… }` | A page in a sheet. Present it with `.environment(\.theme, t)`, because sheets don’t inherit the theme |
 | `Slab("Title", note:, demo:)` | A group of rows with its small print and, once per card, its Demo stamp |
-| `RowLink`, `RowPush`, `RowAction`, `ValueRow`, `ChoiceRow`, `FieldRow`, `PickerRow`, `StepRow`, `Notice`, `WorkingRow` | The rows. Plain `Toggle` and `DisclosureGroup` pick up the same style |
+| `RowLink`, `RowPush`, `RowAction`, `RowRemove`, `ValueRow`, `ChoiceRow`, `FieldRow`, `PickerRow`, `StepRow`, `Notice`, `WorkingRow` | The rows. Plain `Toggle` and `DisclosureGroup` pick up the same style |
 | `PictureLine { … }` | A picture beside its words, or above them once the text is too large to share the line |
 | `EmptyPlate` | An empty state with its one action |
 | `.pinned(when:, docked:) { … }` | The main action. Use `when:` to take it away. Branching around the page instead rebuilds it, which drops the keyboard and the scroll position. `docked` is for a bar that asks a question: a hairline ends the page above it |
 | `BarNote("…")` | The line above the main action: what it needs, or what it did. Two short sentences break between them |
-| `RowAction(…, asking:)`, or `.confirmationDialog` on the button that asks | Before something is thrown away on purpose. From iOS 26 the question opens from the view it is attached to, so never attach it to the page. Use an `.alert` when a tap elsewhere would lose work, or when the button is gone by then |
+| `RowAction(…, asking:)`, `RowRemove`, or `.confirmationDialog` on the button that asks | Before something is thrown away on purpose. From iOS 26 the question opens from the view it is attached to, so never attach it to the page. Use an `.alert` when a tap elsewhere would lose work, or when the button is gone by then |
 | `.leaves(when: done)` | Closing a page or sheet from code. Don’t read `dismiss` in a pushed page: if the page also holds links, iOS can redraw it for ever and it never appears |
 | `PrimaryButtonStyle`, `SecondaryButtonStyle`, `SmallButtonStyle(tone:)`, `CardButtonStyle`, `ChipStyle` in a `ChipRow` | Buttons |
 | `.featureSurface()`, `.workSurface()`, `.tileSurface(hue)`, `.accentSurface()`, `.slabSurface()` | Ink with the offset sheet; the person’s own picture on that sheet; a module’s colour; butter for work in progress; plain paper |

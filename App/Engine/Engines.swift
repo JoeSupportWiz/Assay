@@ -51,7 +51,7 @@ struct OnDeviceEngine: DeviceEngine {
     let displayName = "This iPhone"
     let canRead = false
     func availability() async -> EngineAvailability {
-        .unavailable("No direct system preference access. Device checks and editing a copy of a file work without pairing.")
+        .unavailable("iOS doesn’t let apps read or change its settings. Device checks work, and so does editing a copy of a file.")
     }
     func read(_ key: PrefKey) async -> PlistValue? { nil }
     func write(_ key: PrefKey, _ value: PlistValue?) async -> WriteResult {
@@ -70,10 +70,10 @@ struct OnDeviceEngine: DeviceEngine {
 /// The two exchange files. There is no live connection.
 struct MacCompanionEngine: DeviceEngine {
     let mode = EngineMode.mac
-    let displayName = "Assay for Mac"
+    let displayName = "Mac companion"
     let canRead = false
     func availability() async -> EngineAvailability {
-        .unavailable("USB backup uses an exported request and a receipt from your Mac. This is not a live connection and cannot change system preferences.")
+        .unavailable("iOS doesn’t let apps read or change its settings. For a USB backup, Assay and your Mac exchange two files. There’s no live connection.")
     }
     func read(_ key: PrefKey) async -> PlistValue? { nil }
     func write(_ key: PrefKey, _ value: PlistValue?) async -> WriteResult {

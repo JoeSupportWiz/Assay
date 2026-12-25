@@ -575,11 +575,7 @@ struct RowAction: View {
                     .padding(.horizontal, 14).padding(.vertical, 7)
                     .background(t.ink.opacity(enabled ? 0.08 : 0.04), in: t.pill)
                     .fixedSize(horizontal: !large, vertical: true)
-                    // On the verb and not on the row, because that is where iOS 26 opens it from.
-                    .confirmationDialog(question?.title ?? "", isPresented: $isAsking, titleVisibility: .visible) {
-                        Button(question?.verb ?? verb, role: question?.role, action: action)
-                        Button("Cancel", role: .cancel) { }
-                    } message: { Text(question?.message ?? "") }
+                    .asking(question, isPresented: $isAsking, action: action)
             }
         }
         .hairline(from: glyph == nil ? Metrics.rowH : Metrics.glyphInset)
@@ -588,10 +584,41 @@ struct RowAction: View {
     }
 }
 
-/// What a `RowAction` asks before it acts. `verb` is the answer that goes ahead.
+/// A row that removes something: red words and no capsule. It always asks first.
+struct RowRemove: View {
+    @State private var isAsking = false
+    let title: String, glyph: Glyph?, question: RowQuestion, action: () -> Void
+    init(_ title: String, glyph: Glyph? = nil, asking question: RowQuestion, action: @escaping () -> Void) {
+        self.title = title; self.glyph = glyph; self.question = question; self.action = action
+    }
+    var body: some View {
+        Button(role: .destructive) { isAsking = true } label: {
+            HStack(spacing: Metrics.gap) {
+                if let glyph { GlyphView(glyph) }
+                Text(title).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .asking(question, isPresented: $isAsking, action: action)
+                Spacer(minLength: 0)
+            }
+        }
+        .hairline(from: glyph == nil ? Metrics.rowH : Metrics.glyphInset)
+        .previewAsk($isAsking)
+    }
+}
+
+/// What a row asks before it acts. `verb` is the answer that goes ahead.
 struct RowQuestion {
     let title: String, message: String, verb: String
     var role: ButtonRole? = .destructive
+}
+
+private extension View {
+    /// Goes on the words that were tapped and not on their row, because that is where iOS 26 opens the question from.
+    func asking(_ question: RowQuestion?, isPresented: Binding<Bool>, action: @escaping () -> Void) -> some View {
+        confirmationDialog(question?.title ?? "", isPresented: isPresented, titleVisibility: .visible) {
+            Button(question?.verb ?? "", role: question?.role, action: action)
+            Button("Cancel", role: .cancel) { }
+        } message: { Text(question?.message ?? "") }
+    }
 }
 
 /// One option out of several. The chosen one is marked by shape as well as by weight.

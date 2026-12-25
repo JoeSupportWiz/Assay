@@ -143,7 +143,7 @@ struct ReceiptSlip: View {
     private var marks: some View {
         HallmarkRow {
             Hallmark(shape: .shield, sign: .text("\(r.items.count)"), caption: r.items.count == 1 ? "change" : "changes")
-            Hallmark(shape: .arch, sign: .symbol("tray.and.arrow.down"), caption: known ? (r.dryRun ? "Read first" : "Saved first") : "Not saved", finish: known ? .verified : .open)
+            Hallmark(shape: .arch, sign: .symbol("tray.and.arrow.down"), caption: r.dryRun ? (known ? "Read first" : "Not read") : known ? "Saved first" : "Not saved", finish: known ? .verified : .open)
             proof
             if !r.dryRun, r.status != .failed { screen }
         }
@@ -203,7 +203,7 @@ extension ReceiptStore {
     /// Why a receipt has no stub to tear off, or nil when it has one.
     func undoNote(for r: Receipt, engine: EngineMode) -> String? {
         guard undoPlan(for: r, engine: engine) == nil else { return nil }
-        if storageIssue != nil { return "Undo history is paused, so nothing can be undone yet." }
+        if storageIssue != nil { return "Undo history is paused, so nothing can be undone." }
         if r.dryRun { return "Nothing was written, so there is nothing to undo." }
         if r.rolledBack { return "Already undone." }
         if r.kind == .undo || r.kind == .restoreAll { return "An undo can’t itself be undone." }

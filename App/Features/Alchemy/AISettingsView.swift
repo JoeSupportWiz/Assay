@@ -90,7 +90,6 @@ struct AIProviderDetailView: View {
     @State private var keyError: String?
     @State private var testing = false
     @State private var testResult: AITestResult?
-    @State private var confirmDelete = false
 
     /// What the test result is about. It stops being true when any of this changes.
     private struct Target: Equatable { let base: String, model: String }
@@ -220,10 +219,9 @@ struct AIProviderDetailView: View {
                     .padding(.vertical, 4)
                 }
                 if masked != nil {
-                    Button("Delete key", role: .destructive) { confirmDelete = true }
-                        .confirmationDialog("Delete the saved key?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                            Button("Delete key", role: .destructive) { ai.deleteKey(for: kind); testResult = nil }
-                        }
+                    RowRemove("Delete key", asking: RowQuestion(title: "Delete the saved key?", message: "Assay has no other copy of it.", verb: "Delete key")) {
+                        ai.deleteKey(for: kind); testResult = nil
+                    }
                 }
             }
         }

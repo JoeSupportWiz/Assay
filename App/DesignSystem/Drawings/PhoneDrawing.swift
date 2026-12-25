@@ -86,7 +86,7 @@ enum OpenedPhone {
         }
         if let storage = r.storage {
             g.fill(.soft(column, 46.5, columnWidth, 18.5, 5 * k), ink.chip)
-            g.write(storage, 11.2, .bold, ink.chipInk, at: CGPoint(x: column + columnWidth / 2, y: 55.8), tracking: -0.3)
+            g.write(storage, storage.count > 5 ? 9.4 : 11.2, .bold, ink.chipInk, at: CGPoint(x: column + columnWidth / 2, y: 55.8), tracking: -0.3)
         }
         if let low = r.lowPower {
             g.fill(.pill(m, 49.5, 22.5, 12.5), low ? ink.chip : ink.knownRest)

@@ -158,8 +158,8 @@ struct MinisReviewView: View {
     private var limits: String {
         switch mode {
         case .demo: "Clock findings and backup progress are examples, not observations from your iPhone."
-        case .iphone: "Assay can read public device facts, not system preferences or backup progress. Missing evidence does not rule out a problem."
-        case .mac: "The Mac companion is unavailable in this build. Only local iPhone facts are available, not Mac backup history or system preferences."
+        case .iphone: "Assay can read what iOS shares about this iPhone, not its settings or backup progress. Missing evidence does not rule out a problem."
+        case .mac: "Assay can read what iOS shares about this iPhone, not its settings or the backups on your Mac. Missing evidence does not rule out a problem."
         }
     }
 
