@@ -63,7 +63,7 @@ struct AssayPrivacyGate<Content: View>: View {
     @Environment(\.scenePhase) private var phase
     /// Nothing is built behind a lock that hasn't been opened yet.
     @State private var opened = false
-    /// On the way to another app, iOS moves a photo it has just taken of the page. A cover put up at once would flash for one frame before that, so while Assay is only inactive it waits a tenth of a second. In the background, and once locked, it never waits.
+    /// On the way to another app, iOS moves a photo it has just taken of the page. A cover put up before that photo starts to move would only flash, so while Assay is merely inactive it waits almost half a second. In the background, and once locked, it never waits: what the app switcher keeps is always covered.
     @State private var away = false
     @State private var curtain = PrivacyCurtain()
     @ViewBuilder let content: () -> Content
@@ -96,7 +96,7 @@ struct AssayPrivacyGate<Content: View>: View {
         .task(id: phase) {
             away = phase == .background
             guard phase == .inactive else { return }
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: .milliseconds(400))
             if !Task.isCancelled { away = true }
         }
         #if DEBUG
