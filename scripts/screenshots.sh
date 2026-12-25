@@ -10,7 +10,7 @@
 # "iphone" is the app as a real iPhone shows it: no samples, and nothing saved yet.
 # "asks" is what Assay asks before it throws something away, and the file picker it opens.
 # "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
-# "openings" photographs nothing either. It times how long Assay stops answering as each tab and page opens, the first time and once more, and notes what it was doing.
+# "openings" photographs nothing either. It times how long Assay stops answering as each tab and page opens, the first time and four times more, and notes what the slower ones were doing.
 # "moves" films Assay as it welcomes someone, changes tabs, opens and closes pages, runs a check and a fix, finds things, locks, and changes its look, to be watched one frame at a time.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
 # A page that never comes, or an app that quits, is named at the end and fails the run. The picture is kept, and the log says what the app and iOS were doing.
@@ -200,7 +200,7 @@ if [[ "$SET" == openings ]]; then
     xcrun simctl launch "$UDID" "$BUNDLE" -uiDemo -theme auto -state timed -moves "$1" >/dev/null
     noted ready
   }
-  noted() { for wait in $(seq 400); do if grep -q "^$1" "$notes" 2>/dev/null; then return 0; fi; sleep 0.5; done; EMPTY="$EMPTY $1"; }
+  noted() { for wait in $(seq 1000); do if grep -q "^$1" "$notes" 2>/dev/null; then return 0; fi; sleep 0.5; done; EMPTY="$EMPTY $1"; }
   report() { # name, seconds, one look every so many milliseconds
     local pid file="$OUT/opening-$1.txt"
     for wait in $(seq 200); do pid="$(pgrep -nx Assay)" && break; sleep 0.05; done
@@ -208,8 +208,12 @@ if [[ "$SET" == openings ]]; then
   }
   tabs="studio home lab home scenes home more home"
   pages="bluetooth back network back file-vault back history back bench back gild back alchemy back signet back canvas back signer-preflight back build-library back appearance back"
-  tour "$tabs $tabs"; noted done; sed 's/^/  /' "$notes"
-  tour "$pages $pages"; report tour 60 5; noted done; sed 's/^/  /' "$notes"
+  # A busy Mac only ever makes an opening slower, so the quickest of the later ones says what it really takes.
+  for moves in "$tabs" "$pages"; do
+    tour "$moves $moves $moves $moves $moves"; noted done
+    awk '/ ms, / { if (!($1 in first)) { order[++n] = $1; first[$1] = $2 } else if (!($1 in later) || $2 < later[$1]) later[$1] = $2 }
+      END { for (i = 1; i <= n; i++) printf "  %-17s %5d ms the first time, then %4d ms\n", order[i], first[order[i]], later[order[i]] }' "$notes"
+  done
   # Where the time went: on the way in, and as each page opens for the second time, when iOS has loaded what it needs.
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true; sleep 2
   (sleep 1; xcrun simctl launch "$UDID" "$BUNDLE" -uiDemo -theme auto) >/dev/null &

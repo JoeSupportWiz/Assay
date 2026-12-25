@@ -13,12 +13,15 @@ final class TweakState {
     var category: Tweak.Category?
 
     func load(engine: any DeviceEngine) async {
-        guard engine.canRead else { loaded = false; current = [:]; return }
+        guard engine.canRead else { if loaded { loaded = false; current = [:] }; return }
         var map: [String: PlistValue] = [:]
         for t in TweakCatalog.all { if let v = await engine.read(t.target) { map[t.id] = v } }
-        current = map; loaded = true
+        // Gild reads again each time it opens. If nothing is different, it shouldn't be drawn again.
+        if current != map { current = map }
+        if !loaded { loaded = true }
         // A fix may have done what was staged.
-        staged = staged.filter { $0.value != map[$0.key] }
+        let left = staged.filter { $0.value != map[$0.key] }
+        if left.count < staged.count { staged = left }
     }
 
     func isOn(_ t: Tweak) -> Bool { current[t.id] != nil }

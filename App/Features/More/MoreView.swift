@@ -156,7 +156,6 @@ struct ThemeChoice: View {
 
 struct EngineView: View {
     @Environment(AppModel.self) private var model
-    @State private var availability: EngineAvailability?
 
     var body: some View {
         Page("Engine", second: "Only Demo can change settings.") {
@@ -164,13 +163,12 @@ struct EngineView: View {
                 ForEach(EngineMode.allCases) { mode in
                     ChoiceRow(mode.title, detail: blurb(mode), glyph: .symbol(mode.symbol), selected: model.engineMode == mode) {
                         guard model.engineMode != mode else { return }
-                        model.engineMode = mode; Haptics.selection(); availability = nil
-                        Task { availability = await model.engine.availability() }
+                        model.engineMode = mode; Haptics.selection()
                     }
                 }
             }
             Slab("Access to iOS settings") {
-                switch availability {
+                switch model.access {
                 case .ready: Notice(.success, "Ready", detail: "On the sample device")
                 case .needsSetup(let step): Notice(.caution, "Needs setting up", detail: step)
                 case .unavailable(let reason): Notice(.info, "Not available", detail: reason)
@@ -185,7 +183,6 @@ struct EngineView: View {
                 }
             }
         }
-        .task { availability = await model.engine.availability() }
     }
 
     private func lab(_ title: String, _ symbol: String, _ route: LabRoute) -> some View {

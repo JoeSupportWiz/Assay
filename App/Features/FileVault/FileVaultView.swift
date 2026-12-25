@@ -9,7 +9,7 @@ struct FileVaultView: View {
     /// iOS has a switch of its own for each app. It may have changed while Assay was away.
     @State private var allowed = true
     @State private var history = VaultHistory()
-    @State private var reading = Reading.loading
+    @State private var reading = Reading.opening
     @State private var picking = false
     /// Set before the importer opens: saving picks many files, restoring picks one folder.
     @State private var next = Job.save
@@ -19,38 +19,20 @@ struct FileVaultView: View {
     @State private var step = ""
     @State private var outcome: Outcome?
 
-    private enum Reading { case loading, done, failed }
+    private enum Reading { case opening, again, done, failed }
     private enum Job: Equatable { case save, restore(snapshot: UUID, file: UUID) }
     private struct Outcome { let kind: Notice.Kind, title: String, detail: String? }
 
     private var second: String {
-        if reading == .loading { return "Reading checkpoints." }
+        if reading == .opening || reading == .again { return "Reading checkpoints." }
         guard !history.snapshots.isEmpty else { return reading == .failed || history.unreadable > 0 ? "No checkpoint could be read." : "Nothing saved yet." }
         return "\(history.snapshots.count.of("checkpoint")), \(history.snapshots.reduce(0) { $0 + $1.files.count }.of("file"))."
     }
 
     var body: some View {
         Page("File Vault", second: second, hue: .peach, art: .vault) {
-            if job == .save, let outcome { Slab { notice(outcome) } }
-            if reading == .failed {
-                Slab {
-                    Notice(.problem, "Couldn’t load the checkpoints", detail: "Unlock this iPhone and try again.")
-                    Button("Try again") { Task { await load() } }
-                }
-            }
-            if history.unreadable > 0 {
-                Slab { Notice(.caution, "\(history.unreadable.of("checkpoint")) can’t be read", detail: "Its information is damaged or unsupported, so it isn’t listed.") }
-            }
-            checkpoints
-            limits
-            Slab(note: "Shows the last reported step on the Lock Screen while a file is saved or restored. No filenames, no background keep-alive.") {
-                Toggle("Live Activity", isOn: $liveStatus)
-                if liveStatus, !allowed {
-                    Notice(.info, "Live Activities are off in iOS", detail: "Nothing shows until you turn them on for Assay in Settings.")
-                    Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
-                }
-            }
-            .onChange(of: phase, initial: true) { allowed = VaultStatusActivity.allowed }
+            // The first reading takes a moment. What would have to make way for the list waits for it.
+            if reading != .opening { contents }
         }
         .pinned {
             if operation != nil, job == .save {
@@ -78,6 +60,29 @@ struct FileVaultView: View {
             await load()
             if AssayPreviewArguments.state("vault-saved") { await seed() }
         }
+    }
+
+    @ViewBuilder private var contents: some View {
+        if job == .save, let outcome { Slab { notice(outcome) } }
+        if reading == .failed {
+            Slab {
+                Notice(.problem, "Couldn’t load the checkpoints", detail: "Unlock this iPhone and try again.")
+                Button("Try again") { reading = .again; Task { await load() } }
+            }
+        }
+        if history.unreadable > 0 {
+            Slab { Notice(.caution, "\(history.unreadable.of("checkpoint")) can’t be read", detail: "Its information is damaged or unsupported, so it isn’t listed.") }
+        }
+        checkpoints
+        limits
+        Slab(note: "Shows the last reported step on the Lock Screen while a file is saved or restored. No filenames, no background keep-alive.") {
+            Toggle("Live Activity", isOn: $liveStatus)
+            if liveStatus, !allowed {
+                Notice(.info, "Live Activities are off in iOS", detail: "Nothing shows until you turn them on for Assay in Settings.")
+                Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+            }
+        }
+        .onChange(of: phase, initial: true) { allowed = VaultStatusActivity.allowed }
     }
 
     // MARK: Checkpoints
@@ -137,7 +142,6 @@ struct FileVaultView: View {
     // MARK: Work
 
     private func load() async {
-        reading = .loading
         do { history = try await VaultStore.shared.history(); reading = .done } catch { reading = .failed }
     }
 

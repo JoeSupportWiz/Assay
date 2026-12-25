@@ -28,6 +28,8 @@ final class AppModel {
     var scenePath: [PlannerRoute] = []
     var toast: Toast?
     private(set) var engine: any DeviceEngine = DemoEngine()
+    /// What the engine says it can reach. After a switch this is still the last engine's answer, for the moment the new one takes to give its own.
+    private(set) var access: EngineAvailability?
     var snapshot: DeviceSnapshot?
     var findings: [Finding] = []
     var lastCheck: Date?
@@ -85,8 +87,13 @@ final class AppModel {
     }
 
     @MainActor func refresh() async {
-        let g = engineGeneration, snap = await engine.snapshot()
+        let g = engineGeneration, selected = engine
+        let found = await selected.availability()
+        if g == engineGeneration { access = found }
+        let snap = await selected.snapshot()
         if g == engineGeneration { snapshot = snap }
+        // Read here too, so Gild opens with what is on.
+        if g == engineGeneration { await tweaks.load(engine: selected) }
     }
 
     /// Read-only device check: snapshot + findings.
