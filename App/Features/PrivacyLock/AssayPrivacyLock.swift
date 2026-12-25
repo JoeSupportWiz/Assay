@@ -11,8 +11,14 @@ import LocalAuthentication
     @Published private(set) var note = ""
     private var generation = UUID()
     private var context: LAContext?
-    private init() { let v=UserDefaults.standard.bool(forKey:Self.key) || Self.opensItself; enabled=v; unlocked = !v }
-    func background() {
+    private init() {
+        let v=UserDefaults.standard.bool(forKey:Self.key) || Self.opensItself; enabled=v; unlocked = !v
+        // iOS says this before it puts Assay to sleep. The lock mustn't depend on a page being redrawn in time.
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.background() }
+        }
+    }
+    private func background() {
         generation=UUID(); context?.invalidate(); context=nil; busy=false; unlocked = !enabled; note=""
         if Self.opensItself { AssayPreviewArguments.spent = true }
     }
@@ -73,7 +79,6 @@ struct AssayPrivacyGate<Content: View>: View {
             }
             if let cover { PrivacyCover(locked: cover.locked, active: cover.active) }
         }
-        .onChange(of: phase) { _, now in if now == .background { lock.background() } }
         .onChange(of: cover, initial: true) { _, cover in
             if let cover {
                 if opened { curtain.close(PrivacyCover(locked: cover.locked, active: cover.active).environment(model), look: model.themeID.scheme, locked: cover.locked) }
