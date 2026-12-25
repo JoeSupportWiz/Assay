@@ -35,11 +35,12 @@ struct AssayApp: App {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var statusBar: CGFloat = 0
     @State private var width: CGFloat = 375
 
     var body: some View {
-        let theme = model.theme(for: scheme)
+        let theme = model.theme(for: scheme, contrast: contrast)
         ZStack {
             if model.hasOnboarded { MainShell() } else { OnboardingView() }
             ToastHost()

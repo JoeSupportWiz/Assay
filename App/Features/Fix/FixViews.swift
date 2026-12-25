@@ -68,7 +68,7 @@ struct DiagnoseView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .slabSurface()
         .overlay {
-            RoundedRectangle(cornerRadius: t.listCorner, style: .continuous).strokeBorder(focused ? t.ink.opacity(0.5) : .clear, lineWidth: 1).allowsHitTesting(false)
+            RoundedRectangle(cornerRadius: t.listCorner, style: .continuous).strokeBorder(focused ? t.focusEdge : .clear, lineWidth: 1).allowsHitTesting(false)
         }
         .contentShape(Rectangle()).onTapGesture { focused = true }
     }

@@ -58,7 +58,8 @@ struct SceneWallpaperOutput: View {
                     if option == .paper { SceneArt(palette) } else { LinearGradient(colors: palette.colors, startPoint: .topLeading, endPoint: .bottomTrailing) }
                 }
                 .frame(width: 92, height: 92 * CGFloat(pixels.height) / CGFloat(max(pixels.width, 1)))
-                .clipShape(shape).overlay { shape.strokeBorder(t.ink.opacity(0.16), lineWidth: 1) }
+                .accessibilityIgnoresInvertColors()
+                .clipShape(shape).overlay { shape.strokeBorder(t.edge(0.16), lineWidth: 1) }
                 .padding(4).overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(selected ? t.ink : .clear, lineWidth: 2) }
                 HStack(spacing: 4) {
                     if selected { Image(systemName: "checkmark").font(.footnote.weight(.bold)) }

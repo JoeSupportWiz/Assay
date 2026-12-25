@@ -28,9 +28,9 @@ struct FoldIconPicker: View {
         let target: String? = label == "Default" ? nil : "Fold" + label, selected = active == target
         return Button { set(target) } label: {
             VStack(spacing: 9) {
-                Image("icon-preview-" + label.lowercased()).resizable().frame(width: 72, height: 72)
+                Image("icon-preview-" + label.lowercased()).resizable().frame(width: 72, height: 72).accessibilityIgnoresInvertColors()
                     .clipShape(RoundedRectangle(cornerRadius: 16.5, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 16.5, style: .continuous).strokeBorder(t.ink.opacity(0.12), lineWidth: 1) }
+                    .overlay { RoundedRectangle(cornerRadius: 16.5, style: .continuous).strokeBorder(t.edge(0.12), lineWidth: 1) }
                     .padding(4)
                     .overlay { RoundedRectangle(cornerRadius: 20.5, style: .continuous).strokeBorder(selected ? t.ink : .clear, lineWidth: 2) }
                 HStack(spacing: 4) {

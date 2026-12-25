@@ -58,7 +58,7 @@ UK English, short, verbs first. Say what is true and what isn’t known. An erro
 
 ## Accessibility
 
-Dynamic Type everywhere, with one column where two would crowd. At the very largest sizes a pinned bar stops growing, because a bar can’t scroll, and a question it would ask moves onto the page. 44 point targets. Colour is never the only sign. Drawings are hidden from VoiceOver when the words beside them say the same.
+Dynamic Type everywhere, with one column where two would crowd. At the very largest sizes a pinned bar stops growing, because a bar can’t scroll, and a question it would ask moves onto the page. 44 point targets. Colour is never the only sign. With Increase Contrast on, `Theme.clearer` makes the grey text stronger and gives every card, row and quiet button an edge. Around anything that isn’t a card, use `t.edge(_:)`, which follows it. Pictures and swatches ignore Smart Invert, because their colours are the point. Drawings are hidden from VoiceOver when the words beside them say the same.
 
 ## Adding a screen
 

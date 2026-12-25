@@ -4,7 +4,7 @@
 # ASSAY_CAPTURE_SET picks what to render. "all" is these three together, and each can run on its own:
 #   pages   every screen as it opens, in light and dark
 #   states  what screens look like once something has happened, and the lower half of long pages
-#   themes  the other themes, and large text
+#   themes  the other themes, large text and Increase Contrast
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
 # "starts" photographs nothing worth keeping. It opens every tab on eight iPhones that have only just started, when iOS is at its busiest, to see that Assay always gets going.
 # "iphone" is the app as a real iPhone shows it: no samples, and nothing saved yet.
@@ -448,6 +448,20 @@ if [[ "$SET" == all || "$SET" == themes ]]; then
   shot "49-clock-largest-text" light -uiDemo -route display-check -state clock-result
   shot "49-more-largest-text" light -uiDemo -tab more -scroll 0.7
   xcrun simctl ui "$UDID" content_size large
+  xcrun simctl ui "$UDID" increase_contrast enabled
+  shot "55-home-contrast"    light -uiDemo -tab home -state checked
+  shot "55-lab-contrast"     light -uiDemo -tab lab -state checked
+  shot "55-staged-contrast"  light -uiDemo -route gild-staged
+  shot "55-fix-contrast"     light -uiDemo -route fix:clock-941
+  shot "55-home-contrast-dark"   dark -uiDemo -tab home -state checked
+  shot "55-lab-contrast-dark"    dark -uiDemo -tab lab -state checked
+  shot "55-staged-contrast-dark" dark -uiDemo -route gild-staged
+  shot "55-more-contrast-dark"   dark -uiDemo -tab more
+  shot "55-scenes-contrast"  light -uiDemo -tab scenes -state scenes-saved
+  shot "55-home-contrast-millennium" light -uiDemo -tab home -state checked -theme millennium
+  shot "55-home-contrast-pinstripe"  light -uiDemo -tab home -state checked -theme pinstripe
+  shot "55-home-contrast-wallpaper"  dark  -uiDemo -tab home -state checked -theme wallpaper
+  xcrun simctl ui "$UDID" increase_contrast disabled
 fi
 
 if [[ "$SET" == "brand-audit" ]]; then

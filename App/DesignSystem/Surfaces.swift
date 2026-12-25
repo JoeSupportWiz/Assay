@@ -25,8 +25,8 @@ extension Theme {
     var quietEdge: Color {
         switch id {
         case .millennium: Color(hex: 0x1C5180)
-        case .pinstripe: Color(hex: 0x9AA0A9)
-        default: .clear
+        case .pinstripe: clear ? cardBorder : Color(hex: 0x9AA0A9)
+        default: clear ? cardBorder : .clear
         }
     }
 }
@@ -77,8 +77,9 @@ private struct WorkSurface: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: t.isHomage ? min(radius, t.cardRadius) : radius, style: .continuous)
         content
+            .accessibilityIgnoresInvertColors()
             .clipShape(shape)
-            .overlay { shape.strokeBorder(t.ink.opacity(0.14), lineWidth: 1).allowsHitTesting(false) }
+            .overlay { shape.strokeBorder(t.edge(0.14), lineWidth: 1).allowsHitTesting(false) }
             .background { if let plane = t.plane { shape.fill(plane).offset(x: 5, y: 6) } }
             .padding(.trailing, t.plane == nil ? 0 : 5).padding(.bottom, t.plane == nil ? 0 : 6)
     }
@@ -94,7 +95,7 @@ private struct TileSurface: ViewModifier {
         content
             .background { shape.fill(t.tile(hue)) }
             .clipShape(shape)
-            .overlay { shape.strokeBorder(plain ? t.cardBorder : t.ink.opacity(0.07), lineWidth: 1).allowsHitTesting(false) }
+            .overlay { shape.strokeBorder(plain ? t.cardBorder : t.edge(0.07), lineWidth: 1).allowsHitTesting(false) }
             .contentShape(shape)
     }
 }

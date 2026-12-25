@@ -59,7 +59,7 @@ struct LabView: View {
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
             if model.lastCheck != nil {
                 ForEach(model.findings) { finding in
-                    Rectangle().fill(t.heroInk.opacity(0.14)).frame(height: 1).padding(.leading, 16)
+                    Rectangle().fill(t.heroLine).frame(height: 1).padding(.leading, 16)
                     if let id = finding.symptomID, finding.fix != nil {
                         NavigationLink(value: LabRoute.symptom(id)) { row(finding, opens: true) }.buttonStyle(HeroRowStyle())
                     } else {
@@ -71,7 +71,7 @@ struct LabView: View {
                         .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(.bottom, 16)
                 }
                 if model.findings.isEmpty {
-                    Rectangle().fill(t.heroInk.opacity(0.14)).frame(height: 1).padding(.leading, 16)
+                    Rectangle().fill(t.heroLine).frame(height: 1).padding(.leading, 16)
                     Label("Nothing found", systemImage: "checkmark").typeStyle(.body).foregroundStyle(t.heroInk).padding(16)
                 }
             }

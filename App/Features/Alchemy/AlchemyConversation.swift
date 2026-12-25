@@ -149,7 +149,7 @@ struct ChatComposer: View {
                 .focused($focused)
                 .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 48)
                 .background { shape.fill(t.bg); shape.fill(t.card) }
-                .overlay { shape.strokeBorder(focused ? t.ink.opacity(0.5) : t.id == .light || t.id == .dark ? t.ink.opacity(0.16) : t.cardBorder, lineWidth: 1).allowsHitTesting(false) }
+                .overlay { shape.strokeBorder(focused ? t.focusEdge : t.id == .light || t.id == .dark ? t.edge(0.16) : t.cardBorder, lineWidth: 1).allowsHitTesting(false) }
                 .contentShape(Rectangle()).onTapGesture { focused = true }
             Button {
                 focused = false
@@ -173,7 +173,7 @@ private struct SendButtonStyle: ButtonStyle {
             .foregroundStyle(enabled ? t.onPrimary : t.ink2)
             .frame(width: 48, height: 48)
             .background { t.pill.fill(enabled ? t.primary : AnyShapeStyle(t.soft)) }
-            .overlay { t.pill.stroke(enabled ? .clear : t.ink.opacity(0.12), lineWidth: 1).allowsHitTesting(false) }
+            .overlay { t.pill.stroke(enabled ? .clear : t.edge(0.12), lineWidth: 1).allowsHitTesting(false) }
             .contentShape(Rectangle())
             .pressed(configuration.isPressed)
     }

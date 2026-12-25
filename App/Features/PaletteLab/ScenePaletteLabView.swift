@@ -88,7 +88,7 @@ import UniformTypeIdentifiers
         let swatch = slots[index], on = index == selected, hex = String(format: "#%06X", swatch.hex)
         let shape = RoundedRectangle(cornerRadius: min(t.tileRadius, sideways ? 11 : 14), style: .continuous)
         return Button { selected = index; Haptics.selection() } label: {
-            shape.fill(Color(hex: swatch.hex)).overlay { shape.strokeBorder(t.ink.opacity(0.18), lineWidth: 1) }
+            shape.fill(Color(hex: swatch.hex)).accessibilityIgnoresInvertColors().overlay { shape.strokeBorder(t.edge(0.18), lineWidth: 1) }
                 .overlay(alignment: sideways ? .leading : .bottom) {
                     HStack(spacing: 7) {
                         if sideways { Text(hex).typeStyle(.monoSmall).lineLimit(1) }
@@ -144,7 +144,7 @@ private struct ChipEditor: View {
         let ratio = PaletteLabCore.contrast(swatch.hex, foreground), shape = RoundedRectangle(cornerRadius: min(t.tileRadius, 10), style: .continuous)
         return HStack(spacing: 14) {
             Text("Aa").typeStyle(.headline).foregroundStyle(Color(hex: foreground)).frame(width: 64, height: 44)
-                .background(Color(hex: swatch.hex), in: shape).overlay { shape.strokeBorder(t.ink.opacity(0.18), lineWidth: 1) }.accessibilityHidden(true)
+                .background(Color(hex: swatch.hex), in: shape).accessibilityIgnoresInvertColors().overlay { shape.strokeBorder(t.edge(0.18), lineWidth: 1) }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(suggested ? "\(name) text, suggested" : "\(name) text").typeStyle(.body).foregroundStyle(t.ink)
                 Text(ratio >= 4.5 ? "Meets the target" : "Below the target").typeStyle(.sub).foregroundStyle(t.ink2)

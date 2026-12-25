@@ -136,8 +136,9 @@ struct SwatchCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: min(t.tileRadius, height * 0.3), style: .continuous)
         HStack(spacing: 0) { ForEach(palette.hex.indices, id: \.self) { Color(hex: palette.hex[$0]) } }
+            .accessibilityIgnoresInvertColors()
             .frame(height: height).clipShape(shape)
-            .overlay { shape.strokeBorder(t.ink.opacity(0.18), lineWidth: 1) }
+            .overlay { shape.strokeBorder(t.edge(0.18), lineWidth: 1) }
             .accessibilityHidden(true)
     }
 }

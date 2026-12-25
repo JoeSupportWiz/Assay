@@ -79,7 +79,7 @@ struct DisplayCheckView: View {
                 .accessibilityElement(children: .combine)
             }
             .padding(18)
-            Rectangle().fill(t.heroInk.opacity(0.14)).frame(height: 1).padding(.leading, 18)
+            Rectangle().fill(t.heroLine).frame(height: 1).padding(.leading, 18)
             HStack(spacing: 14) {
                 SettingPicture(DisplayPresetCopy.clock, on: true, tier: .reversible).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {

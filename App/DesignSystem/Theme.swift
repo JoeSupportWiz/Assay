@@ -40,6 +40,8 @@ struct Theme {
     var fontName: String? = nil, boldFontName: String? = nil, displayFontName: String? = nil
     var isDark = false
     var palette: WallpaperPalette? = nil
+    /// Increase Contrast is on in iOS.
+    var clear = false
 
     /// Millennium and Pinstripe: their own faces, controls and title bar.
     var isHomage: Bool { titleBar != nil }
@@ -47,7 +49,7 @@ struct Theme {
     /// A module's own colour. The homage and wallpaper themes keep every tile on plain paper and let the drawing carry the colour.
     func tile(_ hue: ModuleHue) -> Color { isHomage || palette != nil ? card : isDark ? hue.darkTile : hue.tile }
     var tileInk: Color { isHomage || palette != nil ? ink : isDark ? Palette.paper : Palette.ink }
-    var tileInk2: Color { isHomage || palette != nil ? ink2 : isDark ? Color(hex: 0xBDBDC4) : Color(hex: 0x4B4B52) }
+    var tileInk2: Color { isHomage || palette != nil ? ink2 : clear ? tileInk : isDark ? Color(hex: 0xBDBDC4) : Color(hex: 0x4B4B52) }
 }
 
 private func S(_ c: Color) -> AnyShapeStyle { AnyShapeStyle(c) }
@@ -97,6 +99,35 @@ extension Theme {
               hero: S(.black.opacity(0.42)), heroInk: .white, heroInk2: .white.opacity(0.74), heroEdge: .white.opacity(0.16),
               accent: S(palette.lightest), accentInk: ground, accentEdge: .clear, isDark: true, palette: palette)
     }
+}
+
+extension Theme {
+    /// For Increase Contrast in iOS: grey text close to the main ink, and an edge you can see on every card, row and quiet button.
+    var clearer: Theme {
+        var c = self
+        c.clear = true
+        switch id {
+        case .millennium: c.set(0x2A2A2A, 0x47473F, edge: 0x3A5C7E, line: 0x858167)
+        case .pinstripe: c.set(0x1F2838, 0x3B4456, edge: 0x5A616B, line: 0x838A94)
+        case .wallpaper:
+            c.ink2 = .white.opacity(0.92); c.ink3 = .white.opacity(0.82); c.cardBorder = .white.opacity(0.58); c.line = .white.opacity(0.46)
+        default:
+            if isDark { c.set(0xD0D0D6, 0xA8A8B0, edge: 0x7E7E87, line: 0x717179) } else { c.set(0x45454B, 0x5C5C63, edge: 0x7C7C83, line: 0x8E8E95) }
+        }
+        c.heroInk2 = heroInk.opacity(0.9)
+        if isDark { c.heroEdge = c.cardBorder }
+        if palette == nil { c.accentEdge = accentInk.opacity(0.6) }
+        return c
+    }
+    private mutating func set(_ second: UInt32, _ third: UInt32, edge: UInt32, line rule: UInt32) {
+        ink2 = Color(hex: second); ink3 = Color(hex: third); cardBorder = Color(hex: edge); line = Color(hex: rule)
+    }
+    /// A hairline around something that isn't a card, such as a picture.
+    func edge(_ strength: Double) -> Color { clear ? cardBorder : ink.opacity(strength) }
+    /// Around the field being typed in.
+    var focusEdge: Color { clear ? ink : ink.opacity(0.5) }
+    /// A hairline on the featured card.
+    var heroLine: Color { heroInk.opacity(clear ? 0.5 : 0.14) }
 }
 
 extension ThemeID {

@@ -140,6 +140,7 @@ struct AssayPrivacyGate<Content: View>: View {
 struct PrivacyCover: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var lock = AssayPrivacyLock.shared
     let locked: Bool, active: Bool
@@ -148,7 +149,7 @@ struct PrivacyCover: View {
     private var note: String { sample ?? lock.note }
 
     var body: some View {
-        let t = model.theme(for: scheme)
+        let t = model.theme(for: scheme, contrast: contrast)
         ZStack {
             if locked { closed } else { FoldMark().fill(t.ink).frame(width: 52, height: 75).accessibilityLabel("Assay") }
         }

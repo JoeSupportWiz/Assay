@@ -128,11 +128,11 @@ import UniformTypeIdentifiers
     }
 
     @ViewBuilder private func framed(_ image: CGImage, height: CGFloat, raised: Bool = false) -> some View {
-        let picture = Image(decorative: image, scale: 1).resizable().scaledToFit().background { if image.hasClearParts { Checks() } }
+        let picture = Image(decorative: image, scale: 1).resizable().scaledToFit().background { if image.hasClearParts { Checks() } }.accessibilityIgnoresInvertColors()
         let ready = picture.accessibilityLabel(raised && replaced != nil ? "Replacement artwork" : "Selected artwork")
         if raised { ready.workSurface(radius: 20).frame(maxHeight: height) } else {
             ready.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(t.ink.opacity(0.14), lineWidth: 1) }.frame(maxHeight: height)
+                .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(t.edge(0.14), lineWidth: 1) }.frame(maxHeight: height)
         }
     }
 
@@ -328,12 +328,12 @@ private struct CanvasThumb: View {
             ZStack {
                 shape.fill(t.card)
                 if let shown = replaced ?? image {
-                    Image(decorative: shown, scale: 1).resizable().scaledToFill().background { if shown.hasClearParts { Checks() } }
+                    Image(decorative: shown, scale: 1).resizable().scaledToFill().background { if shown.hasClearParts { Checks() } }.accessibilityIgnoresInvertColors()
                 } else if unread {
                     Image(systemName: "photo").font(.title3).foregroundStyle(t.ink2)
                 }
             }
-            .frame(width: 72, height: 112).clipShape(shape).overlay { shape.strokeBorder(t.ink.opacity(0.14), lineWidth: 1) }
+            .frame(width: 72, height: 112).clipShape(shape).overlay { shape.strokeBorder(t.edge(0.14), lineWidth: 1) }
             .padding(4)
             .overlay { RoundedRectangle(cornerRadius: min(12, t.tileRadius) + 4, style: .continuous).strokeBorder(selected ? t.ink : .clear, lineWidth: 2) }
             VStack(spacing: 0) {

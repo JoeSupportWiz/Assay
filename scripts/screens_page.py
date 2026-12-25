@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the pages that show a folder of screenshots: python3 scripts/screens_page.py docs/app-screens
 
-A file name starts with a number, which says where the picture goes, and may end with a theme or a text size.
+A file name starts with a number, which says where the picture goes, and may end with a theme, a text size or "contrast".
 """
 import pathlib
 import re
@@ -54,7 +54,7 @@ PAGES = [
     ("README.md", "Pages", "Every screen", "Taken by CI in the iOS Simulator, so the clock says 9:41. Unless a page says otherwise, the values come from the sample device. "
      "[Take them yourself](../TESTING.md#photograph-the-app)."),
     ("in-use.md", "In use", "Screens in use", "What the pages look like once something has happened: a check has run, a file has been read, an answer has come back."),
-    ("themes-and-sizes.md", "Themes and sizes", "Themes and sizes", "The same pages in the other three themes, with large text, and on the smallest and the largest iPhone."),
+    ("themes-and-sizes.md", "Themes and sizes", "Themes and sizes", "The same pages in the other three themes, with large text, with Increase Contrast, and on the smallest and the largest iPhone."),
 ]
 
 
@@ -69,6 +69,8 @@ def place(stem):
         page, section, name = 2, f"The {size[1]} iPhone", name[size.end():]
     elif text := re.search("-(large|largest)-text$|-accessibility$", name):
         page, section, name = 2, "The largest text iOS has" if text[1] == "largest" else "Large text", name[:text.start()]
+    elif name.endswith("-contrast"):
+        page, section, name = 2, "Increase Contrast", name.removesuffix("-contrast")
     elif look and LOOKS[look][2:3].isupper():
         page, section = 2, "Millennium, Pinstripe and Wallpaper match"
     elif number < 41:
@@ -89,7 +91,7 @@ def table(shots, across):
 def main(folder):
     sections = [{} for _ in PAGES]
     sections[1] = {title: [] for title, _ in IN_USE}
-    sections[2] = {title: [] for title in ("Millennium, Pinstripe and Wallpaper match", "Large text", "The largest text iOS has", "The smallest iPhone", "The largest iPhone")}
+    sections[2] = {title: [] for title in ("Millennium, Pinstripe and Wallpaper match", "Large text", "The largest text iOS has", "Increase Contrast", "The smallest iPhone", "The largest iPhone")}
     for path in folder.glob("*.png"):
         page, section, order, caption = place(path.stem)
         sections[page].setdefault(section, []).append((order, path.stem, caption))

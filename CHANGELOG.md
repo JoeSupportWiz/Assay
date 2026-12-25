@@ -19,6 +19,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - Millennium and Pinstripe have their own type, title bars and controls. Wallpaper match keeps text readable whatever the picture.
 - Large text gets a layout of its own instead of cut-off rows, and Reduce Motion stops every animation Assay adds.
 - VoiceOver reads out how something went as soon as it is known, and the page scrolls to the answer.
+- With Increase Contrast on in iOS, grey text is stronger and every card and button has an edge you can see. Smart Invert leaves your pictures and colours alone.
 - Canvas names the folder when two pictures in a project have the same file name.
 - The Bluetooth, network and Photos requests from iOS say plainly what they’re for.
 - When nobody is set up to answer in Diagnose or Alchemy, the page takes you to add a key or lets you try Demo replies. **Appearance** has your name, so you can change it or take it out.

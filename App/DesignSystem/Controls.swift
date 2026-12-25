@@ -227,7 +227,7 @@ struct SearchField: View {
         }
         .padding(.horizontal, 15).frame(minHeight: 48)
         .background { t.pill.fill(t.card) }
-        .overlay { t.pill.stroke(focused ? t.ink.opacity(0.5) : t.cardBorder, lineWidth: 1).allowsHitTesting(false) }
+        .overlay { t.pill.stroke(focused ? t.focusEdge : t.cardBorder, lineWidth: 1).allowsHitTesting(false) }
         .contentShape(Rectangle()).onTapGesture { focused = true }
     }
 }

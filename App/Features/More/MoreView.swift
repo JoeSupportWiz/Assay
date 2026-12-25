@@ -120,8 +120,9 @@ struct ThemeChoice: View {
         Button(action: action) {
             VStack(spacing: 9) {
                 preview
+                    .accessibilityIgnoresInvertColors()
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(t.ink.opacity(0.16), lineWidth: 1) }
+                    .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(t.edge(0.16), lineWidth: 1) }
                     .padding(4)
                     .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(selected ? t.ink : .clear, lineWidth: 2) }
                 HStack(spacing: 4) {

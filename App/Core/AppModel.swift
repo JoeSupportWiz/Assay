@@ -79,7 +79,10 @@ final class AppModel {
         }
     }
 
-    func theme(for scheme: ColorScheme) -> Theme { themeID.theme(in: scheme, palette: wallpaperPalette) }
+    func theme(for scheme: ColorScheme, contrast: ColorSchemeContrast) -> Theme {
+        let theme = themeID.theme(in: scheme, palette: wallpaperPalette)
+        return contrast == .increased ? theme.clearer : theme
+    }
 
     @MainActor func refresh() async {
         let g = engineGeneration, snap = await engine.snapshot()
