@@ -48,9 +48,9 @@ private struct PreviewScroll: ViewModifier {
     func body(content: Content) -> some View {
         content.id("whole page").task {
             guard let part = AssayPreviewArguments.value("-scroll").flatMap(Double.init) else { return }
-            // Twice, because a page may still be growing the first time.
-            for _ in 0..<2 {
-                try? await Task.sleep(for: .seconds(1))
+            // Three times, because a page may still be growing: measuring the sample alone takes two seconds.
+            for pause in [1, 1, 2] {
+                try? await Task.sleep(for: .seconds(pause))
                 withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("whole page", anchor: UnitPoint(x: 0.5, y: part)) }
             }
         }

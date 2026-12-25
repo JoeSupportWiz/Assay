@@ -64,6 +64,7 @@ check mac-helper-package   python3 scripts/package-mac-helper.py --check
 check minis                python3 -m unittest discover -s integrations/minis/tests
 check capture-check        python3 -m unittest discover -s tests/capture-check
 check brand                python3 scripts/check-fold-assets.py
+check links                python3 scripts/check-links.py
 
 [[ "$WANTED" == *" --list "* ]] && exit 0
 if [ "$RAN" = 0 ]; then echo "No check has that name. scripts/check.sh --list shows them all."; exit 1; fi

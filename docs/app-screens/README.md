@@ -1,78 +1,23 @@
-# App screenshots
+# Every screen
 
-Rendered by CI in the iOS Simulator (demo engine, 9:41 status bar).
+Taken by CI in the iOS Simulator, so the clock says 9:41. Unless a page says otherwise, the values come from the sample device. [Take them yourself](../TESTING.md#photograph-the-app).
 
-<table><tr><td align="center"><img src="00-onboarding-dark.png" width="200"><br><sub>00-onboarding-dark</sub></td>
-<td align="center"><img src="00-onboarding-light.png" width="200"><br><sub>00-onboarding-light</sub></td>
-<td align="center"><img src="01-home-dark.png" width="200"><br><sub>01-home-dark</sub></td>
-<td align="center"><img src="01-home-light.png" width="200"><br><sub>01-home-light</sub></td></tr><tr>
-<td align="center"><img src="01-home-millennium.png" width="200"><br><sub>01-home-millennium</sub></td>
-<td align="center"><img src="01-home-pinstripe.png" width="200"><br><sub>01-home-pinstripe</sub></td>
-<td align="center"><img src="01-home-wallpaper.png" width="200"><br><sub>01-home-wallpaper</sub></td>
-<td align="center"><img src="02-lab-dark.png" width="200"><br><sub>02-lab-dark</sub></td></tr><tr>
-<td align="center"><img src="02-lab-light.png" width="200"><br><sub>02-lab-light</sub></td>
-<td align="center"><img src="03-diagnose-dark.png" width="200"><br><sub>03-diagnose-dark</sub></td>
-<td align="center"><img src="03-diagnose-light.png" width="200"><br><sub>03-diagnose-light</sub></td>
-<td align="center"><img src="04-symptom-dark.png" width="200"><br><sub>04-symptom-dark</sub></td></tr><tr>
-<td align="center"><img src="04-symptom-light.png" width="200"><br><sub>04-symptom-light</sub></td>
-<td align="center"><img src="05-fix-review-dark.png" width="200"><br><sub>05-fix-review-dark</sub></td>
-<td align="center"><img src="05-fix-review-light.png" width="200"><br><sub>05-fix-review-light</sub></td>
-<td align="center"><img src="06-history-dark.png" width="200"><br><sub>06-history-dark</sub></td></tr><tr>
-<td align="center"><img src="06-history-light.png" width="200"><br><sub>06-history-light</sub></td>
-<td align="center"><img src="07-studio-dark.png" width="200"><br><sub>07-studio-dark</sub></td>
-<td align="center"><img src="07-studio-light.png" width="200"><br><sub>07-studio-light</sub></td>
-<td align="center"><img src="08-more-dark.png" width="200"><br><sub>08-more-dark</sub></td></tr><tr>
-<td align="center"><img src="08-more-light.png" width="200"><br><sub>08-more-light</sub></td>
-<td align="center"><img src="09-gild-dark.png" width="200"><br><sub>09-gild-dark</sub></td>
-<td align="center"><img src="09-gild-light.png" width="200"><br><sub>09-gild-light</sub></td>
-<td align="center"><img src="09-gild-millennium.png" width="200"><br><sub>09-gild-millennium</sub></td></tr><tr>
-<td align="center"><img src="09-gild-pinstripe.png" width="200"><br><sub>09-gild-pinstripe</sub></td>
-<td align="center"><img src="09-gild-wallpaper.png" width="200"><br><sub>09-gild-wallpaper</sub></td>
-<td align="center"><img src="10-tweak-dark.png" width="200"><br><sub>10-tweak-dark</sub></td>
-<td align="center"><img src="10-tweak-light.png" width="200"><br><sub>10-tweak-light</sub></td></tr><tr>
-<td align="center"><img src="11-staged-dark.png" width="200"><br><sub>11-staged-dark</sub></td>
-<td align="center"><img src="11-staged-light.png" width="200"><br><sub>11-staged-light</sub></td>
-<td align="center"><img src="12-bluetooth-dark.png" width="200"><br><sub>12-bluetooth-dark</sub></td>
-<td align="center"><img src="12-bluetooth-light.png" width="200"><br><sub>12-bluetooth-light</sub></td></tr><tr>
-<td align="center"><img src="13-network-dark.png" width="200"><br><sub>13-network-dark</sub></td>
-<td align="center"><img src="13-network-light.png" width="200"><br><sub>13-network-light</sub></td>
-<td align="center"><img src="14-signet-dark.png" width="200"><br><sub>14-signet-dark</sub></td>
-<td align="center"><img src="14-signet-light.png" width="200"><br><sub>14-signet-light</sub></td></tr><tr>
-<td align="center"><img src="15-alchemy-dark.png" width="200"><br><sub>15-alchemy-dark</sub></td>
-<td align="center"><img src="15-alchemy-light.png" width="200"><br><sub>15-alchemy-light</sub></td>
-<td align="center"><img src="16-minis-dark.png" width="200"><br><sub>16-minis-dark</sub></td>
-<td align="center"><img src="16-minis-light.png" width="200"><br><sub>16-minis-light</sub></td></tr><tr>
-<td align="center"><img src="17-minis-review-dark.png" width="200"><br><sub>17-minis-review-dark</sub></td>
-<td align="center"><img src="17-minis-review-light.png" width="200"><br><sub>17-minis-review-light</sub></td>
-<td align="center"><img src="18-clock-evidence-dark.png" width="200"><br><sub>18-clock-evidence-dark</sub></td>
-<td align="center"><img src="18-clock-evidence-light.png" width="200"><br><sub>18-clock-evidence-light</sub></td></tr><tr>
-<td align="center"><img src="19-file-vault-dark.png" width="200"><br><sub>19-file-vault-dark</sub></td>
-<td align="center"><img src="19-file-vault-light.png" width="200"><br><sub>19-file-vault-light</sub></td>
-<td align="center"><img src="20-scenes-library-dark.png" width="200"><br><sub>20-scenes-library-dark</sub></td>
-<td align="center"><img src="20-scenes-library-light.png" width="200"><br><sub>20-scenes-library-light</sub></td></tr><tr>
-<td align="center"><img src="21-signer-preflight-dark.png" width="200"><br><sub>21-signer-preflight-dark</sub></td>
-<td align="center"><img src="21-signer-preflight-light.png" width="200"><br><sub>21-signer-preflight-light</sub></td>
-<td align="center"><img src="22-apple-team-dark.png" width="200"><br><sub>22-apple-team-dark</sub></td>
-<td align="center"><img src="22-apple-team-light.png" width="200"><br><sub>22-apple-team-light</sub></td></tr><tr>
-<td align="center"><img src="23-canvas-dark.png" width="200"><br><sub>23-canvas-dark</sub></td>
-<td align="center"><img src="23-canvas-light.png" width="200"><br><sub>23-canvas-light</sub></td>
-<td align="center"><img src="24-cards-dark.png" width="200"><br><sub>24-cards-dark</sub></td>
-<td align="center"><img src="24-cards-light.png" width="200"><br><sub>24-cards-light</sub></td></tr><tr>
-<td align="center"><img src="25-preset-files-dark.png" width="200"><br><sub>25-preset-files-dark</sub></td>
-<td align="center"><img src="25-preset-files-light.png" width="200"><br><sub>25-preset-files-light</sub></td>
-<td align="center"><img src="26-privacy-lock-dark.png" width="200"><br><sub>26-privacy-lock-dark</sub></td>
-<td align="center"><img src="26-privacy-lock-light.png" width="200"><br><sub>26-privacy-lock-light</sub></td></tr><tr>
-<td align="center"><img src="27-supporter-dark.png" width="200"><br><sub>27-supporter-dark</sub></td>
-<td align="center"><img src="27-supporter-light.png" width="200"><br><sub>27-supporter-light</sub></td>
-<td align="center"><img src="28-build-library-dark.png" width="200"><br><sub>28-build-library-dark</sub></td>
-<td align="center"><img src="28-build-library-light.png" width="200"><br><sub>28-build-library-light</sub></td></tr><tr>
-<td align="center"><img src="29-layout-dark.png" width="200"><br><sub>29-layout-dark</sub></td>
-<td align="center"><img src="29-layout-light.png" width="200"><br><sub>29-layout-light</sub></td>
-<td align="center"><img src="30-scene-transfer-dark.png" width="200"><br><sub>30-scene-transfer-dark</sub></td>
-<td align="center"><img src="30-scene-transfer-light.png" width="200"><br><sub>30-scene-transfer-light</sub></td></tr><tr>
-<td align="center"><img src="31-crash-review-dark.png" width="200"><br><sub>31-crash-review-dark</sub></td>
-<td align="center"><img src="31-crash-review-light.png" width="200"><br><sub>31-crash-review-light</sub></td>
-<td align="center"><img src="32-studio-accessibility.png" width="200"><br><sub>32-studio-accessibility</sub></td>
-<td align="center"><img src="33-onboarding-accessibility.png" width="200"><br><sub>33-onboarding-accessibility</sub></td></tr><tr>
-<td align="center"><img src="34-bench-dark.png" width="200"><br><sub>34-bench-dark</sub></td>
-<td align="center"><img src="34-bench-light.png" width="200"><br><sub>34-bench-light</sub></td></tr></table>
+**Pages** · [In use](in-use.md) · [Themes and sizes](themes-and-sizes.md)
+
+<table>
+<tr><td align="center" valign="top"><img src="00-onboarding-light.png" width="200" alt="First run"><br><sub>First run</sub></td><td align="center" valign="top"><img src="00-onboarding-dark.png" width="200" alt="First run, dark"><br><sub>First run, dark</sub></td><td align="center" valign="top"><img src="01-home-light.png" width="200" alt="Home"><br><sub>Home</sub></td><td align="center" valign="top"><img src="01-home-dark.png" width="200" alt="Home, dark"><br><sub>Home, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="20-scenes-library-light.png" width="200" alt="Scenes"><br><sub>Scenes</sub></td><td align="center" valign="top"><img src="20-scenes-library-dark.png" width="200" alt="Scenes, dark"><br><sub>Scenes, dark</sub></td><td align="center" valign="top"><img src="07-studio-light.png" width="200" alt="Studio"><br><sub>Studio</sub></td><td align="center" valign="top"><img src="07-studio-dark.png" width="200" alt="Studio, dark"><br><sub>Studio, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="09-gild-light.png" width="200" alt="Gild"><br><sub>Gild</sub></td><td align="center" valign="top"><img src="09-gild-dark.png" width="200" alt="Gild, dark"><br><sub>Gild, dark</sub></td><td align="center" valign="top"><img src="10-tweak-light.png" width="200" alt="One setting"><br><sub>One setting</sub></td><td align="center" valign="top"><img src="10-tweak-dark.png" width="200" alt="One setting, dark"><br><sub>One setting, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="11-staged-light.png" width="200" alt="Staged changes"><br><sub>Staged changes</sub></td><td align="center" valign="top"><img src="11-staged-dark.png" width="200" alt="Staged changes, dark"><br><sub>Staged changes, dark</sub></td><td align="center" valign="top"><img src="25-preset-files-light.png" width="200" alt="Preset files"><br><sub>Preset files</sub></td><td align="center" valign="top"><img src="25-preset-files-dark.png" width="200" alt="Preset files, dark"><br><sub>Preset files, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="23-canvas-light.png" width="200" alt="Canvas"><br><sub>Canvas</sub></td><td align="center" valign="top"><img src="23-canvas-dark.png" width="200" alt="Canvas, dark"><br><sub>Canvas, dark</sub></td><td align="center" valign="top"><img src="24-cards-light.png" width="200" alt="Cards"><br><sub>Cards</sub></td><td align="center" valign="top"><img src="24-cards-dark.png" width="200" alt="Cards, dark"><br><sub>Cards, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="15-alchemy-light.png" width="200" alt="Alchemy"><br><sub>Alchemy</sub></td><td align="center" valign="top"><img src="15-alchemy-dark.png" width="200" alt="Alchemy, dark"><br><sub>Alchemy, dark</sub></td><td align="center" valign="top"><img src="14-signet-light.png" width="200" alt="Signet"><br><sub>Signet</sub></td><td align="center" valign="top"><img src="14-signet-dark.png" width="200" alt="Signet, dark"><br><sub>Signet, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="21-signer-preflight-light.png" width="200" alt="Signer preflight"><br><sub>Signer preflight</sub></td><td align="center" valign="top"><img src="21-signer-preflight-dark.png" width="200" alt="Signer preflight, dark"><br><sub>Signer preflight, dark</sub></td><td align="center" valign="top"><img src="22-apple-team-light.png" width="200" alt="Developer team"><br><sub>Developer team</sub></td><td align="center" valign="top"><img src="22-apple-team-dark.png" width="200" alt="Developer team, dark"><br><sub>Developer team, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="28-build-library-light.png" width="200" alt="Assay builds"><br><sub>Assay builds</sub></td><td align="center" valign="top"><img src="28-build-library-dark.png" width="200" alt="Assay builds, dark"><br><sub>Assay builds, dark</sub></td><td align="center" valign="top"><img src="02-lab-light.png" width="200" alt="Lab"><br><sub>Lab</sub></td><td align="center" valign="top"><img src="02-lab-dark.png" width="200" alt="Lab, dark"><br><sub>Lab, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="03-diagnose-light.png" width="200" alt="Diagnose"><br><sub>Diagnose</sub></td><td align="center" valign="top"><img src="03-diagnose-dark.png" width="200" alt="Diagnose, dark"><br><sub>Diagnose, dark</sub></td><td align="center" valign="top"><img src="04-symptom-light.png" width="200" alt="One problem"><br><sub>One problem</sub></td><td align="center" valign="top"><img src="04-symptom-dark.png" width="200" alt="One problem, dark"><br><sub>One problem, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="05-fix-review-light.png" width="200" alt="Review a fix"><br><sub>Review a fix</sub></td><td align="center" valign="top"><img src="05-fix-review-dark.png" width="200" alt="Review a fix, dark"><br><sub>Review a fix, dark</sub></td><td align="center" valign="top"><img src="06-history-light.png" width="200" alt="Undo history"><br><sub>Undo history</sub></td><td align="center" valign="top"><img src="06-history-dark.png" width="200" alt="Undo history, dark"><br><sub>Undo history, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="18-clock-evidence-light.png" width="200" alt="Clock & Lock Screen"><br><sub>Clock & Lock Screen</sub></td><td align="center" valign="top"><img src="18-clock-evidence-dark.png" width="200" alt="Clock & Lock Screen, dark"><br><sub>Clock & Lock Screen, dark</sub></td><td align="center" valign="top"><img src="12-bluetooth-light.png" width="200" alt="Bluetooth"><br><sub>Bluetooth</sub></td><td align="center" valign="top"><img src="12-bluetooth-dark.png" width="200" alt="Bluetooth, dark"><br><sub>Bluetooth, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="13-network-light.png" width="200" alt="Local network"><br><sub>Local network</sub></td><td align="center" valign="top"><img src="13-network-dark.png" width="200" alt="Local network, dark"><br><sub>Local network, dark</sub></td><td align="center" valign="top"><img src="16-minis-light.png" width="200" alt="Minis report"><br><sub>Minis report</sub></td><td align="center" valign="top"><img src="16-minis-dark.png" width="200" alt="Minis report, dark"><br><sub>Minis report, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="17-minis-review-light.png" width="200" alt="Reading the report"><br><sub>Reading the report</sub></td><td align="center" valign="top"><img src="17-minis-review-dark.png" width="200" alt="Reading the report, dark"><br><sub>Reading the report, dark</sub></td><td align="center" valign="top"><img src="19-file-vault-light.png" width="200" alt="File Vault"><br><sub>File Vault</sub></td><td align="center" valign="top"><img src="19-file-vault-dark.png" width="200" alt="File Vault, dark"><br><sub>File Vault, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="08-more-light.png" width="200" alt="More"><br><sub>More</sub></td><td align="center" valign="top"><img src="08-more-dark.png" width="200" alt="More, dark"><br><sub>More, dark</sub></td><td align="center" valign="top"><img src="26-privacy-lock-light.png" width="200" alt="Privacy lock"><br><sub>Privacy lock</sub></td><td align="center" valign="top"><img src="26-privacy-lock-dark.png" width="200" alt="Privacy lock, dark"><br><sub>Privacy lock, dark</sub></td></tr>
+<tr><td align="center" valign="top"><img src="27-supporter-light.png" width="200" alt="Support Assay"><br><sub>Support Assay</sub></td><td align="center" valign="top"><img src="27-supporter-dark.png" width="200" alt="Support Assay, dark"><br><sub>Support Assay, dark</sub></td></tr>
+</table>

@@ -6,7 +6,7 @@ What has been tried, what each result proves, and how to repeat it.
 
 | What | So far |
 | --- | --- |
-| The rules behind the tools | 26 checks on made-up files, on every pull request and every push to `main` |
+| The rules behind the tools | 27 checks on made-up files, on every pull request and every push to `main` |
 | The interface | Photographed in the iOS Simulator in light and dark, in all five themes, with the largest text, on the smallest and the largest iPhone, and on iOS 17, 18 and 26 |
 | A signed build on a real iPhone | Not yet |
 | Apple’s developer API, AI providers, a USB backup, Bluetooth and a real network | Not yet. The checks use throwaway keys, sample devices and made-up answers |
@@ -30,7 +30,7 @@ scripts/check.sh scenes file-vault  # only these
 scripts/check.sh --list             # their names
 ```
 
-They need no simulator, network or iPhone, and touch nothing outside a temporary folder. Most are named after their folder in `tests`. `mac-helper`, `mac-helper-package`, `minis` and `brand` look at other parts of the repository.
+They need no simulator, network or iPhone, and touch nothing outside a temporary folder. Most are named after their folder in `tests`. `mac-helper`, `mac-helper-package`, `minis`, `brand` and `links` look at other parts of the repository.
 
 ## Photograph the app
 
