@@ -39,7 +39,7 @@ import SwiftUI
             }
         }
         .animation(Motion.settle, value: scenes.map(\.id))
-        .onAppear { library.attach(to: model); preview() }
+        .onAppear { withoutAnimation { library.attach(to: model); preview() } }
         .previewPage("scene-review") { if let scene = scenes.last { SceneReviewView(sceneID: scene.id) } }
         .previewPage("palette-lab") { ScenePaletteLabView(current: live.palette) { _ in } }
         .sheet(item: $draft) { SceneEditorView(initial: $0, creating: true).environment(\.theme, t) }

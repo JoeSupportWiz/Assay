@@ -24,6 +24,13 @@ extension AnyTransition {
     static var makesWay: AnyTransition { .asymmetric(insertion: .opacity, removal: .opacity.animation(Motion.leave)) }
 }
 
+/// For what a page reads as it opens: it’s there at once, and only what changes later settles in.
+@MainActor func withoutAnimation(_ change: () -> Void) {
+    var plain = Transaction()
+    plain.disablesAnimations = true
+    withTransaction(plain, change)
+}
+
 @MainActor enum Voice {
     /// Has VoiceOver say how something went. It doesn't give way to whatever takes the focus next, which is often a sheet closing.
     static func say(_ words: String) {

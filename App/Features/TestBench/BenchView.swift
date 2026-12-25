@@ -30,9 +30,11 @@ import SwiftUI
         // Another engine has runs of its own, and this was about the last one's.
         .onChange(of: model.engineGeneration) { if enabled { note = nil } }
         .onAppear {
-            do { archive = try .load(.standard); enabled = true }
-            catch { enabled = false; note = (.problem, "Saved checks could not be read", "Existing records have not been overwritten.") }
-            preview()
+            withoutAnimation {
+                do { archive = try .load(.standard); enabled = true }
+                catch { enabled = false; note = (.problem, "Saved checks could not be read", "Existing records have not been overwritten.") }
+                preview()
+            }
         }
     }
 

@@ -10,7 +10,9 @@ final class AIChatModel {
 
     var messages: [AIMessage] = []
     var input = ""
-    var sending = false
+    /// The provider the last question went to, until it answers. The choice in AI settings can change meanwhile.
+    var waitingFor: AIProviderKind?
+    var sending: Bool { waitingFor != nil }
     var errorText: String?
     var includeContext = false
     /// Set when the first-message confirmation sheet must be shown.
@@ -29,7 +31,7 @@ final class AIChatModel {
         errorText = nil
         pending = nil
         pendingUser = nil
-        sending = false
+        waitingFor = nil
     }
 
     func cancelPending() {
@@ -118,7 +120,7 @@ final class AIChatModel {
             messages.append(u)
             input = ""
         }
-        sending = true
+        waitingFor = p.provider
         task?.cancel()
         task = Task { [weak self] in
             do {
@@ -129,11 +131,11 @@ final class AIChatModel {
                 guard let self, !Task.isCancelled else { return }
                 self.messages.append(AIMessage(role: .assistant, content: reply.text))
                 self.lastReply = reply
-                self.sending = false
+                self.waitingFor = nil
             } catch {
                 guard let self, !Task.isCancelled else { return }
                 if !(error is CancellationError) { self.errorText = (error as? AIError)?.errorDescription ?? "The request failed." }
-                self.sending = false
+                self.waitingFor = nil
             }
         }
     }

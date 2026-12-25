@@ -108,7 +108,7 @@ struct AlchemyRootView: View {
                 }
                 .id(message.id)
             }
-            if chat.sending { AwaitedReply(provider: ai.defaultProvider.displayName).transition(.makesWay) }
+            if let kind = chat.waitingFor { AwaitedReply(provider: kind.displayName).transition(.makesWay) }
             if chat.canRetry, let error = chat.errorText {
                 Slab {
                     VStack(alignment: .leading, spacing: 12) {
@@ -197,9 +197,9 @@ struct AlchemyRootView: View {
         if AssayPreviewArguments.state("alchemy-late") {
             // As with a provider that takes its time, so that the answer's arrival can be filmed.
             try? await Task.sleep(for: .seconds(4))
-            chat.messages.append(AIMessage(role: .user, content: AIPrompts.starters[0], isDemo: true)); chat.sending = true
+            chat.messages.append(AIMessage(role: .user, content: AIPrompts.starters[0], isDemo: true)); chat.waitingFor = ai.defaultProvider
             try? await Task.sleep(for: .seconds(3))
-            chat.messages.append(AIMessage(role: .assistant, content: AIDemo.reply(to: AIPrompts.starters[0]), isDemo: true)); chat.sending = false
+            chat.messages.append(AIMessage(role: .assistant, content: AIDemo.reply(to: AIPrompts.starters[0]), isDemo: true)); chat.waitingFor = nil
         }
         if AssayPreviewArguments.state("alchemy-ask") { chat.useStarter(AIPrompts.starters[0], snapshot: snapshot) }
         if AssayPreviewArguments.state("alchemy-setup") { chat.includeContext = true; settingUp = true }
