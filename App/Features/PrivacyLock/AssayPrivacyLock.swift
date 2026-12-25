@@ -103,13 +103,15 @@ struct AssayPrivacyGate<Content: View>: View {
                 shut = false; opened = true; curtain.open()
             }
         }
-        .onAppear { lock.close = { if opened { close(Cover(locked: true, active: false)); curtain.draw() } } }
+        .onAppear { lock.close = { if opened { close(Cover(locked: true, active: false)) } } }
         .task(id: phase) {
             // The prompt that unlocks Assay makes it inactive too. By then the cover is up, and it stays.
             away = phase == .background || phase == .inactive && shut
             // The prompts that turn the lock on and off come from this page. It can stay behind them.
             guard phase == .inactive, !away, lock.enabled else { return }
-            repeat { try? await Task.sleep(for: .milliseconds(400)) } while lock.busy && !Task.isCancelled
+            // CI only: `lock-late` leaves Assay before the cover is up, as the side button does.
+            let wait = Duration.milliseconds(AssayPreviewArguments.state("lock-late") ? 60_000 : 400)
+            repeat { try? await Task.sleep(for: wait) } while lock.busy && !Task.isCancelled
             if !Task.isCancelled { away = true }
         }
         #if DEBUG
@@ -134,15 +136,15 @@ struct AssayPrivacyGate<Content: View>: View {
             // One above the keyboard, which iOS keeps at ten million.
             window.windowLevel = UIWindow.Level(rawValue: 10_000_001)
             window.overrideUserInterfaceStyle = UIUserInterfaceStyle(look)
-            window.rootViewController = UIHostingController(rootView: AnyView(cover))
+            let host = UIHostingController(rootView: AnyView(cover))
+            // Paper from the first moment, before anything is drawn on it.
+            host.view.backgroundColor = UIColor(named: "LaunchBackground")
+            window.rootViewController = host
             window.isHidden = false
             self.window = window
         }
         if locked, !self.locked { lock() }
     }
-
-    /// Draws the cover now, instead of when iOS next gets round to it.
-    func draw() { window?.layoutIfNeeded(); CATransaction.flush() }
 
     /// Only a lock takes the keyboard away. After a glance at Control Centre, or while Face ID fills in a key, the field keeps it.
     private func lock() {
@@ -169,6 +171,7 @@ struct AssayPrivacyGate<Content: View>: View {
 }
 
 /// Stands in for the whole app. It says "locked" only when it is, and never shows a name or a finding.
+/// Until then it is the same page without the words. iOS may take its picture for the app switcher of either, and nothing jumps when Assay comes back.
 struct PrivacyCover: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
@@ -183,7 +186,9 @@ struct PrivacyCover: View {
     var body: some View {
         let t = model.theme(for: scheme, contrast: contrast)
         ZStack {
-            if locked { closed } else { FoldMark().fill(t.ink).frame(width: 52, height: 75).accessibilityLabel("Assay") }
+            // At the largest sizes the page is all words.
+            if !locked, typeSize.isAccessibilitySize { FoldMark().fill(t.ink).frame(width: 52, height: 75).accessibilityHidden(true) }
+            page
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { ThemedBackground() }
@@ -193,7 +198,7 @@ struct PrivacyCover: View {
     }
 
     /// The words scroll once they are taller than the phone. The button never leaves the screen.
-    private var closed: some View {
+    private var page: some View {
         GeometryReader { space in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -202,7 +207,7 @@ struct PrivacyCover: View {
                         CoverPhone().frame(maxWidth: .infinity)
                         Spacer(minLength: 24)
                     }
-                    PageHeading("Assay is locked.", second: "Only you can open it.")
+                    PageHeading("Assay is locked.", second: "Only you can open it.").opacity(locked ? 1 : 0).accessibilityHidden(!locked)
                     if !note.isEmpty { Slab { Notice(.info, "Still locked", detail: note).outcome() }.padding(.top, 16) }
                 }
                 .padding(.horizontal, Metrics.margin).padding(.bottom, 12)

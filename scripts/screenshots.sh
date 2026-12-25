@@ -6,12 +6,12 @@
 #   states  what screens look like once something has happened, and the lower half of long pages
 #   themes  the other themes, large text and Increase Contrast
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
-# "starts" photographs nothing worth keeping. It opens every tab on eight iPhones that have only just started, when iOS is at its busiest, to see that Assay always gets going.
+# "starts" photographs nothing worth keeping. It opens every tab on up to eight iPhones that have only just started, when iOS is at its busiest, to see that Assay always gets going.
 # "iphone" is the app as a real iPhone shows it: no samples, and nothing saved yet.
 # "asks" is what Assay asks before it throws something away, and the file picker it opens.
-# "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
+# "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked. It films the lock too, and saves the picture iOS keeps of Assay for the app switcher.
 # "openings" photographs nothing either. It times how long Assay stops answering as each tab and page opens, the first time and four times more, and notes what the slower ones were doing.
-# "moves" films Assay as it welcomes someone, changes tabs, opens and closes pages, runs a check and a fix, finds things, locks, and changes its look, to be watched one frame at a time.
+# "moves" films Assay as it welcomes someone, changes tabs, opens and closes pages, runs a check and a fix, finds things, and changes its look, to be watched one frame at a time.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
 # A page that never comes, or an app that quits, is named at the end and fails the run. The picture is kept, and the log says what the app and iOS were doing.
 set -euo pipefail
@@ -137,15 +137,27 @@ opens() { # name, appearance, args...
 }
 
 if [[ "$SET" == starts ]]; then
+  # The whole run gets an hour. After forty-five minutes a slow Mac begins no other iPhone.
   for round in 1 2 3 4 5 6 7 8; do
+    [ "$SECONDS" -lt 2700 ] || break
+    phones=$round
     start usual
     for theme in light millennium; do
       for tab in home scenes studio lab more; do shot "start-$round-$tab-$theme" light -uiDemo -tab "$tab" -theme "$theme"; done
     done
     if [ -n "$EMPTY" ]; then echo "::error::These starts never showed a page:$EMPTY"; exit 1; fi
   done
-  echo "Every start showed a page"; exit 0
+  echo "Every start showed a page. Fresh iPhones: $phones, starts: $((phones * 10))"; exit 0
 fi
+
+film() { # name, seconds, args...
+  local name="$1" long="$2" camera; shift 2
+  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+  xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/$name.mp4" >/dev/null 2>&1 & camera=$!
+  sleep 4; xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null; sleep "$long"
+  kill -INT "$camera" || true; for wait in $(seq 20); do kill -0 "$camera" 2>/dev/null || break; sleep 1; done
+  if [ -s "$OUT/$name.mp4" ]; then echo "  ✓ $name"; else EMPTY="$EMPTY $name"; echo "  ✗ $name wasn't filmed"; fi
+}
 
 leaves() { # name, args...: goes to Settings and comes back, five times. Assay has to be locked each time, however slow the Mac is, until the script opens it.
   local name="$1" key; shift
@@ -173,6 +185,15 @@ alike() { # one, other, what it means if they differ. From iOS 26 there is glass
   if check page "$OUT/$1.png" "$OUT/$2.png" "$leeway"; then echo "  ✓ $1 and $2 are the same"; else echo "  ✗ $1 and $2 differ: $3"; LOST="$LOST $2"; fi
 }
 
+kept() { # name: what iOS has photographed for the app switcher since Assay was left
+  local n=0 file
+  while IFS= read -r file; do
+    n=$((n + 1))
+    sips -s format png "$file" --out "$OUT/$1-$n.png" >/dev/null 2>&1 || { echo "  This Mac can't read ${file##*/}, so it is kept as it is"; cp "$file" "$OUT/$1-$n.${file##*.}"; }
+  done < <(find "$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)/Library/SplashBoard" -type f -newer "$OUT/.left" ! -path '*downscaled*' 2>/dev/null)
+  echo "  $1: $n kept for the app switcher"
+}
+
 if [[ "$SET" == returns ]]; then
   LOST=""
   start usual
@@ -187,6 +208,15 @@ if [[ "$SET" == returns ]]; then
   WAIT=8  shot "picker"      light -uiDemo -route crash-review -state crash-picker
   WAIT=16 shot "picker-lock" light -uiDemo -route crash-review -state crash-picker,lock-round
   alike "picker" "picker-lock"           "with the privacy lock on, a file can't be chosen"
+  # Filmed twice: once with the cover up before Assay goes, and once without, as after a press of the side button. On the way back iOS first shows the picture it kept.
+  key="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)/tmp/unlock"
+  for late in "" ,lock-late; do
+    name="return${late:+-late}"
+    (sleep 20; touch "$OUT/.left"; xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 5; kept "$name-kept"
+      xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null; sleep 4; touch "$key") & leaving=$!
+    film "$name" 42 -uiDemo -theme auto -state "lock-round$late"; wait "$leaving" || true
+  done
+  rm -f "$OUT/.left"
   if [ -n "$LOST$EMPTY" ]; then echo "::error::Something was lost or showed through:$LOST$EMPTY"; exit 1; fi
   echo "Everything was still there"; exit 0
 fi
@@ -225,15 +255,6 @@ if [[ "$SET" == openings ]]; then
   exit 0
 fi
 
-film() { # name, seconds, args...
-  local name="$1" long="$2" camera; shift 2
-  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
-  xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/$name.mp4" >/dev/null 2>&1 & camera=$!
-  sleep 4; xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null; sleep "$long"
-  kill -INT "$camera" || true; for wait in $(seq 20); do kill -0 "$camera" 2>/dev/null || break; sleep 1; done
-  if [ -s "$OUT/$name.mp4" ]; then echo "  ✓ $name"; else EMPTY="$EMPTY $name"; echo "  ✗ $name wasn't filmed"; fi
-}
-
 if [[ "$SET" == moves ]]; then
   start usual; xcrun simctl ui "$UDID" appearance light
   opens "start-first" light -uiDemo -theme auto
@@ -247,9 +268,6 @@ if [[ "$SET" == moves ]]; then
   film "move-tools"  50 -uiDemo -theme auto -state scenes-saved,scene-late,network-late,vault-saved,alchemy-late,preflight-read \
     -moves "network wait wait back file-vault wait back scenes wait wait alchemy wait wait wait wait signer-preflight wait"
   film "move-tests"  14 -uiDemo -route network -state network-speaker -theme auto
-  key="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)/tmp/unlock"
-  (sleep 16; xcrun simctl launch "$UDID" com.apple.Preferences; sleep 3; xcrun simctl launch "$UDID" "$BUNDLE"; sleep 3; touch "$key") >/dev/null 2>&1 &
-  film "move-lock"   24 -uiDemo -theme auto -state lock-round
   film "move-scenes" 20 -uiDemo -theme auto -moves "scenes layout-planner back scene-transfer back"
   if [ -n "$EMPTY" ]; then echo "::error::Not filmed:$EMPTY"; exit 1; fi
   exit 0
