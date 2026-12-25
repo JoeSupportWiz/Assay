@@ -13,12 +13,12 @@
 # "openings" photographs nothing either. It times how long Assay stops answering as each tab and page opens, the first time and once more, and notes what it was doing.
 # "moves" films Assay as it welcomes someone, changes tabs, opens and closes pages, runs a check and a fix, finds things, locks, and changes its look, to be watched one frame at a time.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
-# A page that comes out empty is named at the end and fails the run. Its picture is kept, and the log says what the app and iOS were doing.
+# A page that never comes, or an app that quits, is named at the end and fails the run. The picture is kept, and the log says what the app and iOS were doing.
 set -euo pipefail
 APP="$1"; OUT="$2"; SET="${ASSAY_CAPTURE_SET:-all}"
 BUNDLE=com.joesupportwiz.assay
 HERE=$(cd "$(dirname "$0")" && pwd)
-EMPTY=""; SINCE=""
+EMPTY=""; SINCE=""; LOOK=light
 mkdir -p "$OUT"
 
 RUNTIME=$(xcrun simctl list runtimes -j | python3 -c '
@@ -30,6 +30,7 @@ UDID=""
 finish() {
   [ -n "$UDID" ] || return 0
   xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true; xcrun simctl delete "$UDID" >/dev/null 2>&1 || true; UDID=""
+  rm -f "$OUT"/.home-*.png
 }
 trap finish EXIT
 start() { # usual, smallest or largest: a fresh iPhone of that kind with the app on it
@@ -53,10 +54,27 @@ print(found[-1] if sys.argv[1] == "usual" else found[0])' "$1")
     xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b; sleep 5
     [ "$attempt" = 4 ] && { echo "install failed 4 times"; exit 1; }
   done
+  homescreens
 }
 
 snap() { xcrun simctl io "$UDID" screenshot "$1" >/dev/null; }
 check() { python3 "$HERE/capture_check.py" "$@"; }
+
+# The Home Screen in both looks, once it has come to rest. On a busy Mac it can still be there long after Assay was opened, and then it isn't a page.
+homescreens() {
+  local look now="$OUT/.home-now.png"
+  for look in light dark; do
+    xcrun simctl ui "$UDID" appearance "$look"; sleep 3; snap "$OUT/.home-$look.png"
+    for wait in $(seq 20); do
+      sleep 1; snap "$now"
+      if ! check empty "$now" && check page "$now" "$OUT/.home-$look.png" 0.5; then break; fi
+      mv "$now" "$OUT/.home-$look.png"
+    done
+  done
+  rm -f "$now"
+}
+# Nothing of Assay to see: an empty page, or still the Home Screen. A page of Assay has no line in common with that, while iOS never draws its own glass twice alike.
+missing() { check empty "$1" || check page "$1" "$OUT/.home-$LOOK.png" 0.8; }
 
 # What iOS did with the app and its window since it was last asked to open it.
 story() {
@@ -76,44 +94,46 @@ stuck() {
   sample "$pid" 2 -file "$report" >/dev/null 2>&1 || sudo -n sample "$pid" 2 -file "$report" >/dev/null 2>&1 || true
   [ -s "$report" ] && sed -n '/^Call graph/,/^Total number/p' "$report" | cut -c1-220 | head -260 || echo "    No sample could be taken."
   xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null || true; sleep 5; snap "$report.png"
-  if check empty "$report.png"; then echo "    Asked for again, it is still empty."; else echo "    Asked for again, the page is there."; fi
+  if missing "$report.png"; then echo "    Asked for again, it still doesn't come."; else echo "    Asked for again, the page is there."; fi
 }
 
 shot() { # name, appearance, args...
-  local name="$1" look="$2" now="$OUT/$1.png" before="$OUT/.before.png"; shift 2
+  local name="$1" now="$OUT/$1.png" before="$OUT/.before.png" pid; LOOK="$2"; shift 2
   # The app remembers its theme between launches, so every shot names one.
   [[ " $* " == *" -theme "* ]] || set -- "$@" -theme auto
   SINCE=$(date '+%Y-%m-%d %H:%M:%S')
-  xcrun simctl ui "$UDID" appearance "$look"
+  xcrun simctl ui "$UDID" appearance "$LOOK"
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
-  xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
+  pid=$(xcrun simctl launch "$UDID" "$BUNDLE" "$@" | awk '{ print $NF }')
   # A page that is scrolled starts moving once it has settled.
   if [[ " $* " == *" -scroll "* ]]; then sleep "${WAIT:-7}"; else sleep "${WAIT:-4}"; fi
-  # A simulator that has just started can take half a minute to show an app for the first time, so an empty page gets well over a minute.
+  # A simulator that has just started can take half a minute to show an app for the first time, so a page gets well over a minute to come.
   snap "$now"
-  for wait in $(seq 20); do check empty "$now" || break; sleep 3; snap "$now"; done
+  for wait in $(seq 20); do missing "$now" || break; sleep 3; snap "$now"; done
   # Done once two pictures in a row are the same. A page with a running clock never rests, so it gets a few tries and keeps the last one.
   for attempt in 1 2 3 4 5; do
     mv "$now" "$before"; sleep 0.7; snap "$now"
     if check same "$before" "$now"; then break; fi
   done
   rm -f "$before"
-  if check empty "$now"; then EMPTY="$EMPTY $name"; echo "  ✗ $name is empty"; stuck; else echo "  ✓ $name"; fi
+  if missing "$now"; then EMPTY="$EMPTY $name"; echo "  ✗ $name never came"; stuck
+  elif ! kill -0 "$pid" 2>/dev/null; then EMPTY="$EMPTY $name"; echo "  ✗ $name: Assay quit"; stuck
+  else echo "  ✓ $name"; fi
 }
 
 opens() { # name, appearance, args...
-  local name="$1" look="$2" now="$OUT/.start.png" began=$SECONDS pid; shift 2
+  local name="$1" now="$OUT/.start.png" began=$SECONDS pid; LOOK="$2"; shift 2
   SINCE=$(date '+%Y-%m-%d %H:%M:%S')
-  xcrun simctl ui "$UDID" appearance "$look"
+  xcrun simctl ui "$UDID" appearance "$LOOK"
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   pid=$(xcrun simctl launch "$UDID" "$BUNDLE" "$@" | awk '{ print $NF }')
   sleep 1.5
   for attempt in $(seq 45); do
     snap "$now"
-    if ! check empty "$now"; then echo "  ✓ $name, $((SECONDS - began)) s, of which the app worked$(ps -o time= -p "$pid" || true)"; rm -f "$now"; return 0; fi
+    if ! missing "$now"; then echo "  ✓ $name, $((SECONDS - began)) s, of which the app worked$(ps -o time= -p "$pid" || true)"; rm -f "$now"; return 0; fi
     sleep 1
   done
-  EMPTY="$EMPTY $name"; echo "  ✗ $name is empty"; mv "$now" "$OUT/$name.png"; stuck
+  EMPTY="$EMPTY $name"; echo "  ✗ $name never came"; mv "$now" "$OUT/$name.png"; stuck
 }
 
 if [[ "$SET" == starts ]]; then
@@ -122,7 +142,7 @@ if [[ "$SET" == starts ]]; then
     for theme in light millennium; do
       for tab in home scenes studio lab more; do shot "start-$round-$tab-$theme" light -uiDemo -tab "$tab" -theme "$theme"; done
     done
-    if [ -n "$EMPTY" ]; then echo "::error::This start stayed empty:$EMPTY"; exit 1; fi
+    if [ -n "$EMPTY" ]; then echo "::error::These starts never showed a page:$EMPTY"; exit 1; fi
   done
   echo "Every start showed a page"; exit 0
 fi
@@ -131,10 +151,10 @@ leaves() { # name, args...: goes to Settings and comes back, five times. Assay h
   local name="$1" key; shift
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
-  # It opens by itself this once. What was open counts from then on, so wait for a page that is neither empty nor locked, and let it settle.
+  # It opens by itself this once. What was open counts from then on, so wait for a page that isn't the lock, and let it settle.
   for attempt in $(seq 40); do
     sleep 2; snap "$OUT/$name-before.png"
-    check empty "$OUT/$name-before.png" || check page "$OUT/locked.png" "$OUT/$name-before.png" 0 || break
+    missing "$OUT/$name-before.png" || check page "$OUT/locked.png" "$OUT/$name-before.png" 0 || break
   done
   sleep 6; snap "$OUT/$name-before.png"
   key="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)/tmp/unlock"
@@ -246,7 +266,7 @@ if [[ "$SET" == asks ]]; then
   WAIT=11 shot "ask-abandon" light -uiIPhone -route usb-backup -state usb-pending,ask -scroll 1
   WAIT=11 shot "ask-profile" light -uiDemo -route apple-team -state team-profile,ask -scroll 1
   WAIT=11 shot "ask-picker" light -uiDemo -route crash-review -state crash-picker
-  if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi
+  if [ -n "$EMPTY" ]; then echo "::error::These pages never came:$EMPTY"; exit 1; fi
   exit 0
 fi
 
@@ -289,7 +309,7 @@ if [[ "$SET" == iphone ]]; then
   # Last, because a dry run leaves a receipt.
   shot "real-dry-run"       light -uiIPhone -route fix:touch-dots -state fix-dry
   shot "real-history-after" light -uiIPhone -route history
-  if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi
+  if [ -n "$EMPTY" ]; then echo "::error::These pages never came:$EMPTY"; exit 1; fi
   exit 0
 fi
 
@@ -522,4 +542,4 @@ fi
 # Contact sheet for quick review
 python3 "$(dirname "$0")/screens_page.py" "$OUT"
 echo "Done: $(ls "$OUT"/*.png | wc -l) screenshots"
-if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi
+if [ -n "$EMPTY" ]; then echo "::error::These pages never came:$EMPTY"; exit 1; fi
