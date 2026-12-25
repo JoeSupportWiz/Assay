@@ -190,11 +190,13 @@ if [[ "$SET" == openings ]]; then
   pages="bluetooth back network back file-vault back history back bench back gild back alchemy back signet back canvas back signer-preflight back build-library back appearance back"
   tour "$tabs $tabs"; noted done; sed 's/^/  /' "$notes"
   tour "$pages $pages"; report tour 60 5; noted done; sed 's/^/  /' "$notes"
-  # Where the time went, on the way in and page by page.
+  # Where the time went: on the way in, and as each page opens for the second time, when iOS has loaded what it needs.
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true; sleep 2
   (sleep 1; xcrun simctl launch "$UDID" "$BUNDLE" -uiDemo -theme auto) >/dev/null &
   report start 8 1
-  for page in studio lab gild alchemy signet bluetooth signer-preflight appearance; do tour "$page"; report "$page" 5 1; done
+  for page in gild appearance signet bluetooth network; do
+    tour "$page back wait wait wait $page"; noted back; report "$page" 12 1
+  done
   if [ -n "$EMPTY" ]; then echo "::error::Assay never got to:$EMPTY"; exit 1; fi
   exit 0
 fi

@@ -61,7 +61,7 @@ extension AppModel {
         let moves = (AssayPreviewArguments.value("-moves") ?? "").split(separator: " ").map(String.init), timed = AssayPreviewArguments.state("timed")
         if timed { note("ready") }
         for (step, move) in moves.enumerated() {
-            try? await Task.sleep(for: .seconds(timed && step > 0 ? 0.5 : 2.5))
+            try? await Task.sleep(for: .seconds(timed && step > 0 && move != "wait" ? 0.5 : 2.5))
             if let tab = AppTab(rawValue: move) { selectedTab = tab }
             else if move == "check" { await runCheck() }
             else if move == "back" { goBack() }
