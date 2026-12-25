@@ -56,6 +56,7 @@ struct CrashReviewView: View {
             }
         }
         .onAppear { if AssayPreviewArguments.state("crash-example"), evidence == nil { example() } }
+        .task { if AssayPreviewArguments.state("crash-picker") { try? await Task.sleep(for: .seconds(1)); picking = true } }
     }
 
     private func example() {

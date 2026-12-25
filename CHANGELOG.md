@@ -25,8 +25,9 @@ Every screen has been redrawn around one idea: open the real thing and show what
 **Changed**
 
 - Bluetooth devices are pinned by touching and holding, or with the pin button on the device page. Characteristics are read and written only after discovery, and a write says whether the device confirmed it.
-- **Reset** on the network page also clears what was found. You read the whole network report before you share it. The certificate check no longer goes online for missing issuers.
-- Assay asks before you drop an unfinished scene, start a new Alchemy chat, clear a clock reading, or move on from a picture you’ve replaced in Canvas and not exported. Leaving Canvas or the clock check still drops them.
+- **Reset** on the network page also clears the devices and results it found. The certificate check no longer goes online for missing issuers.
+- You can read the network report and the clock check’s summary word for word before you share them.
+- Assay asks before you drop an unfinished scene, start a new Alchemy chat, clear a clock reading, or move on from a picture you’ve replaced in Canvas and not exported. Leaving Canvas or the clock check still drops what’s open there. An Alchemy chat stays until you start a new one or close Assay.
 - Apple developer team is now called Developer team.
 
 **Fixed**
@@ -34,7 +35,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - A saved layout, or a scene with a layout linked to it, could freeze Assay or open as a blank page.
 - With the privacy lock on, leaving Assay for a moment lost whatever was open: a clock reading, a scene you were writing, a crash report. Now it’s all still there when you unlock. A widget tapped while Assay is locked opens its tool afterwards.
 - Switching to or from Millennium and Pinstripe did the same. It doesn’t any more, and on iOS 17 and 18 their tab bars have their own colour.
-- The selected tab stays readable when iOS 26 turns the tab bar dark.
+- On iOS 26 the tab you’re on stays readable. A dark card behind the tab bar used to hide its name, so pages now fade out before they reach the bar.
 - A status tick no longer appears in widgets when nothing has been checked.
 
 **In this repository**

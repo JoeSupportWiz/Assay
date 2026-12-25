@@ -39,7 +39,7 @@ They need no simulator, network or iPhone, and touch nothing outside a temporary
 3. Choose an iOS version. `17` is downloaded first, so allow ten more minutes.
 4. When the run has finished, download **Assay-screens** from its page.
 
-Each picture is taken once the screen has stopped changing. A page that comes out empty fails the run, and the log says what the app was busy with. `starts` opens every tab in every theme eight times over to catch exactly that. `returns` leaves Assay with the privacy lock on, comes back and changes the look halfway. It fails if anything shows through the lock or if an open page has lost its work.
+Each picture is taken once the screen has stopped changing. A page that comes out empty fails the run, and the log says what the app was busy with. `starts` opens every tab in every theme eight times over to catch exactly that. `returns` leaves Assay with the privacy lock on, comes back, chooses a file and changes the look halfway. It fails if anything shows through the lock, if the lock covers what it shouldn’t, or if an open page has lost its work.
 
 The latest set is in [`docs/app-screens`](app-screens/README.md). To redraw the pictures in the README from it, run `python3 scripts/readme_art.py`.
 

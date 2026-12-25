@@ -35,7 +35,10 @@ struct DisplayCheckView: View {
             line
             log
             if !done, first != nil || evidence != nil || lineReport != nil {
-                Slab(note: Self.shareNote) { ShareLink(item: report) { RowLabel("Share what you have so far", glyph: .symbol("square.and.arrow.up")) } }
+                Slab(note: Self.shareNote) {
+                    ShareLink(item: report) { RowLabel("Share what you have so far", glyph: .symbol("square.and.arrow.up")) }
+                    exactText
+                }
             }
             next
         }
@@ -152,8 +155,16 @@ struct DisplayCheckView: View {
                 table
             }
             if let elapsed = clock.elapsedDescription { Text(elapsed).typeStyle(.sub).foregroundStyle(t.ink2) }
+            exactText
             RowAction("Start again", detail: "Clears both readings", verb: "Clear") { clearing = true }
         }
+    }
+
+    /// What sharing sends, word for word.
+    private var exactText: some View {
+        DisclosureGroup {
+            Text(report).typeStyle(.sub).foregroundStyle(t.ink2).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        } label: { Text("Read the exact text").typeStyle(.body) }
     }
 
     /// The two readings side by side, with what each reported time was against this phone's clock.

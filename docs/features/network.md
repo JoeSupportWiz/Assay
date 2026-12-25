@@ -24,7 +24,7 @@ Lists what announces itself on your network, times how fast it answers and reads
 
 No port scanning, no password guessing, no exploits. It looks for a fixed list of 14 Bonjour service types.
 
-Tests go to local addresses only: private and link-local IPv4 and IPv6, and `.local` names. Public, carrier and malformed addresses are refused, and so are `localhost` and the other addresses that lead back to this phone.
+Tests go to local addresses only: private and link-local IPv4 and IPv6, and `.local` names. Public, carrier and malformed addresses are refused, and so are `localhost`, `127.x.x.x` and `::1`. This iPhone’s own address on your network isn’t recognised as its own.
 
 ## How the checks work
 
@@ -35,7 +35,7 @@ Tests go to local addresses only: private and link-local IPv4 and IPv6, and `.lo
 
 - Devices that don’t use Bonjour stay invisible. iOS doesn’t give apps the ARP table, ping, hardware addresses or the network’s name.
 - iOS doesn’t say whether Local Network is allowed, so “allowed” is marked as inferred.
-- Results last until you leave. Only your confirmation is kept.
+- Results last until you leave the page or tap **Reset**. Only your confirmation is kept.
 - The sample devices have been tried on CI. A real network hasn’t.
 
 ## In the code

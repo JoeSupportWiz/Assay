@@ -15,7 +15,7 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 1. One thing gets the top of the page and the most room: a picture of the setting, the signal on a ruler, the receipt, the two clock readings.
 2. At most one featured surface, for the page’s own answer. Many pages need none.
 3. Rows sit in slabs with hairlines between them. Never a card inside a card.
-4. Rows fade out under the clock, under the navigation bar and above the main action. That action is pinned above the tab bar and names what happens. When it can’t be used, the reason stands beside it. When there is nothing to do, there is no bar.
+4. Rows fade out under the clock, under the navigation bar, above the main action and, from iOS 26, above the tab bar. The main action is pinned above the tab bar and names what happens. When it can’t be used, the reason stands beside it. When there is nothing to do, there is no bar.
 5. A result appears next to the thing that caused it. Mark it with `.outcome()`: VoiceOver reads it out, and the page scrolls to it if it landed out of sight.
 6. An empty page says what goes there and offers the one action that fills it.
 

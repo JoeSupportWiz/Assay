@@ -61,11 +61,12 @@ struct NetworkRootView: View {
                 bonjour.stop()
                 // Opening a listed device looks up its address, so the list can't outlive the permission to do that.
                 bonjour.clearResults()
+                probes = NetProbeStore()
                 scope.reset()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The list is cleared. You will be asked to confirm again before Assay looks at a network.")
+            Text("The list and every test result are cleared. You will be asked to confirm again before Assay looks at a network.")
         }
         .onAppear {
             if demoLaunch { bonjour.setDemo(true) }

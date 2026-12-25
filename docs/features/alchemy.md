@@ -46,6 +46,7 @@ Plain HTTP works only for a provider without a key, on this phone or your own ne
 ## Limits
 
 - Replies arrive whole, within a minute, or not at all.
+- A chat stays until you start a new one or close Assay. It’s never saved.
 - Suggested model names go out of date. Change them on the provider’s page.
 - A name that points to a local address but doesn’t end in `.local` is treated as hosted. Assay asks first over HTTPS and won’t send over plain HTTP.
 - Real providers haven’t been tested on CI, which has no keys.

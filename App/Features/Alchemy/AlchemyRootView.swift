@@ -6,9 +6,10 @@ struct AlchemyRootView: View {
     @Environment(\.theme) private var t
     @Environment(\.accessibilityReduceMotion) private var still
 
-    @State private var chat = AIChatModel()
+    @State private var chat = AIChatModel.current
     @State private var settingUp = false
     @State private var clearing = false
+    @State private var arrived = false
 
     private var ai: AIService { chat.ai }
     private var snapshot: DeviceSnapshot? { model.snapshot }
@@ -25,6 +26,11 @@ struct AlchemyRootView: View {
             }
             .toolbar { tools }
             .pinned { composer }
+            // Back in a chat: the page opens at its newest question.
+            .onAppear {
+                if talking, !arrived { Task { reveal(proxy, moving: false) } }
+                arrived = true
+            }
             .onChange(of: moment) { old, new in
                 announce(old, new)
                 Task { reveal(proxy) }
@@ -170,10 +176,10 @@ struct AlchemyRootView: View {
     // MARK: Following along
 
     /// Puts the newest question at the top of the page, with its answer below it. A long question gives way to the answer.
-    private func reveal(_ proxy: ScrollViewProxy) {
+    private func reveal(_ proxy: ScrollViewProxy, moving: Bool = true) {
         guard let last = chat.messages.last, let question = chat.messages.last(where: { $0.role == .user }) else { return }
         let target = last.role == .assistant && question.content.count > 280 ? last.id : question.id
-        withAnimation(still ? nil : Motion.settle) { proxy.scrollTo(target, anchor: .top) }
+        withAnimation(still || !moving ? nil : Motion.settle) { proxy.scrollTo(target, anchor: .top) }
     }
 
     private func announce(_ old: Moment, _ new: Moment) {

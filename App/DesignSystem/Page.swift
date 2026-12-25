@@ -51,12 +51,13 @@ struct Page<Content: View>: View {
             ScrollView {
                 // The homage themes tint what sits in the bar differently from what sits on the page.
                 page.tint(t.accentColor)
+                    .overlay(alignment: .top) { TabGround() }
                     .overlay(alignment: .top) { BarGround(color: ground, root: root) }
                     .onOutcome { spot in withAnimation(Motion.settle) { proxy.show(spot) } }
                     .previewScroll(proxy)
             }
             .scrollDismissesKeyboard(.interactively)
-            .plainTopEdge()
+            .plainEdges()
         }
         .pageControls()
         .background(ThemedBackground())
@@ -109,10 +110,10 @@ extension View {
         toggleStyle(AssayToggleStyle()).disclosureGroupStyle(RowDisclosureStyle())
     }
 
-    /// iOS 26 washes out whatever is under a navigation bar, colour included. `BarGround` does that job here.
-    @ViewBuilder fileprivate func plainTopEdge() -> some View {
+    /// iOS 26 washes out whatever is under a bar, colour included. `BarGround` and `TabGround` do that job here.
+    @ViewBuilder fileprivate func plainEdges() -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26, *) { scrollEdgeEffectHidden(true, for: .top) } else { self }
+        if #available(iOS 26, *) { scrollEdgeEffectHidden(true, for: .vertical) } else { self }
         #else
         self
         #endif
@@ -135,6 +136,7 @@ struct SheetPage<Content: View>: View {
         NavigationStack { content }
             .tint(t.barTint)
             .environment(\.statusBarHeight, 0)
+            .environment(\.pageEnd, .screen)
             .presentationDragIndicator(.visible)
     }
 }
@@ -205,11 +207,13 @@ private struct ToolHeading: View {
 
 private struct StatusBarHeight: EnvironmentKey { static let defaultValue: CGFloat = 0 }
 private struct PageWidth: EnvironmentKey { static let defaultValue: CGFloat = 375 }
+private struct PageEndKey: EnvironmentKey { static let defaultValue = PageEnd.screen }
 extension EnvironmentValues {
     /// Width of the window, for drawings that grow with the phone.
     var pageWidth: CGFloat { get { self[PageWidth.self] } set { self[PageWidth.self] = newValue } }
     /// Height of the system status bar. Zero inside a sheet.
     var statusBarHeight: CGFloat { get { self[StatusBarHeight.self] } set { self[StatusBarHeight.self] = newValue } }
+    var pageEnd: PageEnd { get { self[PageEndKey.self] } set { self[PageEndKey.self] = newValue } }
 }
 
 /// The title in a navigation bar, white and engraved on the homage themes' own bars.
@@ -272,6 +276,38 @@ private struct BarGround: View {
         .offset(y: down)
         .visualEffect { ground, place in ground.offset(y: -place.frame(in: .scrollView).minY) }
         .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// What lies below a page: nothing, the tab bar, or its main action with the tab bar beneath.
+enum PageEnd { case screen, tabBar, action }
+
+/// The page's own ground under the tab bar. Rows fade out beneath it, as they do above the main action.
+/// From iOS 26 the bar is glass and turns dark over a dark card, in a light theme too. The name of the tab you are on is dark there, and would be gone.
+/// It lies on the page and holds still for the same reason as `BarGround`: iOS looks at the page, not at what is laid over it.
+private struct TabGround: View {
+    @Environment(\.pageEnd) private var end
+    var body: some View {
+        if #available(iOS 26, *), end != .screen {
+            // Under a main action, that bar's own ground has taken over by 10 pt down.
+            let bare = end == .tabBar, fade: CGFloat = bare ? 22 : 0, start: CGFloat = bare ? -22 : 10
+            let screen = UIScreen.main.bounds.height
+            ThemedBackground().frame(height: 262)
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: fade)
+                        Color.black
+                    }
+                }
+                .frame(height: 0, alignment: .top)
+                .visualEffect { ground, place in
+                    let end = (place.bounds(of: .scrollView)?.height ?? 0) - place.frame(in: .scrollView).minY
+                    // While someone types, the page ends at the keyboard and there is no tab bar to stand under.
+                    let typing = bare && place.frame(in: .global).minY + end < screen - 160
+                    return ground.offset(y: end + (typing ? screen : start))
+                }
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
     }
 }
 
@@ -749,7 +785,8 @@ extension View {
     /// `when` takes the bar away without rebuilding the page behind it, so the page keeps its place and its keyboard.
     func pinned<Bar: View>(when shown: Bool = true, docked: Bool = false, @ViewBuilder _ bar: () -> Bar) -> some View {
         let content = PinnedBar(docked: docked, content: bar)
-        return safeAreaInset(edge: .bottom, spacing: 0) { if shown { content } }
+        return transformEnvironment(\.pageEnd) { if shown, $0 == .tabBar { $0 = .action } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if shown { content } }
     }
 
     /// Goes back, or closes the sheet, once `done` turns true.

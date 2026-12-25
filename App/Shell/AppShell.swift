@@ -55,7 +55,9 @@ struct RootView: View {
         .task(id: model.engineGeneration) {
             await model.refresh()
             if AssayPreviewArguments.state("checked") { await model.runCheck() }
-            if AssayPreviewArguments.state("look-round") { try? await Task.sleep(for: .seconds(4)); AssayPreviewArguments.spent = true; model.themeID = .pinstripe }
+            // CI only: another look with work open, and back again.
+            let looks: [ThemeID] = AssayPreviewArguments.state("look-round") ? [.pinstripe] : AssayPreviewArguments.state("look-back") ? [.pinstripe, .auto] : []
+            for look in looks { try? await Task.sleep(for: .seconds(4)); AssayPreviewArguments.spent = true; model.themeID = look }
         }
     }
 }
@@ -70,16 +72,8 @@ extension Theme {
         default: ink
         }
     }
-    /// Selected tab: one colour for a light bar, one for a dark bar. From iOS 26 the bar turns dark over dark content and light over light content, whatever the theme.
-    var tabTint: Color {
-        let (onLight, onDark): (Color, Color) = switch id {
-        case .millennium: (Color(hex: 0x205A31), Palette.mint)
-        case .pinstripe: (Color(hex: 0x204F85), Palette.sky)
-        case .wallpaper: (Palette.ink, accentColor)
-        default: (Palette.ink, Palette.paper)
-        }
-        return Color(uiColor: UIColor { UIColor($0.userInterfaceStyle == .dark ? onDark : onLight) })
-    }
+    /// The tab you are on, chosen to read on the theme's own ground. `TabGround` keeps that under the bar.
+    var tabTint: Color { id == .millennium ? Color(hex: 0x205A31) : id == .pinstripe ? Color(hex: 0x204F85) : accentColor }
     /// Buttons in a navigation bar. From iOS 26 they sit in light glass. Before that they lie straight on the homage themes' painted bar.
     var barTint: Color {
         guard isHomage else { return accentColor }
@@ -106,6 +100,7 @@ struct MainShell: View {
                     }
                 }
                 .tint(t.barTint)
+                .environment(\.pageEnd, .tabBar)
                 .background { TabBarPaint() }
                 .tabItem { Label { Text(tab.title) } icon: { Image("fold-" + tab.rawValue).renderingMode(.template) } }
                 .tag(tab)

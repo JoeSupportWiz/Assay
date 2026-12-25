@@ -5,6 +5,9 @@ import Observation
 @Observable
 @MainActor
 final class AIChatModel {
+    /// One chat for as long as Assay runs, so a look at another page doesn’t end it. It is never saved.
+    static let current = AIChatModel()
+
     var messages: [AIMessage] = []
     var input = ""
     var sending = false

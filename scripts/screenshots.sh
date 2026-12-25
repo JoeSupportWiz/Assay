@@ -130,7 +130,13 @@ if [[ "$SET" == returns ]]; then
   alike "scene-before" "scene-after" 0.2  "the open scene is gone"
   shot "canvas-pinstripe" light -uiDemo -route canvas -canvasSample -state canvas-replaced -theme pinstripe
   WAIT=12 shot "canvas-switched" light -uiDemo -route canvas -canvasSample -state canvas-replaced,look-round
-  alike "canvas-pinstripe" "canvas-switched" 0.2 "changing the look built the page again"
+  alike "canvas-pinstripe" "canvas-switched" 0.05 "changing the look built the page again"
+  shot "canvas-plain"     light -uiDemo -route canvas -canvasSample -state canvas-replaced
+  WAIT=16 shot "canvas-back" light -uiDemo -route canvas -canvasSample -state canvas-replaced,look-back
+  alike "canvas-plain" "canvas-back" 0.05 "the look before it left something behind"
+  WAIT=8  shot "picker"      light -uiDemo -route crash-review -state crash-picker
+  WAIT=16 shot "picker-lock" light -uiDemo -route crash-review -state crash-picker,lock-round
+  alike "picker" "picker-lock" 0.2        "with the privacy lock on, a file can't be chosen"
   if [ -n "$LOST$EMPTY" ]; then echo "::error::Something was lost or showed through:$LOST$EMPTY"; exit 1; fi
   echo "Everything was still there"; exit 0
 fi
