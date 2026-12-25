@@ -2,6 +2,7 @@
 """Look at simulator screenshots without an image library.
 
   capture_check.py same A.png B.png   succeeds if both show exactly the same picture
+  capture_check.py page A.png B.png   succeeds if both show the same page, whatever iOS does with its status bar and home indicator
   capture_check.py empty A.png        succeeds if there is nothing between the navigation bar and the tab bar
 """
 import struct
@@ -26,6 +27,13 @@ def parts(path):
     return size, b"".join(packed)
 
 
+def page(path):
+    """The size and the lines between the status bar and the home indicator."""
+    (width, height, pixel), packed = parts(path)
+    line = 1 + width * pixel
+    return (width, height), zlib.decompress(packed)[height // 15 * line:height * 19 // 20 * line]
+
+
 def busy(path):
     """The share of lines, in the middle two thirds of the screen, that hold anything but plain ground."""
     (width, height, pixel), packed = parts(path)
@@ -39,6 +47,8 @@ def busy(path):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["same"] and len(sys.argv) == 4:
         sys.exit(parts(sys.argv[2]) != parts(sys.argv[3]))
+    if sys.argv[1:2] == ["page"] and len(sys.argv) == 4:
+        sys.exit(page(sys.argv[2]) != page(sys.argv[3]))
     if sys.argv[1:2] == ["empty"] and len(sys.argv) == 3:
         sys.exit(busy(sys.argv[2]) > 0.02)
     sys.exit(__doc__)

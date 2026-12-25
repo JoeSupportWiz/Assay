@@ -1,4 +1,4 @@
-"""The two questions the capture script asks of a screenshot: has it settled, and is it empty?"""
+"""What the capture script asks of a screenshot: has it settled, is it empty, and is it still the same page?"""
 import pathlib
 import struct
 import sys
@@ -54,6 +54,15 @@ class CaptureCheck(unittest.TestCase):
     def test_a_moved_line_is_a_change(self):
         first, second = self.file("a.png", png([60])), self.file("b.png", png([61]))
         self.assertNotEqual(capture_check.parts(first), capture_check.parts(second))
+
+    def test_the_status_bar_and_the_home_indicator_do_not_make_another_page(self):
+        first, second = self.file("a.png", png([4, 60, 116])), self.file("b.png", png([5, 60, 117]))
+        self.assertNotEqual(capture_check.parts(first), capture_check.parts(second))
+        self.assertEqual(capture_check.page(first), capture_check.page(second))
+
+    def test_a_moved_line_makes_another_page(self):
+        first, second = self.file("a.png", png([60])), self.file("b.png", png([61]))
+        self.assertNotEqual(capture_check.page(first), capture_check.page(second))
 
 
 if __name__ == "__main__":

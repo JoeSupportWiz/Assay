@@ -118,7 +118,7 @@ leaves() { # name, args...: opens Settings, comes back to a locked Assay, and wa
   sleep 10; snap "$OUT/$name-after.png"
 }
 alike() { # one, other, what it means if they differ
-  if check same "$OUT/$1.png" "$OUT/$2.png"; then echo "  ✓ $1 and $2 are the same"; else echo "  ✗ $1 and $2 differ: $3"; LOST="$LOST $2"; fi
+  if check page "$OUT/$1.png" "$OUT/$2.png"; then echo "  ✓ $1 and $2 are the same"; else echo "  ✗ $1 and $2 differ: $3"; LOST="$LOST $2"; fi
 }
 
 if [[ "$SET" == returns ]]; then
