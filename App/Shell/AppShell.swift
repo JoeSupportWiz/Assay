@@ -58,7 +58,7 @@ struct RootView: View {
             if AssayPreviewArguments.state("checked") { await model.runCheck() }
             // CI only: another look with work open, and back again.
             let looks: [ThemeID] = AssayPreviewArguments.state("look-round") ? [.pinstripe] : AssayPreviewArguments.state("look-back") ? [.pinstripe, .auto] : []
-            for look in looks { try? await Task.sleep(for: .seconds(4)); AssayPreviewArguments.spent = true; model.themeID = look }
+            for look in looks { try? await Task.sleep(for: .seconds(4)); AssayPreviewArguments.spent = true; Motion.crossOver { model.themeID = look } }
             #if DEBUG
             await model.makeMoves()
             #endif

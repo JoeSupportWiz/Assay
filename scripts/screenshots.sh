@@ -129,7 +129,13 @@ fi
 leaves() { # name, args...: goes to Settings and comes back, five times. Assay has to be locked each time, however slow the Mac is, until the script opens it.
   local name="$1" key; shift
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
-  xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null; sleep 16; snap "$OUT/$name-before.png"
+  xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
+  # It opens by itself this once. What was open counts from then on, so wait for a page that is neither empty nor locked, and let it settle.
+  for attempt in $(seq 40); do
+    sleep 2; snap "$OUT/$name-before.png"
+    check empty "$OUT/$name-before.png" || check page "$OUT/locked.png" "$OUT/$name-before.png" 0 || break
+  done
+  sleep 6; snap "$OUT/$name-before.png"
   key="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)/tmp/unlock"
   for round in 1 2 3 4 5; do
     xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 4
