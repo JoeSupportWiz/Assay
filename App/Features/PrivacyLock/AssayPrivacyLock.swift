@@ -63,14 +63,14 @@ struct AssayPrivacyGate<Content: View>: View {
         let cover = cover
         ZStack {
             if opened || cover == nil {
-                content().opacity(cover == nil ? 1 : 0).allowsHitTesting(cover == nil).accessibilityHidden(cover != nil)
+                content().opacity(cover == nil ? 1 : 0).allowsHitTesting(cover == nil).accessibilityHidden(cover?.locked == true)
             }
             if let cover { PrivacyCover(locked: cover.locked, active: cover.active) }
         }
         .onChange(of: phase) { _, now in if now == .background { lock.background() } }
         .onChange(of: cover, initial: true) { _, cover in
             if let cover {
-                if opened { curtain.close(PrivacyCover(locked: cover.locked, active: cover.active).environment(model), look: model.themeID.scheme) }
+                if opened { curtain.close(PrivacyCover(locked: cover.locked, active: cover.active).environment(model), look: model.themeID.scheme, locked: cover.locked) }
             } else {
                 opened = true; curtain.open()
             }
@@ -81,28 +81,44 @@ struct AssayPrivacyGate<Content: View>: View {
     }
 }
 
-/// The cover once more, in a window of its own. Sheets, alerts and file pickers lie above the app's pages, and this lies above them.
+/// The cover once more, in a window of its own. Sheets, alerts, file pickers and the keyboard lie above the app's pages, and this lies above them.
 @MainActor private final class PrivacyCurtain {
     private var window: UIWindow?
+    /// Where someone was typing when Assay locked.
     private weak var front: UIWindow?
+    private var locked = false
 
-    func close(_ cover: some View, look: ColorScheme?) {
-        if let host = window?.rootViewController as? UIHostingController<AnyView> { host.rootView = AnyView(cover); return }
-        guard let scene = UIApplication.shared.connectedScenes.lazy.compactMap({ $0 as? UIWindowScene }).first else { return }
+    func close(_ cover: some View, look: ColorScheme?, locked: Bool) {
+        if let host = window?.rootViewController as? UIHostingController<AnyView> {
+            host.rootView = AnyView(cover)
+        } else {
+            guard let scene = UIApplication.shared.connectedScenes.lazy.compactMap({ $0 as? UIWindowScene }).first else { return }
+            let window = UIWindow(windowScene: scene)
+            // One above the keyboard, which iOS keeps at ten million.
+            window.windowLevel = UIWindow.Level(rawValue: 10_000_001)
+            window.overrideUserInterfaceStyle = UIUserInterfaceStyle(look)
+            window.rootViewController = UIHostingController(rootView: AnyView(cover))
+            window.isHidden = false
+            self.window = window
+        }
+        if locked, !self.locked { lock() }
+    }
+
+    /// Only a lock takes the keyboard away. After a glance at Control Centre, or while Face ID fills in a key, the field keeps it.
+    private func lock() {
+        guard let window, let scene = window.windowScene else { return }
+        locked = true
         front = scene.keyWindow
-        for other in scene.windows { other.endEditing(true); other.accessibilityElementsHidden = true }
-        let window = UIWindow(windowScene: scene)
-        window.windowLevel = UIWindow.Level.alert + 1
-        window.overrideUserInterfaceStyle = UIUserInterfaceStyle(look)
-        window.rootViewController = UIHostingController(rootView: AnyView(cover))
-        window.makeKeyAndVisible()
-        self.window = window
+        for other in scene.windows where other !== window { other.endEditing(true); other.accessibilityElementsHidden = true }
+        window.makeKey()
     }
 
     func open() {
         guard let window else { return }
         self.window = nil
         window.isHidden = true
+        guard locked else { return }
+        locked = false
         for other in window.windowScene?.windows ?? [] { other.accessibilityElementsHidden = false }
         front?.makeKey()
         UIAccessibility.post(notification: .screenChanged, argument: nil)

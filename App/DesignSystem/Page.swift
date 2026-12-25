@@ -80,11 +80,8 @@ struct Page<Content: View>: View {
                     return end - reach >= 12 ? .heading : end >= -16 ? .field : .page
                 } action: { now in withAnimation(.easeOut(duration: 0.18)) { under = now } }
             }
-            if reach > 0 {
-                VStack(alignment: .leading, spacing: Metrics.section) { content }.padding(.top, -(reach + Metrics.section))
-            } else {
-                content
-            }
+            // Built the same way with and without a desk, so a new look keeps what is unfolded, scrolled or typed.
+            VStack(alignment: .leading, spacing: Metrics.section) { content }.padding(.top, reach > 0 ? -(reach + Metrics.section) : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Metrics.margin)

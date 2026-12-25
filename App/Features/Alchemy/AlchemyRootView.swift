@@ -28,8 +28,11 @@ struct AlchemyRootView: View {
             .pinned { composer }
             // Back in a chat: the page opens at its newest question.
             .onAppear {
-                if talking, !arrived { Task { reveal(proxy, moving: false) } }
+                guard !arrived else { return }
                 arrived = true
+                // The reason may be gone by now: a key was added, or a device connected.
+                if !chat.canRetry { chat.errorText = nil }
+                if talking { Task { reveal(proxy, moving: false) } }
             }
             .onChange(of: moment) { old, new in
                 announce(old, new)

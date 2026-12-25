@@ -117,8 +117,10 @@ leaves() { # name, args...: opens Settings, comes back to a locked Assay, and wa
   xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null; sleep 3; snap "$OUT/$name-locked.png"
   sleep 10; snap "$OUT/$name-after.png"
 }
-alike() { # one, other, how much of the page may differ, what it means if more does
-  if check page "$OUT/$1.png" "$OUT/$2.png" "$3"; then echo "  ✓ $1 and $2 are the same"; else echo "  ✗ $1 and $2 differ: $4"; LOST="$LOST $2"; fi
+alike() { # one, other, what it means if they differ. From iOS 26 there is glass on a page, and no two pictures of it are quite alike.
+  local leeway=0.02; case "$RUNTIME" in *iOS-1[78]-*) ;; *) leeway=0.2;; esac
+  case "$2" in *-locked) leeway=0;; esac
+  if check page "$OUT/$1.png" "$OUT/$2.png" "$leeway"; then echo "  ✓ $1 and $2 are the same"; else echo "  ✗ $1 and $2 differ: $3"; LOST="$LOST $2"; fi
 }
 
 if [[ "$SET" == returns ]]; then
@@ -126,17 +128,17 @@ if [[ "$SET" == returns ]]; then
   start usual
   shot "locked"           light -uiDemo -state locked
   leaves "scene"          -uiDemo -tab scenes -state scene-draft,lock-round -theme auto
-  alike "locked" "scene-locked" 0         "something shows through the privacy lock"
-  alike "scene-before" "scene-after" 0.2  "the open scene is gone"
+  alike "locked" "scene-locked"          "something shows through the privacy lock"
+  alike "scene-before" "scene-after"     "the open scene is gone"
   shot "canvas-pinstripe" light -uiDemo -route canvas -canvasSample -state canvas-replaced -theme pinstripe
   WAIT=12 shot "canvas-switched" light -uiDemo -route canvas -canvasSample -state canvas-replaced,look-round
-  alike "canvas-pinstripe" "canvas-switched" 0.05 "changing the look built the page again"
+  alike "canvas-pinstripe" "canvas-switched" "changing the look built the page again"
   shot "canvas-plain"     light -uiDemo -route canvas -canvasSample -state canvas-replaced
   WAIT=16 shot "canvas-back" light -uiDemo -route canvas -canvasSample -state canvas-replaced,look-back
-  alike "canvas-plain" "canvas-back" 0.05 "the look before it left something behind"
+  alike "canvas-plain" "canvas-back"     "the look before it left something behind"
   WAIT=8  shot "picker"      light -uiDemo -route crash-review -state crash-picker
   WAIT=16 shot "picker-lock" light -uiDemo -route crash-review -state crash-picker,lock-round
-  alike "picker" "picker-lock" 0.2        "with the privacy lock on, a file can't be chosen"
+  alike "picker" "picker-lock"           "with the privacy lock on, a file can't be chosen"
   if [ -n "$LOST$EMPTY" ]; then echo "::error::Something was lost or showed through:$LOST$EMPTY"; exit 1; fi
   echo "Everything was still there"; exit 0
 fi

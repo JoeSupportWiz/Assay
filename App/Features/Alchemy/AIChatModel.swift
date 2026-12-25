@@ -120,18 +120,15 @@ final class AIChatModel {
                 let reply = try await AIClient.shared.complete(messages: p.outgoing.messages, system: p.outgoing.system,
                                                                provider: p.provider, model: p.model, maxTokens: 800,
                                                                baseURL: p.baseURL, withContext: p.withContext)
-                guard let self else { return }
+                // The answer to a chat that has been cleared must not open the next one.
+                guard let self, !Task.isCancelled else { return }
                 self.messages.append(AIMessage(role: .assistant, content: reply.text))
                 self.lastReply = reply
                 self.sending = false
-            } catch is CancellationError {
-                self?.sending = false
-            } catch let e as AIError {
-                self?.errorText = e.errorDescription ?? "The request failed."
-                self?.sending = false
             } catch {
-                self?.errorText = "The request failed."
-                self?.sending = false
+                guard let self, !Task.isCancelled else { return }
+                if !(error is CancellationError) { self.errorText = (error as? AIError)?.errorDescription ?? "The request failed." }
+                self.sending = false
             }
         }
     }
