@@ -64,7 +64,7 @@ extension AppModel {
             else if move == "check" { await runCheck() }
             else if move == "back" { goBack() }
             else if move == "wait" { continue }
-            else if move.hasPrefix("look:"), let look = ThemeID(rawValue: String(move.dropFirst(5))) { themeID = look }
+            else if move.hasPrefix("look:"), let look = ThemeID(rawValue: String(move.dropFirst(5))) { Motion.crossOver { themeID = look } }
             else { open(previewRoute: move) }
         }
     }

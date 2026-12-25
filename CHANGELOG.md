@@ -16,7 +16,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 **Better**
 
 - One main action per screen, always within reach, with the reason beside it when it can’t be used yet.
-- Millennium and Pinstripe have their own type, title bars and controls. Wallpaper match keeps text readable whatever the picture.
+- Millennium and Pinstripe have their own type, title bars and controls. Wallpaper match keeps text readable whatever the picture. Changing the look fades the whole screen over to it.
 - Large text gets a layout of its own instead of cut-off rows, and Reduce Motion stops everything that moves, leaving only short fades.
 - VoiceOver reads out how something went as soon as it is known, and the page scrolls to the answer.
 - With Increase Contrast on in iOS, grey text is stronger and every card and button has an edge you can see. Smart Invert leaves your pictures and colours alone.

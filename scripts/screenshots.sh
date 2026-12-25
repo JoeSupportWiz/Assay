@@ -182,6 +182,7 @@ if [[ "$SET" == moves ]]; then
   film "move-check"  12 -uiDemo -theme auto -moves "check"
   film "move-fix"    26 -uiDemo -theme auto -tab lab -state fix-later -moves "check fix:clock-941 wait wait wait back"
   film "move-look"   22 -uiDemo -route appearance -theme auto -moves "look:millennium look:pinstripe look:dark look:auto"
+  film "move-wear"   14 -uiDemo -theme auto -tab scenes -state scenes-saved,scene-review,scene-wear
   film "move-tools"  50 -uiDemo -theme auto -state scenes-saved,scene-late,network-late,vault-saved,alchemy-late,preflight-read \
     -moves "network wait wait back file-vault wait back scenes wait wait alchemy wait wait wait wait signer-preflight wait"
   film "move-tests"  14 -uiDemo -route network -state network-speaker -theme auto

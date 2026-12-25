@@ -50,7 +50,7 @@ Light, Dark, Millennium, Pinstripe and Wallpaper match. Take corners from `t.lis
 
 ## Motion
 
-`Motion.settle` for a change of state, `Motion.press` for a touch, `Motion.open` for something being taken apart. Once, briefly, to explain what changed. Nothing loops, floats or bounces. With Reduce Motion on, both `settle` and `open` happen at once, so no screen has to check for it.
+`Motion.settle` for a change of state, `Motion.press` for a touch, `Motion.open` for something being taken apart, `Motion.crossOver` for another look on the whole screen. Once, briefly, to explain what changed. Nothing loops, floats or bounces. What a page reads as it opens is there at once, and only what changes later settles in. With Reduce Motion on, both `settle` and `open` happen at once, so no screen has to check for it.
 
 ## Words
 

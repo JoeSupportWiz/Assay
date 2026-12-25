@@ -101,7 +101,8 @@ struct AppearanceView: View {
     private func choice(_ id: ThemeID) -> some View {
         ThemeChoice(id, palette: model.wallpaperPalette, selected: model.themeID == id) {
             guard model.themeID != id else { return }
-            model.themeID = id; Haptics.selection()
+            Haptics.selection()
+            Motion.crossOver { model.themeID = id }
         }
     }
 }

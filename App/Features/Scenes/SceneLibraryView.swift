@@ -71,7 +71,7 @@ import SwiftUI
                 .accessibilityElement(children: .combine)
                 if let undo = library.state.undo, undo.after == live {
                     Button("Undo activation") {
-                        do { try library.undo(undo.id, on: model) } catch { problem = error.localizedDescription }
+                        do { try Motion.crossOver { try library.undo(undo.id, on: model) } } catch { problem = error.localizedDescription }
                     }
                     .buttonStyle(SmallButtonStyle()).accessibilityHint("Restores the previous theme and palette.")
                 }

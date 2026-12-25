@@ -38,15 +38,12 @@ import SwiftUI
             }
             .toolbar { ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = scene } } }
             .pinned(when: !active) {
-                Button("Activate scene") {
-                    do { try library.activate(scene, reviewedFrom: before, on: model); if linked != nil { offerLinked = true } else { finished = true } }
-                    catch { problem = error.localizedDescription }
-                }
-                .buttonStyle(PrimaryButtonStyle())
+                Button("Activate scene") { wear(scene, instead: before) }.buttonStyle(PrimaryButtonStyle())
             }
             .sheet(item: $editing) { SceneEditorView(initial: $0, creating: false).environment(\.theme, t) }
             .task(id: sceneID) {
                 do { linked = try LayoutArchive.local().load().first { $0.recipe.sceneID == sceneID }; planIssue = false } catch { planIssue = true }
+                if AssayPreviewArguments.state("scene-wear"), !active { try? await Task.sleep(for: .seconds(4)); wear(scene, instead: before) }
             }
             // An alert, because the button that led here is gone once the scene is in use.
             .alert("Review this scene’s Home Screen plan?", isPresented: $offerLinked) {
@@ -68,6 +65,15 @@ import SwiftUI
                     Button("Back to Scenes") { finished = true }.buttonStyle(SmallButtonStyle())
                 }
             }
+        }
+    }
+
+    /// The new look arrives first. Then the page goes, or asks.
+    private func wear(_ scene: SavedScene, instead before: SceneAppearance) {
+        do { try Motion.crossOver { try library.activate(scene, reviewedFrom: before, on: model) } } catch { problem = error.localizedDescription; return }
+        Task {
+            try? await Task.sleep(for: .seconds(0.4))
+            if linked != nil { offerLinked = true } else { finished = true }
         }
     }
 

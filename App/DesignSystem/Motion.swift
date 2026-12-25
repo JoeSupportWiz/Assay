@@ -17,6 +17,16 @@ enum Motion {
 
     private static let instant = Animation.linear(duration: 0)
     private static var still: Bool { UIAccessibility.isReduceMotionEnabled }
+
+    /// Puts another look on the whole screen. The old one fades out over it, bars and all, as when iOS turns dark.
+    @MainActor static func crossOver(_ change: () throws -> Void) rethrows {
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.35
+        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.layer.add(fade, forKey: "look")
+        try change()
+    }
 }
 
 extension AnyTransition {
