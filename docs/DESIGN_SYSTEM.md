@@ -23,7 +23,7 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 
 | Use | For |
 |---|---|
-| `Page("Title", second:, hue:, art:, desk:)` | Every screen: the ground, margins, two-line heading and toolbar title. `hue` and `art` give a tool its colour and drawing; `desk` runs that colour down behind the first thing on the page. A tool shares the colour of the one it belongs to: everything for signing is butter. Settings, sheets and pages deeper inside a tool stay plain |
+| `Page("Title", second:, hue:, art:, desk:)` | Every screen: the ground, margins, two-line heading and toolbar title. `hue` and `art` give a tool its colour and drawing; `desk` runs that colour down behind the first thing on the page. A tool shares the colour of the one it belongs to: everything for signing is butter. Most settings, sheets and pages deeper inside a tool stay plain. A page about one device has a colour, and Preset files, Mac helper and Privacy lock have a drawing too |
 | `SheetPage { Page… }` | A page in a sheet. Present it with `.environment(\.theme, t)`, because sheets don’t inherit the theme |
 | `Slab("Title", note:, demo:)` | A group of rows with its small print and, once per card, its Demo stamp |
 | `RowLink`, `RowPush`, `RowAction`, `ValueRow`, `ChoiceRow`, `FieldRow`, `PickerRow`, `StepRow`, `Notice`, `WorkingRow` | The rows. Plain `Toggle` and `DisclosureGroup` pick up the same style |
@@ -52,7 +52,7 @@ Light, Dark, Millennium, Pinstripe and Wallpaper match. Take corners from `t.lis
 
 ## Words
 
-UK English, short, verbs first. Say what is true and what isn’t known. An error says what happened and what to do next. Red is only for confirming that something will be removed. No exclamation marks and no promises about later versions.
+UK English, short, verbs first. Say what is true and what isn’t known. An error says what happened and what to do next. Red is only for removing something, and for a change that failed. No exclamation marks and no promises about later versions.
 
 ## Accessibility
 

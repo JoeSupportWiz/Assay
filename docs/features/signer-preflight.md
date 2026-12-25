@@ -32,4 +32,4 @@ For each profile you see three answers: whether your certificate is in it, wheth
 
 ## In the code
 
-`App/Features/Signet/SignerPreflightRules.swift` decides and `SignerPreflightEnvelope.swift` reads the file. Checks: `tests/signer-preflight`.
+`App/Features/Signet/SignerPreflightRules.swift` decides, `SignerPreflightReader.swift` reads the files and `SignerPreflightEnvelope.swift` unpacks the profile. Checks: `tests/signer-preflight`.

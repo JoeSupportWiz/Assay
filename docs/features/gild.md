@@ -16,9 +16,9 @@ Eighteen iOS settings, each with a picture of what it does, the risk and the way
 2. Turn a setting on or off to stage it. Nothing changes yet.
 3. Tap **Review** to read every value before and after, then apply it to the sample device. You get a [receipt](diagnose.md#receipts-and-undo).
 
-Presets stage several settings at once: **Quiet Home**, **Screen recording** and **Desk mode**.
+Presets stage one or two settings in one go: **Quiet Home**, **Screen recording** and **Desk mode**.
 
-Each setting has an iOS range. Outside it, Assay says “Needs iOS 18 or later” or “Not verified after iOS 26” and won’t stage it. **More → Expert mode** shows the domain and key behind each one.
+Three settings need a newer iOS. On an older one Assay says “Needs iOS 26.1 or later”, for example, and won’t stage it. **More → Expert mode** shows the domain and key behind each one.
 
 On a real iPhone Assay can’t read these settings or apply them. You can still look through them, stage a set and save it as a file.
 

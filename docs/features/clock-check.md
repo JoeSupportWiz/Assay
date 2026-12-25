@@ -33,7 +33,7 @@ You can also report a coloured line on the Lock Screen, and open a GoldenNugget 
 
 ## Limits
 
-The status bar, the trusted clock and the Lock Screen line are your reports, and Assay labels them that way. The check doesn’t prove a cause, diagnose a damaged screen or change anything. Readings stay in memory until you share the summary.
+The status bar, the trusted clock and the Lock Screen line are your reports, and Assay labels them that way. The check doesn’t prove a cause, diagnose a damaged screen or change anything. Readings go when you leave the page, so share the summary first if you want to keep it.
 
 ## In the code
 

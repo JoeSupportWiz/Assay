@@ -18,9 +18,9 @@ Say what’s wrong, see the likely cause, and read exactly what a fix would chan
 4. Turn on **Dry run** to write nothing and see what would change, or tap **Apply in Demo**.
 5. Say whether it worked. Assay can read a setting back, but only you can see the screen.
 
-On a real iPhone Assay can’t read or change system settings, so you get the explanation and a preview. The sample device runs the whole thing.
+On a real iPhone Assay can’t read or change system settings, so you get the explanation and a preview. For a stuck clock or a coloured line, **Review the exported preset** makes a [corrected copy](display-preset.md) of a preset file instead. The sample device runs the whole thing.
 
-**Ask for a second opinion** sends your description to an AI you’ve set up in [Alchemy](alchemy.md), after you’ve read what will be sent. It can point at a known problem. It can’t apply anything.
+**Ask for a second opinion** sends your description to an AI you’ve set up in [Alchemy](alchemy.md). The first time you use a hosted one, here or in Alchemy, you read the exact text before it goes. After that it goes straight away. The answer can point at a known problem. It can’t apply anything.
 
 ## How a change runs
 
@@ -28,7 +28,7 @@ Read the current value, write, read it back, keep a receipt. Values are read aga
 
 | Risk | What it means |
 | --- | --- |
-| Reversible | The old value is saved first and read back after. One tap undoes it. |
+| Reversible | The old value is saved first and read back after. You can undo it from the receipt. |
 | Caution | Depends on the iOS version. Assay checks first and keeps recovery notes. |
 | Experimental | Unsupported or untested here. Opt-in only, never applied automatically. |
 

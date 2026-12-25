@@ -2,7 +2,7 @@
 
 One page for each tool: what it’s for, how to use it, what it can’t tell you and where its code lives. Every picture is a capture of the app in the iOS Simulator.
 
-New here? Open Assay, choose **Explore with a demo device**, and try [Diagnose, fix and undo](features/diagnose.md) first.
+New here? Open Assay, tap **Continue**, then **Explore with a demo device**, and try [Diagnose, fix and undo](features/diagnose.md) first.
 
 ## Look closer
 

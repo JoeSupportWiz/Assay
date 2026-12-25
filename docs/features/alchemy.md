@@ -24,7 +24,7 @@ Turn on **Demo replies**. The answers are written in advance, start with “Demo
 | --- | --- |
 | OpenAI, Anthropic, Google, OpenRouter | Your own API key |
 | Ollama | An address on your network. No key |
-| Any service that speaks OpenAI’s format | An address, and a key if it asks for one |
+| Any service that speaks OpenAI’s format | An address, a model name, and a key unless it’s on your own network |
 | Minis | Nothing here yet. Use [Analyse with Minis](minis.md) |
 
 Each page says where your words go: **Stays on this phone**, **Stays on your LAN** or **Leaves your phone**.
@@ -47,7 +47,7 @@ Plain HTTP works only for a provider without a key, on this phone or your own ne
 
 - Replies arrive whole, within a minute, or not at all.
 - Suggested model names go out of date. Change them on the provider’s page.
-- A name that points to a local address but doesn’t end in `.local` is treated as hosted, so Assay asks first.
+- A name that points to a local address but doesn’t end in `.local` is treated as hosted. Assay asks first over HTTPS and won’t send over plain HTTP.
 - Real providers haven’t been tested on CI, which has no keys.
 
 ## In the code

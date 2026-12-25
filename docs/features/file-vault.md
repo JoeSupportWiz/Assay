@@ -2,7 +2,7 @@
 
 Keeps exact copies of files you choose, so you can get back to yesterday’s version.
 
-**Where:** **Lab → File Vault**, or the yellow row on Home
+**Where:** **Lab → File Vault**, or in Demo the yellow row on Home
 
 <p align="center">
   <img src="../app-screens/19-file-vault-light.png" width="240" alt="File Vault before the first checkpoint, with what fits.">
@@ -22,7 +22,7 @@ Turn on **Live Activity** to see the last reported step on the Lock Screen. It n
 ## How it works
 
 - Copies sit in Assay’s own storage, named by their SHA-256 hash, so the same contents are stored once however many checkpoints use them.
-- Every file is read twice and every stored copy is read back before the checkpoint counts. If one file fails, the whole checkpoint is dropped.
+- Every stored copy is read back before the checkpoint counts, one from an earlier checkpoint too. If one file fails, the whole checkpoint is dropped.
 - A restore writes to a new temporary file in your folder, checks it, then gives it its name without replacing anything.
 - Contents come back exactly. Dates, tags and permissions don’t.
 

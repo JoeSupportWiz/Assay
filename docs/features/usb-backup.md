@@ -13,8 +13,10 @@ Hands a standard iPhone backup to your Mac over USB and brings the result back.
 ## Use it
 
 1. Create a request and save it to Files, then AirDrop it to your Mac. Send the Mac helper across too, the first time. It ships inside Assay.
-2. Connect this iPhone by USB, unlock it and approve Trust if asked. On the Mac, open **Assay USB Backup.command**, choose the request and type **BACK UP**.
+2. Connect this iPhone by USB, unlock it and approve Trust if asked. On the Mac, open **Assay USB Backup.command** and choose the request. Press Return to name the folder `My-iPhone`, or type another name, then type **BACK UP**.
 3. When it stops, bring the small result file back to Files and open it in Assay. Leave the backup itself on the Mac.
+
+A folder name you’ve used before updates that backup, so pick a new one if the old backup is your only good copy. The backup is encrypted only if you’ve already turned that on for this iPhone.
 
 | Result | What the Mac says |
 | --- | --- |

@@ -23,9 +23,9 @@ The iPhone on Home is drawn from the same facts. A part is there only when somet
 
 On your iPhone: model, iOS version, battery level and charging state, Low Power Mode, temperature state, free storage and time since restart. All of it comes from public APIs.
 
-On the sample device: a made-up iPhone 16 Pro with two settings left on, so there’s something to find and fix.
+On the sample device: a made-up iPhone 16 Pro with three settings left on. Two of them cause known problems, so there’s something to find and fix.
 
-“Nothing needs a look” means none of the known problems turned up. It isn’t a clean bill of health for the hardware.
+**Nothing needs a look** means none of the known problems turned up. On your own iPhone Assay can’t read the settings behind them, so the most it says is **What iOS shares looks fine**: the phone isn’t running hot and Low Power Mode is off. Neither is a clean bill of health for the hardware.
 
 ## Choose where readings come from
 

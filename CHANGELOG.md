@@ -6,11 +6,11 @@ Every screen has been redrawn around one idea: open the real thing and show what
 
 **New**
 
-- Drawings made from real values: your iPhone taken apart on Home, a picture of each setting in Gild, signal strength on a ruler, certificates on a time axis, a Home Screen page that fills in as you type.
+- Drawings made from real values: your iPhone taken apart on Home, a picture of each setting in Gild, signal strength on a ruler, profiles on a line of expiry dates, a Home Screen page that fills in as you type.
 - Receipts that look like receipts. A review or a dry run is a dashed draft until something has been written and read back.
 - A Scenes library with your saved looks side by side, a scene review that shows before and after, and a Paper design for exported wallpapers next to the gradient.
 - A clock check that counts down the minute it needs, puts the two readings next to each other and says what the difference means. A check nobody finishes expires after ten minutes.
-- A colour and a drawing for every tool in the Studio and the Lab, from Signer preflight to the Privacy lock.
+- A colour and a drawing for nearly every tool, from Signer preflight to the Privacy lock.
 - Widgets, the Lock Screen activity and the Dynamic Island in Assay’s own colours. A tick appears only for a verified ending.
 
 **Better**
@@ -25,8 +25,8 @@ Every screen has been redrawn around one idea: open the real thing and show what
 **Changed**
 
 - Bluetooth devices are pinned by touching and holding, or with the pin button on the device page. Characteristics are read and written only after discovery, and a write says whether the device confirmed it.
-- Resetting network permission also clears what was found. The certificate check no longer goes online for missing issuers.
-- Assay asks before it throws away an unfinished scene, an Alchemy chat, a replaced picture that hasn’t been exported, or a clock reading.
+- **Reset** on the network page also clears what was found. You read the whole network report before you share it. The certificate check no longer goes online for missing issuers.
+- Assay asks before you drop an unfinished scene, start a new Alchemy chat, clear a clock reading, or move on from a picture you’ve replaced in Canvas and not exported. Leaving Canvas or the clock check still drops them.
 - Apple developer team is now called Developer team.
 
 **Fixed**

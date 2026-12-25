@@ -5,26 +5,26 @@ Lists what announces itself on your network, times how fast it answers and reads
 **Where:** **Lab → Local network**
 
 <p align="center">
-  <img src="../app-screens/13-network-light.png" width="240" alt="Before the first look: what Assay contacts, and a button to confirm.">
+  <img src="../app-screens/13-network-light.png" width="240" alt="Before the first look: sample devices, and a button to read and confirm.">
   <img src="../app-screens/87-network-lost.png" width="240" alt="Five attempts on one time axis, one of them lost.">
   <img src="../app-screens/88-network-expired.png" width="240" alt="A certificate that expired 40 days ago, drawn with what signed it.">
 </p>
 
 ## Use it
 
-1. Tap **Review and confirm**. Read what Assay does and doesn’t do on a network, then confirm that you’re allowed to inspect this one.
-2. Tap **Look for devices** and allow Local Network when iOS asks. Devices are grouped by name, with when each was last heard.
+1. **Before you start** opens the first time. Read what Assay does and doesn’t do on a network, turn on **I’m allowed to inspect this network** and tap **Continue**. If you closed it, **Review and confirm** brings it back.
+2. Tap **Look for devices** and allow Local Network when iOS asks. Devices are grouped by what they’re for, such as printing or sound. One that has gone quiet shows when it was last seen.
 3. Open a device. Its address is looked up only now.
 4. **Measure** connects five times and shows every attempt, including lost ones. **Read** under Certificate asks for the certificate and hangs up.
-5. Share the report. It holds only what you looked up or tested.
+5. **Share report**, at the top, shows the whole report before it goes. It names every device found and what each one announces, and adds addresses and results for those you opened or tested. Results for an address you typed aren’t in it.
 
-**Type an address** tests something that doesn’t announce itself. **Access → Sample devices** shows six made-up ones, and **Access → Reset** clears the permission and everything found.
+**Type an address** tests something that doesn’t announce itself. **Access → Sample devices** shows six made-up ones, and **Access → Reset** clears your confirmation and everything found. The Local Network permission itself stays in iOS Settings.
 
 ## What it won’t do
 
 No port scanning, no password guessing, no exploits. It looks for a fixed list of 14 Bonjour service types.
 
-Tests go to local addresses only: private and link-local IPv4 and IPv6, and `.local` names. Public, carrier and malformed addresses are refused, and so is this phone’s own.
+Tests go to local addresses only: private and link-local IPv4 and IPv6, and `.local` names. Public, carrier and malformed addresses are refused, and so are `localhost` and the other addresses that lead back to this phone.
 
 ## How the checks work
 

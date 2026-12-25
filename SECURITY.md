@@ -10,8 +10,8 @@ Fixes go into the latest version. Assay is a developer preview and hasn’t had 
 
 - **AI keys** live only in the Keychain, on this iPhone, and aren’t in backups that move to another one. They never appear in settings, prompts, logs or exports.
 - **App Store Connect keys and GitHub tokens** stay in memory while their page is open and are never saved.
-- **Where requests go is fixed.** A key is sent only to the address it belongs to, over HTTPS, and redirects are refused.
-- **Nothing goes to a hosted AI unseen.** You read the exact text first. Device details are off until you turn them on, and what looks like an identifier or a key is taken out.
-- **Reports and exports leave out** device identifiers, names, paths and stack traces, and you see the full text before it’s shared.
+- **Where requests go is fixed.** A key is sent only to the address it belongs to, over HTTPS, and never follows a redirect. Only a build download follows one, from GitHub to its own storage and without your token.
+- **You read the exact text before the first message to a hosted AI.** Assay asks once for each provider, and again if you add device details or change the key or the address. Later messages go as soon as you send them. Device details are off until you turn them on, and what looks like an identifier or a key is taken out.
+- **You see a report in full before it’s shared.** Minis reports and crash summaries leave out device identifiers, names, paths and stack traces. The Bluetooth log and the network report do name the devices around you, with their IDs or addresses, so choose who gets them.
 - **Every change asks first.** Bluetooth writes, developer account requests and changes to the sample device all wait for a review.
 - **Files you open are untrusted.** Archives, profiles, crash reports and scenes have size limits, and anything damaged or unexpected is refused, not guessed at.

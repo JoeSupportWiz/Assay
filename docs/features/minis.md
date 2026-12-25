@@ -13,7 +13,7 @@ Prepares a report about this iPhone that you read in full, then hand to the Mini
 ## Use it
 
 1. Choose what goes in. You can add up to 20 receipt summaries, and on an iPhone a backup log, from which Assay keeps counts only.
-2. Tap **Prepare report**, then **Review the report**. You see the complete JSON.
+2. Tap **Prepare report**. The review opens with the complete JSON. If you close it, **Review the report** brings it back.
 3. Tap **Use this report**. Copying and sharing open up only now.
 4. **Copy report and open Minis** puts the report and a suggested prompt on the clipboard for three minutes and opens a new chat. You paste it and send it yourself. Or share the JSON, or save it to Files.
 
@@ -29,7 +29,7 @@ Minis can read reports you’ve saved, through a small read-only server.
 
 | Tool | What it returns |
 | --- | --- |
-| `assay_status` | How many reports there are, how old they are and which were skipped |
+| `assay_status` | How many reports there are, when the oldest and newest were made, how old the newest is and how many files were skipped |
 | `assay_latest` | The newest report, with how each value is known |
 | `assay_compare` | What differs between the two newest reports, and how far apart they are |
 

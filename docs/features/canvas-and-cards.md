@@ -15,7 +15,7 @@ Swaps the pictures inside a wallpaper project and saves the result as a new copy
 3. Export the copy, open it in your wallpaper app and check it there. The file you opened stays as it was.
 
 - Canvas shows PNG, JPEG, HEIC and WebP pictures, and replaces PNG ones.
-- Animation files are listed and never run. There’s no timeline editor.
+- Animation files are counted and never run. There’s no timeline editor.
 - Projects can be up to 96 MB, with 3,000 entries of up to 8 MB each. Everything you don’t replace keeps its contents; the ZIP’s own dates and flags are written afresh.
 - Assay doesn’t install wallpapers and hasn’t tested how iOS plays an edited copy.
 

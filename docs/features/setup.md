@@ -20,7 +20,7 @@ It doesn’t cover files you’ve exported, widgets or other apps, and it isn’
 
 ## Widgets, Lock Screen and Shortcuts
 
-- The **Open a tool** widget goes on the Home Screen or the Lock Screen and opens the clock check, Scenes or File Vault.
+- The **Open a tool** widget goes on the Home Screen or the Lock Screen and opens the clock check. The medium size opens Scenes and File Vault too.
 - File Vault can show its last step on the Lock Screen and in the Dynamic Island. No file names.
 - On iOS 18 and later there’s an **Open Assay** control for Control Centre.
 - Shortcuts has **Open Assay** and **Get Assay device summary**, which returns the iOS version, thermal state and Low Power Mode.

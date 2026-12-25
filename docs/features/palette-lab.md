@@ -2,7 +2,7 @@
 
 Takes five colours from a picture for a scene.
 
-**Where:** **Scenes → New scene → Take colours from a picture**
+**Where:** **Scenes → Save this look**, or **New scene** once you have one, then **Take colours from a picture**
 
 <p align="center">
   <img src="../app-screens/62-palette-lab.png" width="240" alt="Five colours beside the picture they came from.">
@@ -22,4 +22,4 @@ Takes five colours from a picture for a scene.
 
 ## In the code
 
-`App/Features/PaletteLab/PaletteLabCore.swift` shrinks the picture, groups similar colours by how often they appear and keeps the chosen ones apart. Checks: `tests/palette-lab`.
+`App/Features/PaletteLab/PaletteLabReader.swift` shrinks the picture. `PaletteLabCore.swift` groups similar colours by how often they appear and keeps the chosen ones apart. Checks: `tests/palette-lab`.

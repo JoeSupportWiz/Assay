@@ -30,7 +30,7 @@ scripts/check.sh scenes file-vault  # only these
 scripts/check.sh --list             # their names
 ```
 
-They need no simulator, network or iPhone, and touch nothing outside a temporary folder. Each is named after its folder in `tests`.
+They need no simulator, network or iPhone, and touch nothing outside a temporary folder. Most are named after their folder in `tests`. `mac-helper`, `mac-helper-package`, `minis` and `brand` look at other parts of the repository.
 
 ## Photograph the app
 

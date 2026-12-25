@@ -18,7 +18,7 @@ Finds Bluetooth LE devices nearby, shows how strong each one is, and reads what 
 4. To write, open the Write sheet. It shows the exact bytes and waits for you to turn on the confirmation. Afterwards the page says whether the device confirmed it, refused it or was never asked to confirm.
 5. **Export log** shows the text before you share it.
 
-No Bluetooth to hand? **Show sample devices** has five made-up devices. Nothing is sent to them.
+No Bluetooth to hand? Turn on **Demo mode**, below the list, for five made-up devices. Nothing is sent to them.
 
 ## What you see
 
@@ -27,7 +27,7 @@ No Bluetooth to hand? **Show sample devices** has five made-up devices. Nothing 
 | Name, signal, services, maker data, transmit power | Observed. The signal is smoothed so the marks don’t jitter, with up to 60 samples kept, one a second. |
 | Kind of device | Inferred from the services and maker it advertises, with how sure Assay is, between 25% and 85%. |
 | Maker | Named for Apple, Microsoft, Google, Samsung, Nordic and Garmin. Any other shows as unknown. |
-| Values | Shown as bytes. Assay adds meaning only for battery level, heart rate and sensor location. |
+| Values | Shown as bytes, and as text or a number when they can be read that way. Assay adds a meaning only for battery level, heart rate and sensor location. |
 
 ## Limits
 
@@ -35,7 +35,7 @@ No Bluetooth to hand? **Show sample devices** has five made-up devices. Nothing 
 - Assay lists notifications but doesn’t subscribe to them.
 - iOS hides the hardware address and gives each phone its own ID for a device. Apple devices change theirs, so one device can appear more than once.
 - A device already connected to another phone usually times out. Assay gives up after 15 seconds and says so.
-- Only pinned IDs are kept. The exported log holds device names, those IDs, broadcast data and values you read.
+- Only pinned IDs are kept. The exported log holds the name, ID and broadcast data of every device in the list, the values you read, the bytes you wrote and the times.
 - The Simulator has no Bluetooth, so only the sample devices have been tried on CI.
 
 ## In the code

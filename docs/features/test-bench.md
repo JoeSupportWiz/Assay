@@ -5,7 +5,7 @@ A short checklist to run before and after an iOS update, so you can see what mov
 **Where:** **Lab → Test bench**
 
 <p align="center">
-  <img src="../app-screens/69-bench.png" width="240" alt="The checklist, with the last run beside each item.">
+  <img src="../app-screens/69-bench.png" width="240" alt="The checklist: three ready-made ones, and a switch for each check.">
   <img src="../app-screens/69-bench-run.png" width="240" alt="After a run: what changed since last time.">
 </p>
 

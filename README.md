@@ -61,7 +61,7 @@ Anything from the built-in sample device carries a **Demo** stamp.
   </picture>
 </p>
 
-[Every change](docs/features/diagnose.md) works the same way. Assay reads the old value, shows you before and after, writes it, reads it back and prints a receipt. One tap puts the old value back. In this version only the sample device can be changed, so your iPhone’s settings are safe.
+[Every change](docs/features/diagnose.md) works the same way. Assay reads the old value, shows you before and after, writes it, reads it back and prints a receipt. Undo puts the old value back, after the same review. In this version only the sample device can be changed, so your iPhone’s settings are safe.
 
 ## Wear five looks
 
@@ -85,11 +85,11 @@ No account, no analytics, no server of its own and no packages from anyone else.
 
 | Who | When |
 | --- | --- |
-| An AI provider you set up | When you send a question, after you’ve read the exact text |
+| An AI provider you set up | When you ask a question or test the connection. Before the first question to a hosted provider you read the exact text |
 | App Store Connect | When you load your developer team or ask for a profile |
 | GitHub | When you fetch a build of Assay |
 | Devices near you | When you scan for Bluetooth or look round your network |
-| The App Store | When Assay starts, to look for a supporter purchase |
+| The App Store | When Assay starts, to look for a supporter purchase, and when you open **Support Assay** |
 
 AI keys are kept in the Keychain on your iPhone. Developer keys and GitHub tokens are never saved. [How secrets are handled](SECURITY.md).
 
@@ -105,7 +105,7 @@ xcodegen generate
 open Assay.xcodeproj
 ```
 
-Choose an iPhone simulator, press Run, then **Explore with a demo device**. Most tools come with samples to try.
+Choose an iPhone simulator and press Run. In the app, tap **Continue**, then **Explore with a demo device**. Most tools come with samples to try.
 
 For your own iPhone, set `CODE_SIGNING_ALLOWED` and `CODE_SIGNING_REQUIRED` to `YES` for both targets in `project.yml`, change both bundle IDs to your own, run `xcodegen generate` again and pick your team in Xcode.
 
