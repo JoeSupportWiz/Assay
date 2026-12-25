@@ -10,6 +10,7 @@
 # "iphone" is the app as a real iPhone shows it: no samples, and nothing saved yet.
 # "asks" is what Assay asks before it throws something away, and the file picker it opens.
 # "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
+# "openings" photographs nothing either. It times how long Assay stops answering as each tab and page opens, the first time and once more, and notes what it was doing.
 # "moves" films Assay as it welcomes someone, changes tabs, opens and closes pages, runs a check and a fix, finds things, locks, and changes its look, to be watched one frame at a time.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
 # A page that comes out empty is named at the end and fails the run. Its picture is kept, and the log says what the app and iOS were doing.
@@ -168,6 +169,31 @@ if [[ "$SET" == returns ]]; then
   alike "picker" "picker-lock"           "with the privacy lock on, a file can't be chosen"
   if [ -n "$LOST$EMPTY" ]; then echo "::error::Something was lost or showed through:$LOST$EMPTY"; exit 1; fi
   echo "Everything was still there"; exit 0
+fi
+
+if [[ "$SET" == openings ]]; then
+  start usual; xcrun simctl ui "$UDID" appearance light
+  opens "start-first" light -uiDemo -theme auto
+  notes="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)/tmp/moves.txt"
+  tour() { # moves: opens Assay and has it note each move. Returns once it is ready to make them.
+    rm -f "$notes"; xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+    xcrun simctl launch "$UDID" "$BUNDLE" -uiDemo -theme auto -state timed -moves "$1" >/dev/null
+    noted ready
+  }
+  noted() { for wait in $(seq 400); do if grep -q "^$1" "$notes" 2>/dev/null; then return 0; fi; sleep 0.5; done; EMPTY="$EMPTY $1"; }
+  report() { sample "$1" "$2" 1 -mayDie "${@:4}" -file "$OUT/$3.txt" >/dev/null 2>&1 || sudo -n sample "$1" "$2" 1 -mayDie "${@:4}" -file "$OUT/$3.txt" >/dev/null 2>&1 || true; }
+  tabs="studio home lab home scenes home more home"
+  pages="bluetooth back network back file-vault back history back bench back gild back alchemy back signet back canvas back signer-preflight back build-library back appearance back"
+  for moves in "$tabs $tabs" "$pages $pages"; do tour "$moves"; noted done; sed 's/^/  /' "$notes"; done
+  # Where the time went.
+  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+  (sleep 2; xcrun simctl launch "$UDID" "$BUNDLE" -uiDemo -theme auto) >/dev/null &
+  report Assay 8 opening-start -wait
+  for page in studio lab scenes more bluetooth signer-preflight; do
+    tour "$page"; report "$(pgrep -nx Assay)" 5 "opening-$page"
+  done
+  if [ -n "$EMPTY" ]; then echo "::error::Assay never got to:$EMPTY"; exit 1; fi
+  exit 0
 fi
 
 film() { # name, seconds, args...

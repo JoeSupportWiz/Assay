@@ -11,9 +11,9 @@ on:
         options: [screenshots, ipa]
         default: screenshots
       capture_set:
-        description: "What to photograph. All is pages, states and themes together; dispatch those three separately to run them side by side. Sizes is the smallest and the largest iPhone. Starts opens every tab in every theme again and again. Iphone is the app without samples. Asks is what Assay asks before it throws something away. Returns leaves Assay and comes back."
+        description: "What to photograph. All is pages, states and themes together; dispatch those three separately to run them side by side. Sizes is the smallest and the largest iPhone. Starts opens every tab in every theme again and again. Openings times how long tabs and pages take to open. Iphone is the app without samples. Asks is what Assay asks before it throws something away. Returns leaves Assay and comes back."
         type: choice
-        options: [all, pages, states, themes, sizes, iphone, asks, starts, returns, moves, four-utilities, studio, acceptance, brand-audit, device-workflows]
+        options: [all, pages, states, themes, sizes, iphone, asks, starts, openings, returns, moves, four-utilities, studio, acceptance, brand-audit, device-workflows]
         default: all
       system:
         description: "Which iOS to photograph. 18 uses the older Mac image, which still has it. 17, the oldest one Assay runs on, is downloaded first."
@@ -53,8 +53,8 @@ jobs:
       - name: Build for simulator
         if: github.event_name != 'workflow_dispatch' || inputs.mode == 'screenshots'
         env:
-          # Films are watched for how Assay moves, so they need an app as fast as the one people get.
-          SPEED: ${{ inputs.capture_set == 'moves' && 'SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule ENABLE_TESTABILITY=NO ENABLE_DEBUG_DYLIB=NO' || '' }}
+          # Films are watched for how Assay moves, and openings are timed, so both need an app as fast as the one people get.
+          SPEED: ${{ (inputs.capture_set == 'moves' || inputs.capture_set == 'openings') && 'SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule ENABLE_TESTABILITY=NO ENABLE_DEBUG_DYLIB=NO' || '' }}
         run: |
           mkdir -p build
           set -o pipefail

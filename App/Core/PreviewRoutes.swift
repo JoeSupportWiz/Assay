@@ -56,17 +56,41 @@ extension AppModel {
 
 #if DEBUG
 extension AppModel {
-    /// CI only: `-moves "lab history back look:dark"` makes these moves one after the other, so that they can be filmed.
+    /// CI only: `-moves "lab history back look:dark"` makes these moves one after the other, so that they can be filmed. With `-state timed`, each one is timed.
     @MainActor func makeMoves() async {
-        for move in (AssayPreviewArguments.value("-moves") ?? "").split(separator: " ").map(String.init) {
-            try? await Task.sleep(for: .seconds(2.5))
+        let moves = (AssayPreviewArguments.value("-moves") ?? "").split(separator: " ").map(String.init), timed = AssayPreviewArguments.state("timed")
+        if timed { note("ready") }
+        for (step, move) in moves.enumerated() {
+            try? await Task.sleep(for: .seconds(timed && step > 0 ? 0.5 : 2.5))
             if let tab = AppTab(rawValue: move) { selectedTab = tab }
             else if move == "check" { await runCheck() }
             else if move == "back" { goBack() }
             else if move == "wait" { continue }
             else if move.hasPrefix("look:"), let look = ThemeID(rawValue: String(move.dropFirst(5))) { Motion.crossOver { themeID = look } }
             else { open(previewRoute: move) }
+            if timed { await time(move) }
         }
+        if timed { note("done") }
+    }
+
+    /// How long Assay stopped answering in the two seconds after a move: altogether, and the longest single stop.
+    @MainActor private func time(_ move: String) async {
+        let clock = ContinuousClock(), start = clock.now
+        var last = start, stopped = Duration.zero, longest = Duration.zero
+        while last - start < .seconds(2) {
+            try? await Task.sleep(for: .milliseconds(4))
+            let now = clock.now, gap = now - last
+            if gap > .milliseconds(20) { stopped += gap; longest = max(longest, gap) }
+            last = now
+        }
+        note("\(move) \(Int(stopped / .milliseconds(1))) ms, longest \(Int(longest / .milliseconds(1)))")
+    }
+
+    /// Adds a line to a file in Assay's temporary folder, for the script that is waiting for it.
+    private func note(_ line: String) {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("moves.txt")
+        let before = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        try? (before + line + "\n").write(to: file, atomically: true, encoding: .utf8)
     }
 
     private func goBack() {
