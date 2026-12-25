@@ -53,3 +53,30 @@ extension AppModel {
         }
     }
 }
+
+#if DEBUG
+extension AppModel {
+    /// CI only: `-moves "lab history back look:dark"` makes these moves one after the other, so that they can be filmed.
+    @MainActor func makeMoves() async {
+        for move in (AssayPreviewArguments.value("-moves") ?? "").split(separator: " ").map(String.init) {
+            try? await Task.sleep(for: .seconds(2.5))
+            if let tab = AppTab(rawValue: move) { selectedTab = tab }
+            else if move == "check" { await runCheck() }
+            else if move == "back" { goBack() }
+            else if move.hasPrefix("look:"), let look = ThemeID(rawValue: String(move.dropFirst(5))) { themeID = look }
+            else { open(previewRoute: move) }
+        }
+    }
+
+    private func goBack() {
+        if activePlan != nil { activePlan = nil; return }
+        switch selectedTab {
+        case .lab: _ = labPath.popLast()
+        case .studio: _ = studioPath.popLast()
+        case .more: _ = morePath.popLast()
+        case .scenes: _ = scenePath.popLast()
+        case .home: break
+        }
+    }
+}
+#endif

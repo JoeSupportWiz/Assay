@@ -10,6 +10,7 @@
 # "iphone" is the app as a real iPhone shows it: no samples, and nothing saved yet.
 # "asks" is what Assay asks before it throws something away, and the file picker it opens.
 # "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
+# "moves" films Assay as it changes tabs, opens and closes pages, runs a check and a fix, and changes its look, to be watched one frame at a time.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
 # A page that comes out empty is named at the end and fails the run. Its picture is kept, and the log says what the app and iOS were doing.
 set -euo pipefail
@@ -164,6 +165,28 @@ if [[ "$SET" == returns ]]; then
   alike "picker" "picker-lock"           "with the privacy lock on, a file can't be chosen"
   if [ -n "$LOST$EMPTY" ]; then echo "::error::Something was lost or showed through:$LOST$EMPTY"; exit 1; fi
   echo "Everything was still there"; exit 0
+fi
+
+film() { # name, seconds, args...
+  local name="$1" long="$2" camera; shift 2
+  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+  xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/$name.mp4" >/dev/null 2>&1 & camera=$!
+  sleep 4; xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null; sleep "$long"
+  kill -INT "$camera" || true; for wait in $(seq 20); do kill -0 "$camera" 2>/dev/null || break; sleep 1; done
+  if [ -s "$OUT/$name.mp4" ]; then echo "  ✓ $name"; else EMPTY="$EMPTY $name"; echo "  ✗ $name wasn't filmed"; fi
+}
+
+if [[ "$SET" == moves ]]; then
+  start usual; xcrun simctl ui "$UDID" appearance light
+  opens "start-first" light -uiDemo -theme auto
+  film "move-pages"  26 -uiDemo -theme auto -moves "lab history receipt:213 back back bluetooth back"
+  film "move-studio" 26 -uiDemo -theme auto -moves "studio gild gild-staged back alchemy back more"
+  film "move-check"  12 -uiDemo -theme auto -moves "check"
+  film "move-fix"    22 -uiDemo -theme auto -tab lab -state fix-result -moves "fix:touch-dots back"
+  film "move-look"   22 -uiDemo -route appearance -theme auto -moves "look:millennium look:pinstripe look:dark look:auto"
+  film "move-scenes" 20 -uiDemo -theme auto -moves "scenes layout-planner back scene-transfer back"
+  if [ -n "$EMPTY" ]; then echo "::error::Not filmed:$EMPTY"; exit 1; fi
+  exit 0
 fi
 
 if [[ "$SET" == asks ]]; then

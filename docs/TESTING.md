@@ -35,7 +35,7 @@ They need no simulator, network or iPhone, and touch nothing outside a temporary
 ## Photograph the app
 
 1. On GitHub, open **Actions → Assay iOS CI → Run workflow** and leave the mode on `screenshots`.
-2. Choose what to photograph: `pages`, `states` and `themes`, or `all` for the three together. `sizes` is the smallest and the largest iPhone. `iphone` is the app without samples, as your own iPhone shows it. `asks` is what Assay asks before it throws something away.
+2. Choose what to photograph: `pages`, `states` and `themes`, or `all` for the three together. `sizes` is the smallest and the largest iPhone. `iphone` is the app without samples, as your own iPhone shows it. `asks` is what Assay asks before it throws something away. `moves` films it changing tabs, opening pages and running a fix.
 3. Choose an iOS version. `17` is downloaded first, so allow ten more minutes.
 4. When the run has finished, download **Assay-screens** from its page.
 
