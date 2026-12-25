@@ -6,7 +6,7 @@ Finds Bluetooth LE devices nearby, shows how strong each one is, and reads what 
 
 <p align="center">
   <img src="../app-screens/12-bluetooth-light.png" width="240" alt="Every device on one signal ruler, with the named ones listed below.">
-  <img src="../app-screens/80-ble-device.png" width="240" alt="One device: its signal over time and what it broadcasts.">
+  <img src="../app-screens/80-ble-device.png" width="240" alt="One device: its signal now and over time.">
   <img src="../app-screens/81-ble-connected.png" width="240" alt="Connected: values grouped by service, each with a Read button.">
 </p>
 

@@ -6,7 +6,8 @@ Fetches an unsigned build of Assay from this repository and checks it before you
 
 <p align="center">
   <img src="../app-screens/28-build-library-light.png" width="240" alt="The page before a token is entered.">
-  <img src="../app-screens/93-builds.png" width="240" alt="A list of builds, with one selected and checked.">
+  <img src="../app-screens/93-builds-listed.png" width="240" alt="Three builds, by when they were made, with what to know before downloading one.">
+  <img src="../app-screens/93-builds.png" width="240" alt="One build, checked and ready to save.">
 </p>
 
 ## Use it

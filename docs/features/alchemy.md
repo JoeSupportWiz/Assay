@@ -7,7 +7,7 @@ Asks an AI you choose about a problem. It gives advice and has no way to change 
 <p align="center">
   <img src="../app-screens/70-alchemy-chat.png" width="240" alt="A question and a reply, each on its own paper.">
   <img src="../app-screens/71-alchemy-consent.png" width="240" alt="The exact text that will be sent, before it goes.">
-  <img src="../app-screens/74-ai-provider.png" width="240" alt="One provider: its address, model and key.">
+  <img src="../app-screens/74-ai-provider.png" width="240" alt="One provider: its address and its model.">
 </p>
 
 ## Try it without a key

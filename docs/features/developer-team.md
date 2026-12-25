@@ -6,7 +6,8 @@ Asks Apple for a development profile for one app and one device, through Appleâ€
 
 <p align="center">
   <img src="../app-screens/22-apple-team-light.png" width="240" alt="Issuer ID, key ID and what happens to the key.">
-  <img src="../app-screens/94-team.png" width="240" alt="Choosing an app ID, a certificate and a device.">
+  <img src="../app-screens/94-team.png" width="240" alt="The question before Apple is asked to create the profile.">
+  <img src="../app-screens/94-team-profile.png" width="240" alt="The profile Apple returned, not saved yet.">
 </p>
 
 ## Use it

@@ -7,7 +7,7 @@ Finds out whether your iPhone’s clock is wrong, or only the time on show.
 <p align="center">
   <img src="../app-screens/18-clock-evidence-light.png" width="240" alt="The iPhone’s own clock, and a field for what the status bar shows.">
   <img src="../app-screens/66-clock-wait.png" width="240" alt="The first reading is recorded and a countdown shows when the second one opens.">
-  <img src="../app-screens/66-clock-result.png" width="240" alt="The two readings side by side and what they show.">
+  <img src="../app-screens/66-clock-result.png" width="240" alt="After both readings: what they point to.">
 </p>
 
 ## Use it

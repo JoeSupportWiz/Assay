@@ -6,7 +6,7 @@ Turns two display switches off in a copy of a GoldenNugget preset, so the preset
 
 <p align="center">
   <img src="../app-screens/67-display-preset.png" width="240" alt="The page before a preset is chosen.">
-  <img src="../app-screens/67-preset-read.png" width="240" alt="A preset with two switches on, ready to save as a copy.">
+  <img src="../app-screens/67-preset-read.png" width="240" alt="A preset with one switch to turn off and one already off.">
 </p>
 
 Choose a preset you exported from GoldenNugget Mobile, or its `autosave.json`. Assay looks at two entries and nothing else.

@@ -5,7 +5,7 @@ Saves a look for Assay, a theme and five colours, so you can compare it, switch 
 **Where:** the **Scenes** tab
 
 <p align="center">
-  <img src="../app-screens/60-scenes-saved.png" width="240" alt="Three saved scenes side by side.">
+  <img src="../app-screens/60-scenes-saved.png" width="240" alt="The look in use, with saved scenes side by side below it.">
   <img src="../app-screens/61-scene-review.png" width="240" alt="Assay now, and Assay with this scene.">
   <img src="../app-screens/61-scene-editor.png" width="240" alt="Editing a scene: its name, theme and palette.">
 </p>
