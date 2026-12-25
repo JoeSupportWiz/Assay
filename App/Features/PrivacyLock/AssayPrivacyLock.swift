@@ -226,15 +226,19 @@ struct PrivacyCover: View {
 private struct CoverPhone: View {
     @Environment(\.theme) private var t
     @Environment(\.displayScale) private var scale
+    /// Drawn once for each look. After that there is nothing left to draw on the way out.
+    @MainActor private static var drawn: [ArtInk: UIImage] = [:]
     private let phone = PhoneFigure(scale: 1.15)
 
     var body: some View {
         if let picture { Image(uiImage: picture).accessibilityHidden(true) } else { phone }
     }
     private var picture: UIImage? {
+        if let ready = Self.drawn[t.art] { return ready }
         let renderer = ImageRenderer(content: phone.environment(\.theme, t))
         renderer.scale = scale
-        return renderer.uiImage
+        Self.drawn[t.art] = renderer.uiImage
+        return Self.drawn[t.art]
     }
 }
 

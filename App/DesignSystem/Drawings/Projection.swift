@@ -76,7 +76,7 @@ extension Path {
 }
 
 /// Colours for the drawings. Each theme has a set for its page and one for its featured card.
-struct ArtInk {
+struct ArtInk: Hashable {
     // The offset sheet behind an object.
     var sheet = Color(hex: 0xDCD1FF), sheetEdge = Color(hex: 0xA894F0), sheetInk = Color(hex: 0x111113)
     // The phone itself.
