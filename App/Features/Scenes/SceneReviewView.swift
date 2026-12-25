@@ -30,7 +30,7 @@ import SwiftUI
                 SceneWallpaperOutput(palette: scene.appearance.palette)
                 Slab {
                     ShareLink(item: scene.shareText) { RowLabel("Share notes and colours", glyph: .symbol("square.and.arrow.up")) }.hairline(from: Metrics.glyphInset)
-                    Button { confirmDelete = true } label: { RowLabel("Delete scene", glyph: .symbol("trash")) }
+                    Button(role: .destructive) { confirmDelete = true } label: { RowLabel("Delete scene", glyph: .symbol("trash")) }
                         .confirmationDialog("Delete \(scene.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button("Delete scene", role: .destructive) {
                                 removed = scene

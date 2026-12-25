@@ -566,7 +566,8 @@ struct RowAction: View {
     var body: some View {
         let large = typeSize.isAccessibilitySize
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: Metrics.gap))
-        Button(role: role) { if question == nil { action() } else { isAsking = true } } label: {
+        // The role colours the verb alone. The words beside it say how things are, and that is no warning.
+        Button { if question == nil { action() } else { isAsking = true } } label: {
             layout {
                 RowLabel(title, detail: detail, glyph: glyph)
                 Text(verb).typeStyle(.sub).fontWeight(.semibold)
