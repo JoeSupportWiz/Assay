@@ -111,13 +111,19 @@ if [[ "$SET" == starts ]]; then
   echo "Every start showed a page"; exit 0
 fi
 
-leaves() { # name, args...: opens Settings, comes back to a locked Assay, and waits for the lock to open by itself
-  local name="$1"; shift
+leaves() { # name, args...: goes to Settings and comes back, five times. Assay has to be locked each time, however slow the Mac is, until the script opens it.
+  local name="$1" key; shift
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null; sleep 16; snap "$OUT/$name-before.png"
-  xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 4
-  xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null; sleep 3; snap "$OUT/$name-locked.png"
-  sleep 10; snap "$OUT/$name-after.png"
+  key="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)/tmp/unlock"
+  for round in 1 2 3 4 5; do
+    xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 4
+    xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null; sleep 3; snap "$OUT/$name-locked.png"
+    touch "$key"; sleep 5; snap "$OUT/$name-after.png"
+    alike "locked" "$name-locked"        "something shows through the privacy lock"
+    alike "$name-before" "$name-after"   "what was open is gone"
+    if [ -n "$LOST" ]; then return 0; fi
+  done
 }
 alike() { # one, other, what it means if they differ. From iOS 26 there is glass on a page, and no two pictures of it are quite alike.
   local leeway=0.02; case "$RUNTIME" in *iOS-1[78]-*) ;; *) leeway=0.2;; esac
@@ -130,8 +136,6 @@ if [[ "$SET" == returns ]]; then
   start usual
   shot "locked"           light -uiDemo -state locked
   leaves "scene"          -uiDemo -tab scenes -state scene-draft,lock-round -theme auto
-  alike "locked" "scene-locked"          "something shows through the privacy lock"
-  alike "scene-before" "scene-after"     "the open scene is gone"
   shot "canvas-pinstripe" light -uiDemo -route canvas -canvasSample -state canvas-replaced -theme pinstripe
   WAIT=12 shot "canvas-switched" light -uiDemo -route canvas -canvasSample -state canvas-replaced,look-round
   alike "canvas-pinstripe" "canvas-switched" "changing the look built the page again"

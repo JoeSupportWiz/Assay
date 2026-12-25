@@ -17,11 +17,17 @@ import LocalAuthentication
         if Self.opensItself { AssayPreviewArguments.spent = true }
     }
     #if DEBUG
-    /// CI only. The Simulator has no passcode to ask for, so with `-state lock-round` the lock is on and opens by itself: a script can leave Assay and come back to it.
+    /// CI only. The Simulator has no passcode to ask for, so with `-state lock-round` the lock is on and opens by itself once.
+    /// After that it stays shut until a script leaves a file called `unlock` in Assay's temporary folder.
     static let opensItself = AssayPreviewArguments.state("lock-round")
     func openItself() async {
         guard Self.opensItself else { return }
-        try? await Task.sleep(for: .seconds(6))
+        if AssayPreviewArguments.spent {
+            let key = FileManager.default.temporaryDirectory.appendingPathComponent("unlock")
+            while !Task.isCancelled, (try? FileManager.default.removeItem(at: key)) == nil { try? await Task.sleep(for: .milliseconds(200)) }
+        } else {
+            try? await Task.sleep(for: .seconds(6))
+        }
         if !Task.isCancelled { unlocked = true }
     }
     #else
