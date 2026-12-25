@@ -7,6 +7,7 @@
 #   themes  the other themes, and large text
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
 # "starts" photographs nothing worth keeping. It opens every tab in every theme, again and again, to see that Assay always gets going.
+# "iphone" is the app as a real iPhone shows it: no samples, and nothing saved yet.
 # "asks" is what Assay asks before it throws something away, and the file picker it opens.
 # "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
@@ -157,6 +158,48 @@ if [[ "$SET" == asks ]]; then
   WAIT=11 shot "ask-canvas" light -uiDemo -route canvas -canvasSample -state canvas-replaced,ask
   WAIT=11 shot "ask-reset"  light -uiDemo -route network -assay.network.scopeAccepted YES -state ask -scroll 1
   WAIT=11 shot "ask-picker" light -uiDemo -route crash-review -state crash-picker
+  if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi
+  exit 0
+fi
+
+if [[ "$SET" == iphone ]]; then
+  start usual
+  for look in light dark; do
+    shot "real-home-$look"       "$look" -uiIPhone -tab home
+    shot "real-lab-$look"        "$look" -uiIPhone -tab lab -state checked
+  done
+  shot "real-home-checked"  light -uiIPhone -tab home -state checked
+  shot "real-home-lower"    light -uiIPhone -tab home -state checked -scroll 1
+  shot "real-lab-lower"     light -uiIPhone -tab lab -state checked -scroll 1
+  shot "real-studio"        light -uiIPhone -tab studio
+  shot "real-scenes"        light -uiIPhone -tab scenes
+  shot "real-more"          light -uiIPhone -tab more
+  shot "real-engine"        light -uiIPhone -route engine
+  shot "real-diagnose"      light -uiIPhone -route diagnose
+  shot "real-symptom"       light -uiIPhone -route symptom:clock-941
+  shot "real-symptom-lower" light -uiIPhone -route symptom:clock-941 -scroll 1
+  shot "real-review"        light -uiIPhone -route fix:clock-941
+  shot "real-review-lower"  light -uiIPhone -route fix:clock-941 -scroll 1
+  shot "real-gild"          light -uiIPhone -route gild
+  shot "real-setting"       light -uiIPhone -route tweak:SBShowStatusBarOverridesForRecording
+  shot "real-staged"        dark  -uiIPhone -route gild-staged
+  shot "real-preset"        light -uiIPhone -route preset:recording
+  shot "real-history"       light -uiIPhone -route history
+  shot "real-bluetooth"     light -uiIPhone -route bluetooth
+  shot "real-network"       light -uiIPhone -route network -assay.network.scopeAccepted YES
+  shot "real-network-lower" light -uiIPhone -route network -assay.network.scopeAccepted YES -scroll 1
+  shot "real-alchemy"       light -uiIPhone -route alchemy
+  shot "real-providers"     light -uiIPhone -route ai-settings
+  shot "real-minis"         light -uiIPhone -route minis-report
+  # The Mac engine, and what expert mode adds.
+  shot "mac-home"           light -hasOnboarded YES -engineMode mac -tab home
+  shot "mac-lab"            light -hasOnboarded YES -engineMode mac -tab lab
+  shot "mac-review"         light -hasOnboarded YES -engineMode mac -route fix:clock-941
+  shot "expert-setting"     light -uiDemo -expertMode YES -route tweak:SBShowStatusBarOverridesForRecording -scroll 0.6
+  # Last, because a dry run leaves a receipt.
+  shot "real-dry-run"       light -uiIPhone -route fix:clock-941 -state fix-dry
+  shot "real-refused"       light -uiIPhone -route fix:clock-941 -state fix-result
+  shot "real-history-after" light -uiIPhone -route history
   if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi
   exit 0
 fi

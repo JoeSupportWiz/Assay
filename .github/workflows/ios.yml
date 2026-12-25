@@ -11,9 +11,9 @@ on:
         options: [screenshots, ipa]
         default: screenshots
       capture_set:
-        description: "What to photograph. All is pages, states and themes together; dispatch those three separately to run them side by side. Sizes is the smallest and the largest iPhone. Starts opens every tab in every theme again and again. Asks is what Assay asks before it throws something away. Returns leaves Assay and comes back."
+        description: "What to photograph. All is pages, states and themes together; dispatch those three separately to run them side by side. Sizes is the smallest and the largest iPhone. Starts opens every tab in every theme again and again. Iphone is the app without samples. Asks is what Assay asks before it throws something away. Returns leaves Assay and comes back."
         type: choice
-        options: [all, pages, states, themes, sizes, asks, starts, returns, four-utilities, studio, acceptance, brand-audit, device-workflows]
+        options: [all, pages, states, themes, sizes, iphone, asks, starts, returns, four-utilities, studio, acceptance, brand-audit, device-workflows]
         default: all
       system:
         description: "Which iOS to photograph. 18 uses the older Mac image, which still has it. 17, the oldest one Assay runs on, is downloaded first."
