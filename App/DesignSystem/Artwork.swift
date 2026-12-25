@@ -204,7 +204,7 @@ extension Theme {
         case .millennium: [0xF4F2E8, 0xFFF6C9, 0x5CC84A, 0x7F9DB9, 0x0844C7].map { Color(hex: $0) }
         case .pinstripe: [0xF4F6F8, 0xFBE25C, 0x868B94, 0x3F75D8, 0x1B1B1D].map { Color(hex: $0) }
         case .wallpaper: palette?.colors ?? []
-        default: isDark ? [.butter, .mint, .sky, .lilac, .peach].map { (hue: ModuleHue) in hue.darkTile } : [Palette.peach, Palette.butter, Palette.mint, Palette.sky, Palette.lilac]
+        default: [Palette.peach, Palette.butter, Palette.mint, Palette.sky, Palette.lilac]
         }
     }
 }

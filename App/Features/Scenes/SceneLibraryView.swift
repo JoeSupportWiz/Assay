@@ -54,8 +54,8 @@ import SwiftUI
         let twin = scene == nil ? scenes.first { $0.appearance == live } : nil
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(alignment: .center, spacing: 18))
         return layout {
-            // What is on screen now, in front of the colours it is made of.
-            SceneFigure(theme: t, sheets: t.deck, reading: DeviceReading(model.snapshot?.facts ?? []), greeting: model.greeting, width: 108, gap: 10)
+            // What is on screen now, in front of the colours it is made of. A scene looks the same here as on its own page.
+            SceneFigure(theme: t, sheets: scene?.appearance.palette.colors ?? t.deck, reading: DeviceReading(model.snapshot?.facts ?? []), greeting: model.greeting, width: 108, gap: 10)
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("In use in Assay").typeStyle(.sub).foregroundStyle(t.ink2)
