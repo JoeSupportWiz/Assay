@@ -80,7 +80,8 @@ struct LabView: View {
     }
     private var checked: Text {
         guard let date = model.lastCheck else { return Text("Reads only. Changes nothing.") }
-        return Text("Checked at \(date, style: .time). Reads only.")
+        // Large text gives each sentence a line of its own, instead of one word left over.
+        return typeSize.isAccessibilitySize ? Text("Checked at \(date, style: .time).\nReads only.") : Text("Checked at \(date, style: .time). Reads only.")
     }
 
     private func row(_ finding: Finding, opens: Bool) -> some View {
