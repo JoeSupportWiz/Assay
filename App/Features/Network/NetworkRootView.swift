@@ -10,7 +10,6 @@ struct NetworkRootView: View {
     @State private var bonjour = NetBonjourService()
     @State private var probes = NetProbeStore()
     @State private var showScope = false
-    @State private var confirmReset = false
     @State private var typing = false
     @State private var report: NetReportCopy?
 
@@ -161,19 +160,16 @@ struct NetworkRootView: View {
             }
             .accessibilityElement(children: .combine)
             if scope.accepted {
-                RowAction("You may inspect this network", detail: "Confirmed by you, once for the app", verb: "Reset", role: .destructive) { confirmReset = true }
-                    .confirmationDialog("Reset the scope confirmation?", isPresented: $confirmReset, titleVisibility: .visible) {
-                        Button("Reset and stop browsing", role: .destructive) {
-                            bonjour.stop()
-                            // Opening a listed device looks up its address, so the list can't outlive the permission to do that.
-                            bonjour.clearResults()
-                            probes = NetProbeStore()
-                            scope.reset()
-                        }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("The list and every test result are cleared. You will be asked to confirm again before Assay looks at a network.")
-                    }
+                RowAction("You may inspect this network", detail: "Confirmed by you, once for the app", verb: "Reset", role: .destructive,
+                          asking: RowQuestion(title: "Reset your confirmation?",
+                                              message: "This clears the list and every test result. Assay asks you again before it looks at a network.",
+                                              verb: "Reset and stop looking")) {
+                    bonjour.stop()
+                    // Opening a listed device looks up its address, so the list can't outlive the permission to do that.
+                    bonjour.clearResults()
+                    probes = NetProbeStore()
+                    scope.reset()
+                }
             }
             Toggle(isOn: Binding(get: { bonjour.demoEnabled }, set: { bonjour.setDemo($0) })) {
                 VStack(alignment: .leading, spacing: 2) {

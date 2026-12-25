@@ -33,10 +33,10 @@ extension View {
     }
 
     /// CI only: with `-state ask` a page asks its question, as if its button had been tapped, so that the question can be photographed.
-    func previewAsk(_ asking: Binding<Bool>) -> some View {
+    func previewAsk(_ asking: Binding<Bool>, when asks: Bool = true) -> some View {
         #if DEBUG
         return task {
-            guard AssayPreviewArguments.state("ask") else { return }
+            guard asks, AssayPreviewArguments.state("ask") else { return }
             try? await Task.sleep(for: .seconds(5))
             asking.wrappedValue = true
         }

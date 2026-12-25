@@ -169,7 +169,6 @@ private struct PlannerBar: ViewModifier {
 @MainActor private struct LayoutSnapshotReview: View {
     let snapshot: LayoutSnapshot
     let restore: () -> Void
-    @State private var confirming = false
     @State private var restored = false
 
     var body: some View {
@@ -182,11 +181,8 @@ private struct PlannerBar: ViewModifier {
                 DisclosureGroup("App positions") {
                     VStack(alignment: .leading, spacing: 10) { ForEach(LayoutPlacement(snapshot.recipe).apps, id: \.cell) { ValueRow($0.name, LayoutPlacement.place($0.cell)) } }
                 }
-                RowAction("Restore as draft", detail: "Replaces what is in the planner", verb: "Restore") { confirming = true }
-                    .confirmationDialog("Replace the current draft?", isPresented: $confirming, titleVisibility: .visible) {
-                        Button("Replace draft") { restore(); restored = true }
-                        Button("Cancel", role: .cancel) { }
-                    } message: { Text("Saved copies stay unchanged.") }
+                RowAction("Restore as draft", detail: "Replaces what is in the planner", verb: "Restore",
+                          asking: RowQuestion(title: "Replace the current draft?", message: "Saved copies stay unchanged.", verb: "Replace draft", role: nil)) { restore(); restored = true }
             }
         }
         .pinned { NavigationLink("Place it on your iPhone") { PlacementWalkthrough(snapshot: snapshot) }.buttonStyle(PrimaryButtonStyle()) }

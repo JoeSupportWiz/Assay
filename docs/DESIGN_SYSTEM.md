@@ -31,7 +31,7 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 | `EmptyPlate` | An empty state with its one action |
 | `.pinned(when:, docked:) { … }` | The main action. Use `when:` to take it away. Branching around the page instead rebuilds it, which drops the keyboard and the scroll position. `docked` is for a bar that asks a question: a hairline ends the page above it |
 | `BarNote("…")` | The line above the main action: what it needs, or what it did. Two short sentences break between them |
-| `.confirmationDialog` on the button that asks | Before something is thrown away on purpose. From iOS 26 the question opens from the view it is attached to, so never attach it to the page. Use an `.alert` when a tap elsewhere would lose work, or when the button is gone by then |
+| `RowAction(…, asking:)`, or `.confirmationDialog` on the button that asks | Before something is thrown away on purpose. From iOS 26 the question opens from the view it is attached to, so never attach it to the page. Use an `.alert` when a tap elsewhere would lose work, or when the button is gone by then |
 | `.leaves(when: done)` | Closing a page or sheet from code. Don’t read `dismiss` in a pushed page: if the page also holds links, iOS can redraw it for ever and it never appears |
 | `PrimaryButtonStyle`, `SecondaryButtonStyle`, `SmallButtonStyle(tone:)`, `CardButtonStyle`, `ChipStyle` in a `ChipRow` | Buttons |
 | `.featureSurface()`, `.workSurface()`, `.tileSurface(hue)`, `.accentSurface()`, `.slabSurface()` | Ink with the offset sheet; the person’s own picture on that sheet; a module’s colour; butter for work in progress; plain paper |

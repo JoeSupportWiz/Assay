@@ -556,16 +556,17 @@ struct RowAction: View {
     @Environment(\.theme) private var t
     @Environment(\.isEnabled) private var enabled
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var isAsking = false
     let title: String, detail: String?, glyph: Glyph?, verb: String
     var role: ButtonRole? = nil
-    let action: () -> Void
-    init(_ title: String, detail: String? = nil, glyph: Glyph? = nil, verb: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
-        self.title = title; self.detail = detail; self.glyph = glyph; self.verb = verb; self.role = role; self.action = action
+    let question: RowQuestion?, action: () -> Void
+    init(_ title: String, detail: String? = nil, glyph: Glyph? = nil, verb: String, role: ButtonRole? = nil, asking question: RowQuestion? = nil, action: @escaping () -> Void) {
+        self.title = title; self.detail = detail; self.glyph = glyph; self.verb = verb; self.role = role; self.question = question; self.action = action
     }
     var body: some View {
         let large = typeSize.isAccessibilitySize
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: Metrics.gap))
-        Button(role: role, action: action) {
+        Button(role: role) { if question == nil { action() } else { isAsking = true } } label: {
             layout {
                 RowLabel(title, detail: detail, glyph: glyph)
                 Text(verb).typeStyle(.sub).fontWeight(.semibold)
@@ -573,11 +574,23 @@ struct RowAction: View {
                     .padding(.horizontal, 14).padding(.vertical, 7)
                     .background(t.ink.opacity(enabled ? 0.08 : 0.04), in: t.pill)
                     .fixedSize(horizontal: !large, vertical: true)
+                    // On the verb and not on the row, because that is where iOS 26 opens it from.
+                    .confirmationDialog(question?.title ?? "", isPresented: $isAsking, titleVisibility: .visible) {
+                        Button(question?.verb ?? verb, role: question?.role, action: action)
+                        Button("Cancel", role: .cancel) { }
+                    } message: { Text(question?.message ?? "") }
             }
         }
         .hairline(from: glyph == nil ? Metrics.rowH : Metrics.glyphInset)
         .accessibilityLabel(detail.map { "\(verb), \(title), \($0)" } ?? "\(verb), \(title)")
+        .previewAsk($isAsking, when: question != nil)
     }
+}
+
+/// What a `RowAction` asks before it acts. `verb` is the answer that goes ahead.
+struct RowQuestion {
+    let title: String, message: String, verb: String
+    var role: ButtonRole? = .destructive
 }
 
 /// One option out of several. The chosen one is marked by shape as well as by weight.

@@ -155,6 +155,7 @@ if [[ "$SET" == asks ]]; then
   WAIT=11 shot "ask-clock"  light -uiDemo -route display-check -state clock-result,ask -scroll 0.7
   WAIT=11 shot "ask-delete" light -uiDemo -tab scenes -state scenes-saved,scene-review,ask -scroll 1
   WAIT=11 shot "ask-canvas" light -uiDemo -route canvas -canvasSample -state canvas-replaced,ask
+  WAIT=11 shot "ask-reset"  light -uiDemo -route network -assay.network.scopeAccepted YES -state ask -scroll 1
   WAIT=11 shot "ask-picker" light -uiDemo -route crash-review -state crash-picker
   if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi
   exit 0

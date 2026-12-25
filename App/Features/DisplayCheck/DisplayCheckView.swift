@@ -20,7 +20,6 @@ struct DisplayCheckView: View {
     @State private var ready = false
     /// Ten minutes have, so a second reading can no longer make a pair.
     @State private var expired = false
-    @State private var clearing = false
     private enum Field: Hashable { case status, reference }
     @FocusState private var field: Field?
 
@@ -45,7 +44,6 @@ struct DisplayCheckView: View {
         .pinned { action }
         .animation(Motion.settle, value: clock.samples.count)
         .animation(Motion.settle, value: ready)
-        .previewAsk($clearing)
         .task(id: clock.samples.count) {
             guard clock.samples.count == 1, let first else { return }
             do {
@@ -61,12 +59,10 @@ struct DisplayCheckView: View {
         .onAppear(perform: preview)
     }
 
-    private func startAgain(_ detail: String) -> some View {
-        RowAction("Start again", detail: detail, verb: "Clear") { clearing = true }
-            .confirmationDialog("Clear these readings?", isPresented: $clearing, titleVisibility: .visible) {
-                Button("Clear readings", role: .destructive) { clear() }
-                Button("Cancel", role: .cancel) { }
-            } message: { Text("They aren’t saved anywhere else.") }
+    private func startAgain(both: Bool) -> some View {
+        RowAction("Start again", detail: both ? "Clears both readings" : "Clears the first reading", verb: "Clear",
+                  asking: both ? RowQuestion(title: "Clear both readings?", message: "They aren’t saved anywhere else.", verb: "Clear readings")
+                               : RowQuestion(title: "Clear this reading?", message: "It isn’t saved anywhere else.", verb: "Clear reading"), action: clear)
     }
 
     // MARK: This iPhone's clock
@@ -121,7 +117,7 @@ struct DisplayCheckView: View {
             } else {
                 StepRow("Second reading", detail: expired ? "More than ten minutes have passed, so this pair can’t be compared." : nil, .waiting)
             }
-            if first != nil, !expired { startAgain("Clears the first reading") }
+            if first != nil, !expired { startAgain(both: false) }
         }
     }
 
@@ -161,7 +157,7 @@ struct DisplayCheckView: View {
             }
             if let elapsed = clock.elapsedDescription { Text(elapsed).typeStyle(.sub).foregroundStyle(t.ink2) }
             exactText
-            startAgain("Clears both readings")
+            startAgain(both: true)
         }
     }
 
