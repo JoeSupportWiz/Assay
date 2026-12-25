@@ -88,12 +88,13 @@ shot() { # name, appearance, args...
   xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null
   # A page that is scrolled starts moving once it has settled.
   if [[ " $* " == *" -scroll "* ]]; then sleep "${WAIT:-7}"; else sleep "${WAIT:-4}"; fi
-  # Done once two pictures in a row are the same and show something. A cold simulator can still be on the empty launch screen.
-  # A page with a running clock never rests, so it gets a few tries and keeps the last one.
+  # A simulator that has just started can take half a minute to show an app for the first time, so an empty page gets well over a minute.
   snap "$now"
+  for wait in $(seq 20); do check empty "$now" || break; sleep 3; snap "$now"; done
+  # Done once two pictures in a row are the same. A page with a running clock never rests, so it gets a few tries and keeps the last one.
   for attempt in 1 2 3 4 5; do
     mv "$now" "$before"; sleep 0.7; snap "$now"
-    if check empty "$now"; then sleep 3; elif check same "$before" "$now"; then break; fi
+    if check same "$before" "$now"; then break; fi
   done
   rm -f "$before"
   if check empty "$now"; then EMPTY="$EMPTY $name"; echo "  ✗ $name is empty"; stuck; else echo "  ✓ $name"; fi
@@ -106,7 +107,7 @@ opens() { # name, appearance, args...
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   pid=$(xcrun simctl launch "$UDID" "$BUNDLE" "$@" | awk '{ print $NF }')
   sleep 1.5
-  for attempt in $(seq 20); do
+  for attempt in $(seq 45); do
     snap "$now"
     if ! check empty "$now"; then echo "  ✓ $name, $((SECONDS - began)) s, of which the app worked$(ps -o time= -p "$pid" || true)"; rm -f "$now"; return 0; fi
     sleep 1
