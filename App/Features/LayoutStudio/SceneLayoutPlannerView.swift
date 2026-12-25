@@ -51,7 +51,7 @@ import SwiftUI
         .animation(Motion.settle, value: draft)
         .modifier(PlannerBar(saved: lastSave?.recipe == draft ? lastSave : nil, blank: draft == LayoutRecipe(),
                              reason: draft.title.isEmpty ? "Name the page to save it." : sceneMissing ? "The linked scene is unavailable. Choose another, or No scene." : nil, problem: saveProblem, save: save))
-        .confirmationDialog("Replace this unsaved draft?", isPresented: $confirmStarter, titleVisibility: .visible) {
+        .alert("Replace this unsaved draft?", isPresented: $confirmStarter) {
             Button("Use recipe") { if let starter = awaitingStarter { draft = starter.recipe; lastSave = nil }; awaitingStarter = nil }
             Button("Cancel", role: .cancel) { awaitingStarter = nil }
         } message: { Text("Saved layouts stay unchanged.") }

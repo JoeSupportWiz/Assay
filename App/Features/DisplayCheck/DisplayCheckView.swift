@@ -45,10 +45,7 @@ struct DisplayCheckView: View {
         .pinned { action }
         .animation(Motion.settle, value: clock.samples.count)
         .animation(Motion.settle, value: ready)
-        .confirmationDialog("Clear these readings?", isPresented: $clearing, titleVisibility: .visible) {
-            Button("Clear readings", role: .destructive) { clear() }
-            Button("Cancel", role: .cancel) { }
-        } message: { Text("They aren’t saved anywhere else.") }
+        .previewAsk($clearing)
         .task(id: clock.samples.count) {
             guard clock.samples.count == 1, let first else { return }
             do {
@@ -62,6 +59,14 @@ struct DisplayCheckView: View {
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.data], onCompletion: read)
         .onAppear(perform: preview)
+    }
+
+    private func startAgain(_ detail: String) -> some View {
+        RowAction("Start again", detail: detail, verb: "Clear") { clearing = true }
+            .confirmationDialog("Clear these readings?", isPresented: $clearing, titleVisibility: .visible) {
+                Button("Clear readings", role: .destructive) { clear() }
+                Button("Cancel", role: .cancel) { }
+            } message: { Text("They aren’t saved anywhere else.") }
     }
 
     // MARK: This iPhone's clock
@@ -116,7 +121,7 @@ struct DisplayCheckView: View {
             } else {
                 StepRow("Second reading", detail: expired ? "More than ten minutes have passed, so this pair can’t be compared." : nil, .waiting)
             }
-            if first != nil, !expired { RowAction("Start again", detail: "Clears the first reading", verb: "Clear") { clearing = true } }
+            if first != nil, !expired { startAgain("Clears the first reading") }
         }
     }
 
@@ -156,7 +161,7 @@ struct DisplayCheckView: View {
             }
             if let elapsed = clock.elapsedDescription { Text(elapsed).typeStyle(.sub).foregroundStyle(t.ink2) }
             exactText
-            RowAction("Start again", detail: "Clears both readings", verb: "Clear") { clearing = true }
+            startAgain("Clears both readings")
         }
     }
 

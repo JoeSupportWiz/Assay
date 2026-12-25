@@ -52,7 +52,9 @@ import SwiftUI
             .task(id: sceneID) {
                 do { linked = try LayoutArchive.local().load().first { $0.recipe.sceneID == sceneID }; planIssue = false } catch { planIssue = true }
             }
-            .confirmationDialog("Review this scene’s Home Screen plan?", isPresented: $offerLinked, titleVisibility: .visible) {
+            .previewAsk($confirmDelete)
+            // An alert, because the button that led here is gone once the scene is in use.
+            .alert("Review this scene’s Home Screen plan?", isPresented: $offerLinked) {
                 Button("Review placement guide") { showLinked = true }
                 Button("Not now", role: .cancel) { }
             } message: { Text("The Assay appearance changed. Your icons and widgets have not moved.") }

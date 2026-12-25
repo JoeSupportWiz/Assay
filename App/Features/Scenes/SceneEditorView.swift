@@ -50,7 +50,13 @@ enum ScenePalettes {
                 notes
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if draft == initial { finished = true } else { leaving = true } } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if draft == initial { finished = true } else { leaving = true } }
+                        .confirmationDialog(creating ? "Discard this scene?" : "Discard your changes?", isPresented: $leaving, titleVisibility: .visible) {
+                            Button("Discard", role: .destructive) { finished = true }
+                            Button("Keep editing", role: .cancel) { }
+                        }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         do { try SceneLibraryStore.shared.save(draft, creating: creating); finished = true }
@@ -59,10 +65,7 @@ enum ScenePalettes {
                     .disabled(unnamed)
                 }
             }
-            .confirmationDialog(creating ? "Discard this scene?" : "Discard your changes?", isPresented: $leaving, titleVisibility: .visible) {
-                Button("Discard", role: .destructive) { finished = true }
-                Button("Keep editing", role: .cancel) { }
-            }
+            .previewAsk($leaving)
             .sceneProblem($problem)
         }
         .interactiveDismissDisabled(draft != initial)

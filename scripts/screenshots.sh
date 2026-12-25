@@ -7,6 +7,7 @@
 #   themes  the other themes, and large text
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
 # "starts" photographs nothing worth keeping. It opens every tab in every theme, again and again, to see that Assay always gets going.
+# "asks" is what Assay asks before it throws something away, and the file picker it opens.
 # "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
 # A page that comes out empty is named at the end and fails the run. Its picture is kept, and the log says what the app was busy with.
@@ -141,6 +142,22 @@ if [[ "$SET" == returns ]]; then
   alike "picker" "picker-lock"           "with the privacy lock on, a file can't be chosen"
   if [ -n "$LOST$EMPTY" ]; then echo "::error::Something was lost or showed through:$LOST$EMPTY"; exit 1; fi
   echo "Everything was still there"; exit 0
+fi
+
+if [[ "$SET" == asks ]]; then
+  start usual
+  # The question comes five seconds after the page, once a scrolled page has come to rest.
+  for look in light dark; do
+    WAIT=11 shot "ask-chat-$look"   "$look" -uiDemo -route alchemy -state alchemy-ask,ask
+    WAIT=11 shot "ask-scene-$look"  "$look" -uiDemo -tab scenes -state scene-draft,ask
+    WAIT=11 shot "ask-staged-$look" "$look" -uiDemo -route gild-staged -state ask
+  done
+  WAIT=11 shot "ask-clock"  light -uiDemo -route display-check -state clock-result,ask -scroll 0.7
+  WAIT=11 shot "ask-delete" light -uiDemo -tab scenes -state scenes-saved,scene-review,ask -scroll 1
+  WAIT=11 shot "ask-canvas" light -uiDemo -route canvas -canvasSample -state canvas-replaced,ask
+  WAIT=11 shot "ask-picker" light -uiDemo -route crash-review -state crash-picker
+  if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi
+  exit 0
 fi
 
 if [[ "$SET" == sizes ]]; then

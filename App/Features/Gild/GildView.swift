@@ -283,13 +283,14 @@ struct ReviewBar: View {
                 VStack(alignment: .leading, spacing: 4) { reviewButton; discardButton }
             }
             .layoutPriority(1)
+            .confirmationDialog("Discard \(ts.stagedCount) staged changes?", isPresented: $asking, titleVisibility: .visible) {
+                Button("Discard changes", role: .destructive, action: discard)
+            } message: { Text("Nothing has been applied, so nothing needs undoing.") }
         }
         .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { shape.fill(t.hero) }.overlay { shape.strokeBorder(t.heroEdge, lineWidth: 1).allowsHitTesting(false) }
-        .confirmationDialog("Discard \(ts.stagedCount) staged changes?", isPresented: $asking, titleVisibility: .visible) {
-            Button("Discard changes", role: .destructive, action: discard)
-        } message: { Text("Nothing has been applied, so nothing needs undoing.") }
+        .previewAsk($asking)
     }
     private var discardButton: some View {
         Button("Discard") { if model.tweaks.stagedCount > 1 { asking = true } else { discard() } }

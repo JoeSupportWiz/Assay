@@ -32,6 +32,19 @@ extension View {
         #endif
     }
 
+    /// CI only: with `-state ask` a page asks its question, as if its button had been tapped, so that the question can be photographed.
+    func previewAsk(_ asking: Binding<Bool>) -> some View {
+        #if DEBUG
+        return task {
+            guard AssayPreviewArguments.state("ask") else { return }
+            try? await Task.sleep(for: .seconds(5))
+            asking.wrappedValue = true
+        }
+        #else
+        return self
+        #endif
+    }
+
     /// CI only: `-state name` opens a page that is otherwise behind a tap. Release builds carry none of it.
     func previewPage<Destination: View>(_ name: String, @ViewBuilder _ destination: @escaping () -> Destination) -> some View {
         #if DEBUG

@@ -73,7 +73,9 @@ import UniformTypeIdentifiers
             case .failure(let error): if (error as NSError).code != NSUserCancelledError { problem = ("Not exported", "The edited copy could not be saved there. Try another folder.") }
             }
         }
-        .confirmationDialog("Leave your replacement?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { exit in
+        .previewAsk(Binding(get: { leaving != nil }, set: { leaving = $0 ? .project : nil }))
+        // An alert, because a tap on another picture isn't meant to throw anything away.
+        .alert("Leave your replacement?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving) { exit in
             Button("Discard replacement", role: .destructive) {
                 switch exit {
                 case .picture(let name): load(name)

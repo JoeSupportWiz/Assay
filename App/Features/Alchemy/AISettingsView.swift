@@ -114,9 +114,6 @@ struct AIProviderDetailView: View {
             }
         }
         .onChange(of: target) { testResult = nil; keyError = nil }
-        .confirmationDialog("Delete the saved key?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete key", role: .destructive) { ai.deleteKey(for: kind); testResult = nil }
-        }
     }
 
     private var second: String {
@@ -222,7 +219,12 @@ struct AIProviderDetailView: View {
                     }
                     .padding(.vertical, 4)
                 }
-                if masked != nil { Button("Delete key", role: .destructive) { confirmDelete = true } }
+                if masked != nil {
+                    Button("Delete key", role: .destructive) { confirmDelete = true }
+                        .confirmationDialog("Delete the saved key?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button("Delete key", role: .destructive) { ai.deleteKey(for: kind); testResult = nil }
+                        }
+                }
             }
         }
     }

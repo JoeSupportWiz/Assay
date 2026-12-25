@@ -42,10 +42,7 @@ struct AlchemyRootView: View {
                 // A setting changed, so the reason the question wasn't sent may be gone.
                 if !chat.canRetry { chat.errorText = nil }
             }
-            .confirmationDialog("Start a new chat?", isPresented: $clearing, titleVisibility: .visible) {
-                Button("Clear this chat", role: .destructive) { chat.reset() }
-                Button("Keep it", role: .cancel) {}
-            } message: { Text("Assay does not keep a copy of this conversation.") }
+            .previewAsk($clearing)
             .sheet(isPresented: $settingUp) { ChatSetupSheet(chat: chat, snapshot: snapshot).environment(\.theme, t) }
         }
         .sheet(item: $chat.pending) { p in
@@ -58,6 +55,10 @@ struct AlchemyRootView: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if talking {
                 Button { clearing = true } label: { Image(systemName: "square.and.pencil") }.accessibilityLabel("New chat")
+                    .confirmationDialog("Start a new chat?", isPresented: $clearing, titleVisibility: .visible) {
+                        Button("Clear this chat", role: .destructive) { chat.reset() }
+                        Button("Keep it", role: .cancel) {}
+                    } message: { Text("Assay does not keep a copy of this conversation.") }
                 Button { settingUp = true } label: { Image(systemName: "slider.horizontal.3") }.accessibilityLabel("What goes with each question")
             } else {
                 NavigationLink { AISettingsView() } label: { Image(systemName: "gearshape") }.accessibilityLabel("AI settings")

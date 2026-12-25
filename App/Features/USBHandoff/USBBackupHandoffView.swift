@@ -43,7 +43,13 @@ import UniformTypeIdentifiers
             case .pending(let pending)?:
                 steps(pending)
                 helper
-                Slab { Button("Abandon this request", role: .destructive) { selectedJob = pending; abandoning = true } }
+                Slab {
+                    Button("Abandon this request", role: .destructive) { selectedJob = pending; abandoning = true }
+                        .confirmationDialog("Abandon this request?", isPresented: $abandoning, titleVisibility: .visible, presenting: selectedJob) { pending in
+                            Button("Abandon request", role: .destructive) { change(at: .request) { try $0.abandon(pending) } }
+                            Button("Keep request", role: .cancel) {}
+                        } message: { _ in Text("This iPhone will reject its receipt. This does not stop a backup already running on your Mac.") }
+                }
             case .received(let receipt)?:
                 result(receipt)
             }
@@ -72,10 +78,6 @@ import UniformTypeIdentifiers
             case .failure(let error): if !cancelled(error) { message = Message(kind: .problem, title: "Receipt not opened", detail: "Try choosing it again in Files.", place: .result) }
             }
         }
-        .confirmationDialog("Abandon this request?", isPresented: $abandoning, titleVisibility: .visible, presenting: selectedJob) { pending in
-            Button("Abandon request", role: .destructive) { change(at: .request) { try $0.abandon(pending) } }
-            Button("Keep request", role: .cancel) {}
-        } message: { _ in Text("This iPhone will reject its receipt. This does not stop a backup already running on your Mac.") }
         .sheet(isPresented: $launcherHelp) { StartOnMacSheet().environment(\.theme, t) }
     }
 

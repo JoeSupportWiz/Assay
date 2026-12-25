@@ -56,18 +56,6 @@ struct NetworkRootView: View {
         .pinned { if !typing { action } }
         .sheet(isPresented: $showScope) { NetScopeSheet(scope: scope, isPresented: $showScope).environment(\.theme, t) }
         .sheet(item: $report) { NetReportSheet(report: $0).environment(\.theme, t) }
-        .confirmationDialog("Reset the scope confirmation?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Reset and stop browsing", role: .destructive) {
-                bonjour.stop()
-                // Opening a listed device looks up its address, so the list can't outlive the permission to do that.
-                bonjour.clearResults()
-                probes = NetProbeStore()
-                scope.reset()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The list and every test result are cleared. You will be asked to confirm again before Assay looks at a network.")
-        }
         .onAppear {
             if demoLaunch { bonjour.setDemo(true) }
             bonjour.screenAppeared()
@@ -174,6 +162,18 @@ struct NetworkRootView: View {
             .accessibilityElement(children: .combine)
             if scope.accepted {
                 RowAction("You may inspect this network", detail: "Confirmed by you, once for the app", verb: "Reset", role: .destructive) { confirmReset = true }
+                    .confirmationDialog("Reset the scope confirmation?", isPresented: $confirmReset, titleVisibility: .visible) {
+                        Button("Reset and stop browsing", role: .destructive) {
+                            bonjour.stop()
+                            // Opening a listed device looks up its address, so the list can't outlive the permission to do that.
+                            bonjour.clearResults()
+                            probes = NetProbeStore()
+                            scope.reset()
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("The list and every test result are cleared. You will be asked to confirm again before Assay looks at a network.")
+                    }
             }
             Toggle(isOn: Binding(get: { bonjour.demoEnabled }, set: { bonjour.setDemo($0) })) {
                 VStack(alignment: .leading, spacing: 2) {
