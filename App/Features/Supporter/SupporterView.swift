@@ -16,7 +16,7 @@ import SwiftUI
                 ForEach(store.products, id: \.id) { option($0) }
                 if store.busy {
                     WorkingRow("Waiting for the App Store")
-                } else if store.loadingProducts {
+                } else if store.loadingProducts, store.products.isEmpty || store.catalogueNotice != nil {
                     WorkingRow("Loading the options")
                 } else if let note = store.catalogueNotice {
                     Notice(.info, store.products.isEmpty ? "No options to show" : "Some options are missing", detail: note)
