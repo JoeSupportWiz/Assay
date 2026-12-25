@@ -700,8 +700,10 @@ struct ValueRow: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) { name.lineLimit(1); Spacer(minLength: 8); amount.lineLimit(1) }
-            VStack(alignment: .leading, spacing: 3) { name; amount }.frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 12) { name.lineLimit(1); Spacer(minLength: 8); amount(.mono).lineLimit(1) }
+            // Smaller but in one piece, because iOS breaks a long key with a hyphen that isn't part of it.
+            if mono { VStack(alignment: .leading, spacing: 3) { name; amount(.monoSmall).lineLimit(1) }.frame(maxWidth: .infinity, alignment: .leading) }
+            VStack(alignment: .leading, spacing: 3) { name; amount(.mono) }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(evidence?.word ?? "")
@@ -713,8 +715,8 @@ struct ValueRow: View {
             Text(label).typeStyle(.body).foregroundStyle(evidence == nil ? t.ink : t.ink2)
         }
     }
-    private var amount: some View {
-        Text(value).typeStyle(mono ? .mono : .body).foregroundStyle(evidence == nil ? t.ink2 : t.ink).monospacedDigit().textSelection(.enabled)
+    private func amount(_ style: TypeRole) -> some View {
+        Text(value).typeStyle(mono ? style : .body).foregroundStyle(evidence == nil ? t.ink2 : t.ink).monospacedDigit().textSelection(.enabled)
     }
 }
 

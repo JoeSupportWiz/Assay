@@ -39,12 +39,15 @@ struct Symptom: Identifiable, Hashable {
         return score
     }
 
+    /// Names keep their capitals: "no Apple logo", and "Lock Screen clock" at the very start.
+    private var titleInline: String { title.hasPrefix("Lock Screen") ? title : title.prefix(1).lowercased() + title.dropFirst() }
+
     /// Fix plan given what's currently on the device (`current`), or the expected value if unknown.
     func plan(current: PlistValue?) -> OperationPlan? {
         guard let culprit else { return nil }
         let known = current != nil
         let change = Change(label: fixLabel, target: culprit, before: current ?? culpritValue, after: nil, tier: tier, beforeKnown: known)
-        return OperationPlan(title: "Fix: " + title.lowercased(), kind: .fix, changes: [change], needsRespring: needsRespring, userCheck: userCheck)
+        return OperationPlan(title: "Fix: " + titleInline, kind: .fix, changes: [change], needsRespring: needsRespring, userCheck: userCheck)
     }
 }
 

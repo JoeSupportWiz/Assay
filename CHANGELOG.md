@@ -38,6 +38,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - Switching to or from Millennium and Pinstripe did the same. It doesn’t any more, and on iOS 17 and 18 their tab bars have their own colour.
 - On iOS 26 the tab you’re on stays readable. A dark card behind the tab bar used to hide its name, so pages now fade out before they reach the bar.
 - File pickers and dialogs no longer have green buttons, a leftover from the first version.
+- The title of a fix keeps the capitals of a name: “Fix: no Apple logo on restart”.
 - A status tick no longer appears in widgets when nothing has been checked.
 
 **In this repository**

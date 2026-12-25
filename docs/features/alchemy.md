@@ -25,7 +25,7 @@ Turn on **Demo replies**. The answers are written in advance, start with “Demo
 | OpenAI, Anthropic, Google, OpenRouter | Your own API key |
 | Ollama | An address on your network. No key |
 | Any service that speaks OpenAI’s format | An address, a model name, and a key unless it’s on your own network |
-| Minis | Nothing here yet. Use [Analyse with Minis](minis.md) |
+| Minis | A local address that speaks OpenAI’s format. For the Minis app itself, use [Analyse with Minis](minis.md) |
 
 Each page says where your words go: **Stays on this phone**, **Stays on your LAN** or **Leaves your phone**.
 
