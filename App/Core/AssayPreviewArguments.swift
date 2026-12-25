@@ -72,11 +72,13 @@ private struct PreviewScroll: ViewModifier {
 
 private struct PreviewPage<Destination: View>: ViewModifier {
     @State private var shown = false
+    /// Once is enough: the page may close itself again.
+    @State private var opened = false
     let name: String
     let destination: () -> Destination
     func body(content: Content) -> some View {
         content.navigationDestination(isPresented: $shown) { destination() }
-            .task { if AssayPreviewArguments.state(name) { shown = true } }
+            .task { if AssayPreviewArguments.state(name), !opened { opened = true; shown = true } }
     }
 }
 #endif

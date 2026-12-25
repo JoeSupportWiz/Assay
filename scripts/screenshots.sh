@@ -181,17 +181,20 @@ if [[ "$SET" == openings ]]; then
     noted ready
   }
   noted() { for wait in $(seq 400); do if grep -q "^$1" "$notes" 2>/dev/null; then return 0; fi; sleep 0.5; done; EMPTY="$EMPTY $1"; }
-  report() { sample "$1" "$2" 1 -mayDie "${@:4}" -file "$OUT/$3.txt" >/dev/null 2>&1 || sudo -n sample "$1" "$2" 1 -mayDie "${@:4}" -file "$OUT/$3.txt" >/dev/null 2>&1 || true; }
+  report() { # name, seconds, one look every so many milliseconds
+    local pid file="$OUT/opening-$1.txt"
+    for wait in $(seq 200); do pid="$(pgrep -nx Assay)" && break; sleep 0.05; done
+    sample "$pid" "$2" "$3" -mayDie -file "$file" >/dev/null 2>&1 || sudo -n sample "$pid" "$2" "$3" -mayDie -file "$file" >/dev/null 2>&1 || true
+  }
   tabs="studio home lab home scenes home more home"
   pages="bluetooth back network back file-vault back history back bench back gild back alchemy back signet back canvas back signer-preflight back build-library back appearance back"
-  for moves in "$tabs $tabs" "$pages $pages"; do tour "$moves"; noted done; sed 's/^/  /' "$notes"; done
-  # Where the time went.
-  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
-  (sleep 2; xcrun simctl launch "$UDID" "$BUNDLE" -uiDemo -theme auto) >/dev/null &
-  report Assay 8 opening-start -wait
-  for page in studio lab scenes more bluetooth signer-preflight; do
-    tour "$page"; report "$(pgrep -nx Assay)" 5 "opening-$page"
-  done
+  tour "$tabs $tabs"; noted done; sed 's/^/  /' "$notes"
+  tour "$pages $pages"; report tour 60 5; noted done; sed 's/^/  /' "$notes"
+  # Where the time went, on the way in and page by page.
+  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true; sleep 2
+  (sleep 1; xcrun simctl launch "$UDID" "$BUNDLE" -uiDemo -theme auto) >/dev/null &
+  report start 8 1
+  for page in studio lab gild alchemy signet bluetooth signer-preflight appearance; do tour "$page"; report "$page" 5 1; done
   if [ -n "$EMPTY" ]; then echo "::error::Assay never got to:$EMPTY"; exit 1; fi
   exit 0
 fi
