@@ -60,6 +60,7 @@ struct OnboardingView: View {
             facts = LocalFacts.collect()
             try? await Task.sleep(for: .milliseconds(250))
             opened = true
+            if AssayPreviewArguments.state("onboard-walk") { walk() }
         }
     }
 
@@ -122,8 +123,15 @@ struct OnboardingView: View {
 
     private func finish(_ mode: EngineMode) {
         model.engineMode = mode
-        model.hasOnboarded = true
+        withAnimation(Motion.settle) { model.hasOnboarded = true }
         Task { await model.refresh() }
+    }
+    /// CI only: both steps and on to Home, to be filmed.
+    private func walk() {
+        Task {
+            try? await Task.sleep(for: .seconds(4)); path = [.engine]
+            try? await Task.sleep(for: .seconds(4)); finish(.demo)
+        }
     }
 }
 

@@ -10,7 +10,7 @@
 # "iphone" is the app as a real iPhone shows it: no samples, and nothing saved yet.
 # "asks" is what Assay asks before it throws something away, and the file picker it opens.
 # "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
-# "moves" films Assay as it changes tabs, opens and closes pages, runs a check and a fix, and changes its look, to be watched one frame at a time.
+# "moves" films Assay as it welcomes someone, changes tabs, opens and closes pages, runs a check and a fix, and changes its look, to be watched one frame at a time.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
 # A page that comes out empty is named at the end and fails the run. Its picture is kept, and the log says what the app and iOS were doing.
 set -euo pipefail
@@ -175,6 +175,7 @@ film() { # name, seconds, args...
 if [[ "$SET" == moves ]]; then
   start usual; xcrun simctl ui "$UDID" appearance light
   opens "start-first" light -uiDemo -theme auto
+  film "move-first"  18 -onboarding -theme auto -state onboard-walk
   film "move-pages"  26 -uiDemo -theme auto -moves "lab history receipt:213 back back bluetooth back"
   film "move-studio" 26 -uiDemo -theme auto -moves "studio gild gild-staged back alchemy back more"
   film "move-check"  12 -uiDemo -theme auto -moves "check"

@@ -42,7 +42,7 @@ struct RootView: View {
     var body: some View {
         let theme = model.theme(for: scheme, contrast: contrast)
         ZStack {
-            if model.hasOnboarded { MainShell() } else { OnboardingView() }
+            if model.hasOnboarded { MainShell().transition(.opacity) } else { OnboardingView().transition(.opacity) }
             ToastHost()
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { statusBar = $0 }

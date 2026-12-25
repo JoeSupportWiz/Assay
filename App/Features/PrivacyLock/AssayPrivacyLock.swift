@@ -127,10 +127,13 @@ struct AssayPrivacyGate<Content: View>: View {
     func open() {
         guard let window else { return }
         self.window = nil
-        window.isHidden = true
+        // Closing is instant. Opening fades, with the page already in place underneath.
+        window.isUserInteractionEnabled = false
+        window.accessibilityElementsHidden = true
+        UIView.animate(withDuration: 0.2) { window.alpha = 0 } completion: { _ in window.isHidden = true }
         guard locked else { return }
         locked = false
-        for other in window.windowScene?.windows ?? [] { other.accessibilityElementsHidden = false }
+        for other in window.windowScene?.windows ?? [] where other !== window { other.accessibilityElementsHidden = false }
         front?.makeKey()
         UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
