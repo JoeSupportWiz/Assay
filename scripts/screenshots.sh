@@ -97,8 +97,17 @@ stuck() {
   if missing "$report.png"; then echo "    Asked for again, it still doesn't come."; else echo "    Asked for again, the page is there."; fi
 }
 
+rest() { # picture: takes it again until two in a row are the same. A page with a running clock never rests, so it gets a few tries and keeps the last one.
+  local before="$OUT/.before.png"
+  for attempt in 1 2 3 4 5; do
+    mv "$1" "$before"; sleep 0.7; snap "$1"
+    if check same "$before" "$1"; then break; fi
+  done
+  rm -f "$before"
+}
+
 shot() { # name, appearance, args...
-  local name="$1" now="$OUT/$1.png" before="$OUT/.before.png" pid; LOOK="$2"; shift 2
+  local name="$1" now="$OUT/$1.png" pid; LOOK="$2"; shift 2
   # The app remembers its theme between launches, so every shot names one.
   [[ " $* " == *" -theme "* ]] || set -- "$@" -theme auto
   SINCE=$(date '+%Y-%m-%d %H:%M:%S')
@@ -110,12 +119,7 @@ shot() { # name, appearance, args...
   # A simulator that has just started can take half a minute to show an app for the first time, so a page gets well over a minute to come.
   snap "$now"
   for wait in $(seq 20); do missing "$now" || break; sleep 3; snap "$now"; done
-  # Done once two pictures in a row are the same. A page with a running clock never rests, so it gets a few tries and keeps the last one.
-  for attempt in 1 2 3 4 5; do
-    mv "$now" "$before"; sleep 0.7; snap "$now"
-    if check same "$before" "$now"; then break; fi
-  done
-  rm -f "$before"
+  rest "$now"
   if missing "$now"; then EMPTY="$EMPTY $name"; echo "  ✗ $name never came"; stuck
   elif ! kill -0 "$pid" 2>/dev/null; then EMPTY="$EMPTY $name"; echo "  ✗ $name: Assay quit"; stuck
   else echo "  ✓ $name"; fi
@@ -172,7 +176,8 @@ leaves() { # name, args...: goes to Settings and comes back, five times. Assay h
   key="$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)/tmp/unlock"
   for round in 1 2 3 4 5; do
     xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 4
-    xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null; sleep 3; snap "$OUT/$name-locked.png"
+    # A slow Mac can still be sliding Assay in, with the picture iOS kept of it.
+    xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null; sleep 3; snap "$OUT/$name-locked.png"; rest "$OUT/$name-locked.png"
     touch "$key"; sleep 5; snap "$OUT/$name-after.png"
     alike "locked" "$name-locked"        "something shows through the privacy lock"
     alike "$name-before" "$name-after"   "what was open is gone"
