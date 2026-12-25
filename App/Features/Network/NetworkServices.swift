@@ -267,8 +267,9 @@ final class NetBonjourService {
                                            firstSeen: now, lastSeen: now))
             }
         }
-        // Anything of this type that is no longer advertised stays in the list, marked as gone, with its last-seen time.
-        for i in services.indices where services[i].type == type && !present.contains(services[i].id) {
+        // What this look has heard from and no longer does stays in the list, marked as gone, with its last-seen time.
+        // Answers come in a few at a time, so what hasn't answered yet isn't gone. It gets five seconds, in `forgetMissing`.
+        for i in services.indices where services[i].type == type && !present.contains(services[i].id) && services[i].lastSeen >= (startedAt ?? .distantPast) {
             services[i].isPresent = false
         }
     }

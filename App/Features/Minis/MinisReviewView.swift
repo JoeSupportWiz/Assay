@@ -118,7 +118,7 @@ struct MinisReviewView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 13) {
                     let shown = current == nil ? nil : report
-                    part("Device facts", shown.map { $0.facts.map(\.name).joined(separator: ", ") } ?? "iOS version, battery, power and heat", count: shown?.facts.count)
+                    part("Device facts", shown.map { $0.facts.map(\.name).joined(separator: ", ") } ?? (mode == .demo ? "The status bar override" : "iOS version, battery, power and heat"), count: shown?.facts.count)
                     part("Check findings", "By name, with how sure each one is", count: shown?.findings.count)
                     part("Receipts", includeReceipts ? "Up to 20, by number, date and outcome" : "Not included", count: includeReceipts ? shown?.receipts.count : nil, included: includeReceipts)
                     if mode != .demo { part("Backup log", logSummary.map(Self.counts) ?? "Not included", count: nil, included: logSummary != nil) }

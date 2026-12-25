@@ -26,7 +26,7 @@ struct AISettingsView: View {
                 AITaskRow(task: .chat)
                 AITaskRow(task: .diagnose)
             }
-            NoteText("What is sent: only the text you see in the confirmation sheet. Assay removes UDID-, serial-, ECID- and key-like strings first, and never includes your UDID, serial number or pairing data.")
+            NoteText("Before your first question to a hosted provider, you read the exact text it gets. Later ones go as soon as you send them. Assay takes out what looks like an identifier or a key, but it can miss some.")
         }
         .navigationDestination(isPresented: $sample) { AIProviderDetailView(kind: .custom) }
         .task { if AssayPreviewArguments.state("ai-provider") { sample = true } }

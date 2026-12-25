@@ -17,4 +17,4 @@ python3 assay_handoff.py "$HOME/Downloads/request.json" --backup-name My-iPhone 
 
 There is no listener, restore, forced full backup or encryption change. An ordinary Apple local backup has exclusions and may contain unencrypted personal data. This is not a GoldenNugget protective baseline. For a standalone preview use `python3 assay_usb_backup.py "$HOME/AssayBackups/My-iPhone"`; or use Finder → iPhone → General → Back Up Now without the handoff.
 
-**Synthetic tests only:** `python3 -m unittest -v test_usb test_handoff` from this directory. `fixtures/request.json` and `fixtures/completed.json` are contract examples, not a real job or proof of backup. Hardware and macOS GUI behavior have not been tested here.
+**Synthetic tests only:** these are in Assay’s source, not in the folder you unzip. Run `python3 -m unittest -v test_usb test_handoff` from `Mac/usb-backup`. `fixtures/request.json` and `fixtures/completed.json` there are contract examples, not a real job or proof of backup. Hardware and macOS GUI behavior have not been tested here.

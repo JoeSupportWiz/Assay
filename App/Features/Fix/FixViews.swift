@@ -481,7 +481,7 @@ struct FixSheet: View {
         func state(_ n: Int) -> StepRow.Stage { n < at ? .passed : n == at ? .working : .waiting }
         return VStack(alignment: .leading, spacing: 10) {
             Slab {
-                StepRow(model.engine.canRead ? (dry ? "Read current values" : "Save current values") : "Prepare the preview", state(0))
+                StepRow(first.step, state(0))
                 ForEach(Array(plan.changes.enumerated()), id: \.offset) { i, change in
                     StepRow(dry ? "Preview" : "Write and read back", detail: plan.changes.count > 1 ? change.label : nil, state(i + 1))
                 }
@@ -491,9 +491,14 @@ struct FixSheet: View {
         }
         .onChange(of: stage, initial: true) { _, now in Voice.say(spoken(now)) }
     }
+    /// Only some engines can read what is there now, and only a real run saves it.
+    private var first: (step: String, spoken: String) {
+        !model.engine.canRead ? ("Prepare the preview", "Preparing the preview")
+            : policy.effectiveDryRun ? ("Read current values", "Reading current values") : ("Save current values", "Saving current values")
+    }
     private func spoken(_ s: OperationRunner.Stage) -> String {
         switch s {
-        case .snapshot: "Saving current values"
+        case .snapshot: first.spoken
         case .previewing(let i, let n): "Previewing \(i) of \(n)"
         case .writing(let i, let n): "Writing and checking \(i) of \(n)"
         case .done: "Printing the receipt"

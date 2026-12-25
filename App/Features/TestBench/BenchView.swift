@@ -27,6 +27,8 @@ import SwiftUI
         }
         .animation(Motion.settle, value: archive.history)
         .animation(Motion.settle, value: archive.checks)
+        // Another engine has runs of its own, and this was about the last one's.
+        .onChange(of: model.engineGeneration) { if enabled { note = nil } }
         .onAppear {
             do { archive = try .load(.standard); enabled = true }
             catch { enabled = false; note = (.problem, "Saved checks could not be read", "Existing records have not been overwritten.") }
@@ -146,7 +148,7 @@ private extension BenchCheck {
         switch self {
         case .system: "The iOS version the engine reports"
         case .power: "Low Power Mode and thermal state"
-        case .vault: "How many copies File Vault holds"
+        case .vault: "How many checkpoints File Vault holds"
         case .changes: "How many changes were read back"
         }
     }

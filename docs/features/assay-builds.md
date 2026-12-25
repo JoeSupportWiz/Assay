@@ -21,7 +21,7 @@ Fetches an unsigned build of Assay from this repository and checks it before you
 
 - The build is unsigned, so iOS won’t install it until you sign it.
 - A match shows that the file is the one GitHub built from that revision. It says nothing about an Apple signature.
-- Builds expire on GitHub, and only runs made with the `ipa` option have one. [How to make one](../TESTING.md#make-an-unsigned-build).
+- Builds expire on GitHub, and only runs made with the `ipa` option have one. Assay lists those made from `main`. [How to make one](../TESTING.md#make-an-unsigned-build).
 
 ## In the code
 

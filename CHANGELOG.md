@@ -17,7 +17,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 
 - One main action per screen, always within reach, with the reason beside it when it can’t be used yet.
 - Millennium and Pinstripe have their own type, title bars and controls. Wallpaper match keeps text readable whatever the picture.
-- Large text gets a layout of its own instead of cut-off rows, and Reduce Motion stops every animation Assay adds.
+- Large text gets a layout of its own instead of cut-off rows, and Reduce Motion stops everything that moves, leaving only short fades.
 - VoiceOver reads out how something went as soon as it is known, and the page scrolls to the answer.
 - With Increase Contrast on in iOS, grey text is stronger and every card and button has an edge you can see. Smart Invert leaves your pictures and colours alone.
 - Canvas names the folder when two pictures in a project have the same file name.
@@ -30,7 +30,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - Bluetooth devices are pinned by touching and holding, or with the pin button on the device page. Characteristics are read and written only after discovery, and a write says whether the device confirmed it.
 - **Reset** on the network page also clears the devices and results it found. The certificate check no longer goes online for missing issuers.
 - You can read the network report and the clock check’s summary word for word before you share them.
-- Assay asks before you drop an unfinished scene, start a new Alchemy chat, clear a clock reading, drop a team profile you haven’t saved, or move on from a picture you’ve replaced in Canvas and not exported. On iOS 26 the question opens from the button you tapped. Leaving Canvas or the clock check still drops what’s open there. An Alchemy chat stays until you start a new one or close Assay.
+- Assay asks before you drop an unfinished scene, start a new Alchemy chat, clear a clock reading, drop a team profile you haven’t saved, or move on from a picture you’ve replaced in Canvas and not exported. On iOS 26 the question opens from the button you tapped. Leaving Canvas, the clock check or Developer team still drops what’s open there. An Alchemy chat stays until you start a new one or close Assay.
 - Apple developer team is now called Developer team.
 - On your own iPhone, Assay says that iOS doesn’t share its settings with apps. It used to say “not yet”, as if that would change.
 

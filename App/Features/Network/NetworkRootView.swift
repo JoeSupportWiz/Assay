@@ -160,7 +160,7 @@ struct NetworkRootView: View {
                     Spacer(minLength: 8)
                     permissionTag
                 }
-                Text("iOS has no way to read the setting, so this status is inferred from whether browsing works. Assay uses it only for this screen.")
+                Text("iOS has no way to read the setting, so this status is inferred from whether browsing works. Assay uses Local Network for this page, and for an AI on your own computer if you set one up.")
                     .typeStyle(.sub).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)

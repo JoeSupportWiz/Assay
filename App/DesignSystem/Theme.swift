@@ -122,7 +122,7 @@ extension Theme {
     private mutating func set(_ second: UInt32, _ third: UInt32, edge: UInt32, line rule: UInt32) {
         ink2 = Color(hex: second); ink3 = Color(hex: third); cardBorder = Color(hex: edge); line = Color(hex: rule)
     }
-    /// A hairline around something that isn't a card, such as a picture.
+    /// A hairline around something that isn't a card, such as a picture. With 0 it is there only for Increase Contrast.
     func edge(_ strength: Double) -> Color { clear ? cardBorder : ink.opacity(strength) }
     /// Around the field being typed in.
     var focusEdge: Color { clear ? ink : ink.opacity(0.5) }

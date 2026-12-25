@@ -20,7 +20,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .pressed(configuration.isPressed)
     }
     private var edge: Color {
-        guard enabled else { return t.ink.opacity(0.12) }
+        guard enabled else { return t.edge(0.12) }
         switch t.id {
         case .millennium: return Color(hex: 0x175C10)
         case .pinstripe: return Color(hex: 0x16357A)
@@ -58,7 +58,7 @@ struct SmallButtonStyle: ButtonStyle {
             .foregroundStyle(ink(configuration.role))
             .padding(.horizontal, 15).frame(minHeight: 36)
             .background { t.pill.fill(fill) }
-            .overlay { t.pill.stroke(tone == .quiet ? t.quietEdge : .clear, lineWidth: 1).allowsHitTesting(false) }
+            .overlay { t.pill.stroke(edge, lineWidth: 1).allowsHitTesting(false) }
             .padding(.vertical, 4).contentShape(Rectangle()).padding(.vertical, -4)
             .pressed(configuration.isPressed)
     }
@@ -69,6 +69,11 @@ struct SmallButtonStyle: ButtonStyle {
         case .strong: return t.onPrimary
         case .onHero: return Palette.ink
         }
+    }
+    /// A solid button needs no edge of its own, unless it is off and Increase Contrast is on.
+    private var edge: Color {
+        if tone == .quiet { return t.quietEdge }
+        return enabled || !t.clear ? .clear : tone == .onHero ? t.heroLine : t.cardBorder
     }
     private var fill: AnyShapeStyle {
         switch tone {

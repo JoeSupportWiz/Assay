@@ -40,6 +40,8 @@ struct SceneWallpaperOutput: View {
             }
         }
         .animation(Motion.settle, value: rendering)
+        // The scene has other colours now, so this isn't the picture that was saved.
+        .onChange(of: palette) { outcome = nil }
         .fileExporter(isPresented: $presenting, document: doc, contentType: .png, defaultFilename: "Assay-wallpaper.png") { result in
             doc = nil
             switch result {

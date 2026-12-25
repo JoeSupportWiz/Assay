@@ -160,7 +160,7 @@ enum LocalFacts {
         if let free = freeStorage() {
             f.append(Fact(label: "Free storage", value: ByteCountFormatter.string(fromByteCount: free, countStyle: .file), evidence: .observed, source: "URLResourceValues"))
         }
-        f.append(Fact(label: "Uptime", value: uptime(), evidence: .observed, source: "ProcessInfo"))
+        f.append(Fact(label: "Uptime", value: uptime(), evidence: .observed, source: "System clock"))
         f.append(Fact(label: "Wallpaper", value: "Not shared with apps", evidence: .unknown, source: "iOS privacy"))
         return f
     }
@@ -183,9 +183,10 @@ enum LocalFacts {
         return (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
     }
 
+    /// Since the last restart. `systemUptime` would leave out the time this iPhone was asleep, which is most of it.
     private static func uptime() -> String {
         let f = DateComponentsFormatter(); f.allowedUnits = [.day, .hour, .minute]; f.unitsStyle = .abbreviated
-        return f.string(from: ProcessInfo.processInfo.systemUptime) ?? "—"
+        return f.string(from: Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1_000_000_000) ?? "—"
     }
 }
 #endif

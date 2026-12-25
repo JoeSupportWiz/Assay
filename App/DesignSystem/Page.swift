@@ -574,6 +574,7 @@ struct RowAction: View {
                     .foregroundStyle(role == .destructive ? t.dangerInk : enabled ? t.ink : t.ink2)
                     .padding(.horizontal, 14).padding(.vertical, 7)
                     .background(t.ink.opacity(enabled ? 0.08 : 0.04), in: t.pill)
+                    .overlay { t.pill.stroke(t.edge(0), lineWidth: 1) }
                     .fixedSize(horizontal: !large, vertical: true)
                     .asking(question, isPresented: $isAsking, action: action)
             }

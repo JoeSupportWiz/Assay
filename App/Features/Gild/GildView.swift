@@ -233,6 +233,7 @@ struct SettingSwitch: View {
                 .foregroundStyle(staged ? t.accentInk : t.ink)
                 .padding(.horizontal, 12).frame(minHeight: 32)
                 .background { t.pill.fill((staged ? t.accentInk : t.ink).opacity(0.1)) }
+                .overlay { t.pill.stroke(staged && t.clear ? t.accentEdge : t.edge(0), lineWidth: 1) }
                 .padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)
             }
             .accessibilityLabel("Set \(tweak.title)")

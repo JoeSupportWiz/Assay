@@ -75,10 +75,14 @@ struct AssayPrivacyGate<Content: View>: View {
         let cover = cover
         ZStack {
             if opened || cover == nil {
-                content().opacity(cover == nil ? 1 : 0).allowsHitTesting(cover == nil).accessibilityHidden(cover?.locked == true)
+                content().opacity(cover == nil ? 1 : 0).allowsHitTesting(cover == nil).accessibilityHidden(cover?.locked == true).transition(.identity)
             }
-            if let cover { PrivacyCover(locked: cover.locked, active: cover.active) }
+            if let cover {
+                PrivacyCover(locked: cover.locked, active: cover.active).transition(.asymmetric(insertion: .identity, removal: .opacity))
+            }
         }
+        // The first time, this cover fades to show the page. After that the curtain does.
+        .animation(cover == nil && !opened ? .easeOut(duration: 0.2) : nil, value: cover)
         .onChange(of: cover, initial: true) { _, cover in
             if let cover {
                 if opened { curtain.close(PrivacyCover(locked: cover.locked, active: cover.active).environment(model), look: model.themeID.scheme, locked: cover.locked) }

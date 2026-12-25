@@ -20,7 +20,7 @@ struct HistoryView: View {
                     Slab { Notice(.success, "New history started", detail: "The previous history is kept on this device as \(backup).") }
                 }
                 if store.receipts.isEmpty {
-                    EmptyPlate("Nothing yet.", second: "Receipts are kept here.", detail: "Completed checks and changes leave receipts here. An undo is offered only for verified reversible changes.")
+                    EmptyPlate("Nothing yet.", second: "Receipts are kept here.", detail: "Every change you apply or preview leaves a receipt here. An undo is offered only for verified reversible changes.")
                 } else {
                     restore
                     ForEach(grouped, id: \.0) { day, items in

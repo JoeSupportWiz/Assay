@@ -15,7 +15,7 @@ Choose any of the four checks and run them.
 | --- | --- |
 | System version | The iOS version the engine reports |
 | Power & temperature | Low Power Mode and thermal state |
-| File checkpoints | How many copies [File Vault](file-vault.md) holds |
+| File checkpoints | How many checkpoints [File Vault](file-vault.md) holds. Not read on the sample device |
 | Verified preferences | How many changes were read back |
 
 Each result sits next to the last one from the same engine. When iOS has changed in between, Assay says so and suggests checking old presets again.

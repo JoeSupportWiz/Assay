@@ -15,7 +15,7 @@ struct HomeView: View {
         Page("Assay", root: true, heading: false) {
             VStack(alignment: .leading, spacing: 14) {
                 masthead
-                PageHeading(model.userName.isEmpty ? "Your workbench." : "Hey \(model.userName),", second: "What are we making?")
+                PageHeading(model.greeting, second: "What are we making?")
             }
             VStack(spacing: Metrics.gap) {
                 check

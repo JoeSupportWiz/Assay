@@ -51,7 +51,7 @@ ASSAY_CAPTURE_SET=pages scripts/screenshots.sh path/to/Assay.app some/folder
 
 ## Make an unsigned build
 
-Run the same workflow with the mode set to `ipa` and download **Assay-unsigned-ipa**. Sign it with your own certificate before you install it. You can also fetch it from [inside Assay](features/assay-builds.md).
+Run the same workflow with the mode set to `ipa` and download **Assay-unsigned-ipa**. Sign it with your own certificate before you install it. If it was made from `main`, you can also fetch it from [inside Assay](features/assay-builds.md).
 
 ## On your own iPhone
 
