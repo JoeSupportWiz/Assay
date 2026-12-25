@@ -64,7 +64,7 @@ struct UnplacedNote: View {
     var body: some View {
         let left = LayoutPlacement(recipe).unplaced
         if !left.isEmpty {
-            Slab { Notice(.caution, left.count == 1 ? "1 app doesn’t fit" : "\(left.count) apps don’t fit", detail: "\(left.joined(separator: ", ")). They stay in your saved plan.") }
+            Slab { Notice(.caution, left.count == 1 ? "1 app doesn’t fit" : "\(left.count) apps don’t fit", detail: "\(left.joined(separator: ", ")). \(left.count == 1 ? "It stays" : "They stay") in the plan when you save it.") }
         }
     }
 }

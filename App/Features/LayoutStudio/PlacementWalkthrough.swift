@@ -13,7 +13,7 @@ struct PlacementWalkthrough: View {
     private var next: (cell: Int, name: String)? { cells.first { !checked.contains($0.cell) } }
 
     var body: some View {
-        Page(snapshot.recipe.title, second: cells.isEmpty ? "No apps on this page." : next == nil ? "All \(cells.count) confirmed by you." : "\(checked.count) of \(cells.count) confirmed by you.") {
+        Page(snapshot.recipe.title, second: cells.isEmpty ? "No apps on this page." : next == nil ? (cells.count == 1 ? "Confirmed by you." : "All \(cells.count) confirmed by you.") : "\(checked.count) of \(cells.count) confirmed by you.") {
             PageFigure(snapshot.recipe, width: 232, placed: checked, next: next?.cell).frame(maxWidth: .infinity)
             if cells.isEmpty {
                 EmptyPlate("Nothing to place.", detail: "This plan has no app labels. Restore it as a draft in the planner to add some.")

@@ -19,6 +19,7 @@ final class SignetStore {
 
     func setDemo(_ on: Bool) {
         demoOn = on
+        errorText = nil
         rebuildExports()
     }
 
@@ -90,7 +91,7 @@ struct SignetRootView: View {
 
     private var second: String {
         guard let i = store.current else { return "What a signed app file says about itself." }
-        return i.isDemo ? "A sample, not read from a file." : "\(i.fileName), \(Int(i.fileSize).fileSize)"
+        return i.isDemo ? "A sample, not read from a file." : "\(i.fileName.breakable), \(Int(i.fileSize).fileSize)"
     }
 
     var body: some View {
@@ -302,10 +303,10 @@ private struct SignetReport: View {
     }
 
     private var compare: some View {
-        let keys = inspection.matrixKeys.count, missing = inspection.missingCount
+        let keys = inspection.matrixKeys.count, missing = inspection.missingCount, unsigned = inspection.profileUsage.isEmpty
         return Slab("Compare and export") {
             RowPush("Entitlement matrix", detail: keys == 0 ? "No keys to compare" : "\(keys.of("key")) across \(inspection.targets.count.of("target"))") { SignetMatrixView(inspection: inspection) }
-            RowPush("Requested vs allowed", detail: missing == 0 ? "No missing keys" : "\(missing.of("key")) missing from a profile") { SignetDiffView(inspection: inspection) }
+            RowPush("Requested vs allowed", detail: unsigned ? "No profile to compare with" : missing == 0 ? "No missing keys" : "\(missing.of("key")) missing from a profile") { SignetDiffView(inspection: inspection) }
             RowPush("Profile expiry", detail: "Dates, and reminders for your calendar") { SignetExpiryView(inspection: inspection, icsURL: icsURL) }
             RowPush("Build receipt", detail: "Versions, profiles and dates as plain text") { SignetReceiptView(inspection: inspection) }
         }
@@ -324,7 +325,7 @@ private struct SignetReport: View {
                     SignetFactRow("Usage descriptions", list(a.usageDescriptionKeys), demo: demo, code: !a.usageDescriptionKeys.isEmpty)
                 }
                 SignetFactRow("Frameworks", inspection.frameworks.isEmpty ? "None listed" : inspection.frameworks.joined(separator: "\n"), demo: demo)
-                SignetFactRow("File", "\(inspection.fileName), \(Int(inspection.fileSize).fileSize)", demo: demo)
+                SignetFactRow("File", "\(inspection.fileName.breakable), \(Int(inspection.fileSize).fileSize)", demo: demo)
                 SignetFactRow("Binary entitlements", binary?.summary ?? "Unknown", source: binary?.observed != true ? .missing : demo ? .sample : .file)
             }
             SignetSourceKey(demo: demo)
@@ -574,17 +575,8 @@ struct SignetCodeText: View {
     init(_ text: String, role: TypeRole = .monoSmall) { self.text = text; self.role = role }
 
     var body: some View {
-        Text(Self.wrapping(text)).typeStyle(role).multilineTextAlignment(.leading)
+        Text(text.breakable).typeStyle(role).multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true).accessibilityLabel(text)
-    }
-
-    static func wrapping(_ text: String) -> String {
-        var out = ""
-        for c in text {
-            out.append(c)
-            if c == "." || c == "/" || c == "-" || c == "_" { out.append("\u{200B}") }
-        }
-        return out
     }
 }
 

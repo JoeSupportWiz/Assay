@@ -22,7 +22,7 @@ struct DisplayPresetCopyView: View {
     var body: some View {
         Page("Display preset", second: second, hue: .lilac, art: .copied) {
             if let problem { Slab { Notice(.problem, problem.title, detail: problem.detail).outcome() } }
-            Slab(file ?? "The two switches", note: review == nil ? nil : "Review any other selections separately.") {
+            Slab(file?.breakable ?? "The two switches", note: review == nil ? nil : "Review any other selections separately.") {
                 line(DisplayPresetCopy.clock, "Recording clock override", "Keeps the status bar at 9:41")
                 line(DisplayPresetCopy.line, "Red/green unlock line", "Draws a line across the Lock Screen")
             }
@@ -46,13 +46,17 @@ struct DisplayPresetCopyView: View {
         }
         .animation(Motion.settle, value: saved)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
-            guard case .success(let urls) = result, let url = urls.first else { return }
-            read(url)
+            switch result {
+            case .success(let urls): if let url = urls.first { read(url) }
+            case .failure(let error): refused(error, "File not read", "Try choosing it again in Files.")
+            }
         }
         // A second picker needs a view of its own.
         .background(Color.clear.fileImporter(isPresented: $saving, allowedContentTypes: [.folder]) { result in
-            guard case .success(let folder) = result, let review else { return }
-            save(review, in: folder)
+            switch result {
+            case .success(let folder): if let review { save(review, in: folder) }
+            case .failure(let error): refused(error, "Copy not saved", "Choose another folder in Files.")
+            }
         })
         .onAppear(perform: preview)
     }
@@ -92,6 +96,10 @@ struct DisplayPresetCopyView: View {
     }
 
     // MARK: Files
+
+    private func refused(_ error: Error, _ title: String, _ detail: String) {
+        if (error as NSError).code != NSUserCancelledError { problem = (title, detail) }
+    }
 
     private func read(_ url: URL) {
         // The file being read replaces the last one, even if it turns out to be no good.

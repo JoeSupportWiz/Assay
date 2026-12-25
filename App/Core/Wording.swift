@@ -20,9 +20,30 @@ extension Int {
 }
 
 extension String {
+    /// With places for a long name to break: after . / - _ @ and before a capital inside a word. Without them iOS adds a hyphen that isn’t part of the name.
+    /// Only for showing: whatever can be copied keeps its own characters.
+    var breakable: String {
+        var out = "", last: Character?
+        for c in self {
+            if c.isUppercase, last?.isLowercase == true { out.append("\u{200B}") }
+            out.append(c)
+            if "./-_@".contains(c) { out.append("\u{200B}") }
+            last = c
+        }
+        return out
+    }
+
     /// Whether this has what someone typed in it. An apostrophe counts whichever way their keyboard draws it.
     func matches(typed: String) -> Bool {
         straightened.localizedCaseInsensitiveContains(typed.straightened)
     }
     private var straightened: String { replacingOccurrences(of: "’", with: "'") }
+}
+
+extension Result where Failure == Error {
+    /// What to say when Files couldn’t open what was picked. nil when it did, and when the person closed it without choosing.
+    var refusal: String? {
+        guard case .failure(let error) = self, (error as NSError).code != NSUserCancelledError else { return nil }
+        return "Files couldn’t open it. Try choosing it again."
+    }
 }

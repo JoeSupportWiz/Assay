@@ -5,6 +5,8 @@ struct SignetBuildRef: Identifiable, Equatable {
     static let repo = "JoeSupportWiz/Assay", repoID = 1463612021
     static let allowedBranches = ["main", "integration/studio-lab-review"]
     let id: Int, run: Int, sha: String, branch: String, digest: String, size: Int
+    /// When GitHub stored it. Shown, never checked.
+    var made: Date? = nil
     static func parse(_ j: [String: Any]) -> Self? {
         guard j["name"] as? String == "Assay-unsigned-ipa", j["expired"] as? Bool == false,
               let id = j["id"] as? Int, id > 0, let size = j["size_in_bytes"] as? Int, (1...12_582_912).contains(size),
@@ -12,7 +14,7 @@ struct SignetBuildRef: Identifiable, Equatable {
               let r = j["workflow_run"] as? [String:Any], r["repository_id"] as? Int == repoID, r["head_repository_id"] as? Int == repoID,
               let run = r["id"] as? Int, run > 0, let sha = r["head_sha"] as? String, hex(sha, 40),
               let branch = r["head_branch"] as? String, allowedBranches.contains(branch) else { return nil }
-        return .init(id:id,run:run,sha:sha,branch:branch,digest:String(d.dropFirst(7)),size:size)
+        return .init(id:id,run:run,sha:sha,branch:branch,digest:String(d.dropFirst(7)),size:size,made:(j["created_at"] as? String).flatMap { ISO8601DateFormatter().date(from:$0) })
     }
     func accepts(run r:[String:Any]) -> Bool {
         (r["repository"] as? [String:Any])?["id"] as? Int == Self.repoID && (r["head_repository"] as? [String:Any])?["id"] as? Int == Self.repoID && r["id"] as? Int == run && r["event"] as? String == "workflow_dispatch" && r["status"] as? String == "completed" && r["conclusion"] as? String == "success" && r["path"] as? String == ".github/workflows/ios.yml" && r["head_sha"] as? String == sha && r["head_branch"] as? String == branch

@@ -31,7 +31,7 @@ struct DisplayClockReport {
 
     enum InputError: String, LocalizedError {
         case status = "Enter the hours and minutes shown in the status bar, for example 9:41."
-        case reference = "Use 24-hour HH:mm for the trusted local clock, for example 21:41, or leave it blank."
+        case reference = "Use two digits for the hour on the trusted clock, for example 09:41 or 21:41, or leave it blank."
         case tooSoon = "Wait at least 60 seconds, then look at the clocks again."
         case complete = "Clear these clock readings before starting another check."
         var errorDescription: String? { rawValue }

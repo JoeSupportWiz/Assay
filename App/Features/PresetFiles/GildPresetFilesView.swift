@@ -60,6 +60,7 @@ struct GildPresetFilesView: View {
     }
 
     private func read(_ result: Result<URL, Error>) {
+        if let refusal = result.refusal { imported = Outcome(kind: .problem, title: "Not imported", detail: refusal) }
         guard case .success(let url) = result else { return }
         pending = nil; imported = nil; exported = nil
         do {
@@ -133,11 +134,14 @@ struct GildPresetFilesView: View {
 
     /// The picture shows what the file asks for.
     private func line(_ tweak: Tweak, _ value: PlistValue?, now: Bool) -> some View {
-        HStack(spacing: 14) {
+        // A number or a text has no “off”, so taking it out is said as that.
+        let removes = value == nil && !tweak.isToggle, was = ts.loaded ? "\(tweak.words(ts.current[tweak.id])) now" : "Unknown now"
+        let words = now ? was + (removes ? ", will be removed" : ", becomes \(tweak.words(value))") : removes ? "Removes the value" : "Sets \(tweak.words(value))"
+        return HStack(spacing: 14) {
             SettingPicture(tweak, on: value != nil, value: value)
             VStack(alignment: .leading, spacing: 3) {
                 Text(tweak.title).typeStyle(.body).foregroundStyle(t.ink)
-                Text(now ? "\(current(tweak)) now, becomes \(tweak.words(value))" : "Sets \(tweak.words(value))").typeStyle(.sub).foregroundStyle(t.ink2)
+                Text(words).typeStyle(.sub).foregroundStyle(t.ink2)
                 Tag(style: tweak.tier.tag)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -146,7 +150,6 @@ struct GildPresetFilesView: View {
         .accessibilityElement(children: .combine)
         .hairline(from: Metrics.rowH + TweakPicture.size.width + 14)
     }
-    private func current(_ tweak: Tweak) -> String { ts.loaded ? tweak.words(ts.current[tweak.id]) : "Not read" }
 }
 
 /// The action that fits the moment: stage what was imported, or save what is staged.

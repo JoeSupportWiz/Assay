@@ -1,17 +1,30 @@
 import Foundation
 import UIKit
 
-/// In-memory preference store the Demo engine writes to. Shared so state survives engine rebuilds.
+/// The sample device's settings. Kept between launches like the receipts, or an undo would find other values than it left behind.
 actor DemoPrefs {
     static let shared = DemoPrefs()
+    private static let store = "demoPrefs"
+    /// CI's pictures always start from the same sample and leave nothing behind.
+    private let kept = !AssayPreviewArguments.has("-uiDemo")
     /// Starts with the problems seen in real GoldenNugget logs, so Diagnose has something to find.
     private var values: [PrefKey: PlistValue] = [
         PrefKey(domain: Knowledge.sb, key: "SBShowStatusBarOverridesForRecording"): .bool(true),
         PrefKey(domain: Knowledge.sb, key: "SBShowAuthenticationEngineeringUI"): .bool(true),
         PrefKey(domain: Knowledge.sb, key: "SBHideLowPowerAlerts"): .bool(true),
     ]
+
+    init() {
+        guard kept, let data = UserDefaults.standard.data(forKey: Self.store),
+              let saved = try? JSONDecoder().decode([PrefKey: PlistValue].self, from: data) else { return }
+        values = saved
+    }
+
     func get(_ k: PrefKey) -> PlistValue? { values[k] }
-    func set(_ k: PrefKey, _ v: PlistValue?) { values[k] = v }
+    func set(_ k: PrefKey, _ v: PlistValue?) {
+        values[k] = v
+        if kept, let data = try? JSONEncoder().encode(values) { UserDefaults.standard.set(data, forKey: Self.store) }
+    }
 }
 
 /// Lets every screen run with no device or pairing. Everything it returns is labelled Demo in the UI.

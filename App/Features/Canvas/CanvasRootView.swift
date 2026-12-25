@@ -63,6 +63,7 @@ import UniformTypeIdentifiers
         .animation(Motion.settle, value: selected)
         .animation(Motion.settle, value: replacement)
         .fileImporter(isPresented: $choosing, allowedContentTypes: chooseLayer ? [.image] : [.data]) { result in
+            if let refusal = result.refusal { problem = ("Not opened", refusal) }
             guard case .success(let url) = result else { return }
             if chooseLayer { replace(url) } else { open(url) }
         }
@@ -138,7 +139,7 @@ import UniformTypeIdentifiers
     private func about(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(verbatim: (name as NSString).lastPathComponent).typeStyle(.title).foregroundStyle(t.ink)
+                Text(verbatim: (name as NSString).lastPathComponent.breakable).typeStyle(.title).foregroundStyle(t.ink)
                 if isSample { DemoStamp(text: "Sample") }
             }
             if let folder = folders[name] { Text(verbatim: "In \(folder)").typeStyle(.sub).foregroundStyle(t.ink2) }

@@ -49,6 +49,9 @@ struct DiagnoseView: View {
             if new.count == old.count + 1, new.hasSuffix("\n") { text = old; focused = false; return }
             advice = nil; requestError = nil
         }
+        // Back from AI settings, the reason may be gone.
+        .onChange(of: ai.whoAnswers) { requestError = nil }
+        .task { if let typed = AssayPreviewArguments.value("-typed") { text = typed } }
         .sheet(item: $pending) { preview in
             AIConsentSheet(pending: preview, onConfirm: { confirm(preview) }, onCancel: { pending = nil }).environment(\.theme, t)
         }
@@ -106,15 +109,16 @@ struct DiagnoseView: View {
 
     /// Above the line: what would be sent, and where. Below it, on its own paper: what came back.
     private var secondOpinion: some View {
-        Slab("Second opinion", note: "Advice only. This does not read or change device settings.", demo: ai.demoMode) {
+        let state = ai.state(of: destination.provider)
+        return Slab("Second opinion", note: "Advice only. This does not read or change device settings.", demo: ai.demoMode) {
             VStack(alignment: .leading, spacing: 3) {
                 if ai.demoMode {
                     Text("Demo uses local keywords. No model is contacted.").typeStyle(.body).foregroundStyle(t.ink)
                 } else {
-                    Text(destination.provider.displayName).typeStyle(.body).foregroundStyle(t.ink)
-                    Text(destination.model).typeStyle(.sub).foregroundStyle(t.ink2)
-                    let label = ai.privacyLabel(for: destination.provider)
-                    Label(label.title, systemImage: label.symbol).typeStyle(.sub).foregroundStyle(t.ink2)
+                    Text(state.standing == .needsKey ? "\(destination.provider.displayName) needs a key" : destination.provider.displayName).typeStyle(.body).foregroundStyle(t.ink)
+                    if let reason = state.reason { Text(reason + ".").typeStyle(.sub).foregroundStyle(t.ink2) }
+                    if !destination.model.isEmpty { Text(destination.model).typeStyle(.sub).foregroundStyle(t.ink2) }
+                    if let label = state.place { Label(label.title, systemImage: label.symbol).typeStyle(.sub).foregroundStyle(t.ink2) }
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -123,13 +127,18 @@ struct DiagnoseView: View {
             } else if let requestError {
                 VStack(alignment: .leading, spacing: 12) {
                     Notice(.problem, "No second opinion", detail: requestError).outcome()
-                    Button("Try again", action: ask).buttonStyle(SmallButtonStyle()).disabled(busy)
+                    HStack(spacing: 10) {
+                        Button("Try again", action: ask).buttonStyle(SmallButtonStyle(tone: .strong)).disabled(busy)
+                        NavigationLink("AI settings") { AISettingsView() }.buttonStyle(SmallButtonStyle())
+                    }
                 }
                 .padding(.vertical, 4)
             } else if let advice {
                 answer(advice).flushRow()
-            } else {
+            } else if ai.demoMode || state.ready {
                 RowAction("Ask for a second opinion", verb: "Ask", action: ask).disabled(busy)
+            } else {
+                ProviderSetupRows()
             }
         }
     }

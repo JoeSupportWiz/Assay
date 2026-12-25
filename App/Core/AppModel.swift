@@ -102,7 +102,12 @@ final class AppModel {
         let r = await OperationRunner.run(plan, engine: engine, dryRun: dryRun, receiptID: receipts.nextID, progress: progress)
         receipts.add(r)
         receipts.acknowledgeUndo(plan, result: r)
-        if !dryRun { tweaks.discard(); await tweaks.load(engine: engine); await runCheck() }
+        if !dryRun {
+            // A fix or an undo is a plan of its own, so what is staged in Gild stays staged.
+            if plan.kind == .tweak { tweaks.discard() }
+            await tweaks.load(engine: engine)
+            await runCheck()
+        }
         return r
     }
 

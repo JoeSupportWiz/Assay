@@ -45,3 +45,13 @@ extension AIService {
         return [first] + (state.place.map { [$0.title] } ?? [])
     }
 }
+
+/// The two ways on while the chosen provider can't answer. Goes in a slab, in place of a button that couldn't work.
+struct ProviderSetupRows: View {
+    private var ai: AIService { AIService.shared }
+    var body: some View {
+        let kind = ai.defaultProvider
+        RowPush(ai.state(of: kind).standing == .needsKey ? "Add a key for \(kind.displayName)" : "Set up \(kind.displayName)") { AIProviderDetailView(kind: kind) }
+        RowAction("Try Demo replies", detail: "Canned samples, nothing is sent", verb: "Turn on") { withAnimation(Motion.settle) { ai.demoMode = true } }
+    }
+}

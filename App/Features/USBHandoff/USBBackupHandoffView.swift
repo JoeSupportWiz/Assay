@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 @MainActor public struct USBBackupHandoffView: View {
     @Environment(\.theme) private var t
     @State private var job: USBJob?
+    /// Why there is no job: the file makes no sense, rather than being out of reach.
+    @State private var damaged = false
     @State private var document: USBRequestDocument?
     @State private var exporting = false
     @State private var importing = false
@@ -33,8 +35,15 @@ import UniformTypeIdentifiers
             switch job {
             case nil:
                 Slab {
-                    Notice(.problem, "Local handoff unavailable", detail: "Unlock this iPhone and try again.")
-                    Button("Reload local request") { reload() }
+                    if damaged {
+                        Notice(.problem, "The saved request is damaged", detail: "Remove it to make a new one. A backup on your Mac isn’t affected.")
+                        RowRemove("Remove the damaged request", asking: RowQuestion(title: "Remove the damaged request?", message: "A result from your Mac for that request can’t be imported any more.", verb: "Remove")) {
+                            change(at: .request) { try $0.removeDamaged() }
+                        }
+                    } else {
+                        Notice(.problem, "Local handoff unavailable", detail: "Unlock this iPhone and try again.")
+                        Button("Reload local request") { reload() }
+                    }
                 }
             case .idle?:
                 overview
@@ -221,7 +230,7 @@ import UniformTypeIdentifiers
 
     private func reload() {
         do { job = try USBJobStore.local().load(); message = nil }
-        catch { job = nil }
+        catch { job = nil; damaged = error is DecodingError }
     }
 
     private func change(at place: Place, _ operation: (USBJobStore) throws -> USBJob) {

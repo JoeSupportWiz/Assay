@@ -8,7 +8,7 @@
 
 ## Appearance
 
-**More → Appearance** offers Light, Dark, or Auto to follow iOS, and three looks of their own: **Millennium**, with blue title bars from 2001, **Pinstripe**, with the gloss and stripes of 2007, and **Wallpaper match**, in five colours from your [scene](scenes.md). The app icon can match.
+**More → Appearance** offers Light, Dark, or Auto to follow iOS, and three looks of their own: **Millennium**, with blue title bars from 2001, **Pinstripe**, with the gloss and stripes of 2007, and **Wallpaper match**, in five colours from your [scene](scenes.md). The app icon can match. **Greeting**, at the bottom, changes the name Home greets you with, or removes it.
 
 Large text gets its own layout, Reduce Motion stops every animation Assay adds, and VoiceOver reads out results as soon as they’re known.
 

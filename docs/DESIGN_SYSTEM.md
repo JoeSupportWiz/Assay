@@ -40,6 +40,7 @@ The Fold mark is flat sheets pulled apart at 30 degrees. Every screen opens the 
 | `Fingerprint` | A long digest in groups of eight, copied by touching and holding |
 | `SettingPicture`, `SymptomPicture`, `ToolArt`, `ArtTile`, `SceneFigure`, `PageFigure` | The drawings. Enlarge them with `scale:` or a frame |
 | `.typeStyle(role)`, `.figureStyle(size)` | All text. Both follow Dynamic Type |
+| `"com.example.app".breakable` | A long name or identifier, so that it breaks after a dot, a slash, a hyphen, an underscore or @, or before a capital inside a word. Without it, iOS adds a hyphen that isn’t part of the name. Only for text nobody can copy |
 
 Colours come from the theme: `t.ink` and `t.ink2` for text, `t.ink3` for chevrons and rules only, `t.card`, `t.line`, `t.tile(hue)`. The pastels and the mark live in `SharedSurfaces/Brand.swift`, so the widgets draw with the same ones.
 

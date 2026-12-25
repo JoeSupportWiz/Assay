@@ -69,7 +69,8 @@ struct AlchemyRootView: View {
     // MARK: Before the first question
 
     @ViewBuilder private var opening: some View {
-        if !ai.demoMode, !ai.state(of: ai.defaultProvider).ready { gettingReady }
+        // The heading says why it can't answer.
+        if !ai.demoMode, !ai.state(of: ai.defaultProvider).ready { Slab { ProviderSetupRows() } }
         VStack(alignment: .leading, spacing: 9) {
             Slab("Try asking") {
                 ForEach(AIPrompts.starters, id: \.self) { question in
@@ -94,15 +95,6 @@ struct AlchemyRootView: View {
     }
 
     private var promise: some View { NoteText("Replies are advice only. This chat cannot read or change your device.") }
-
-    /// Shown only while the chosen provider can't answer. The heading says why; these are the two ways on.
-    private var gettingReady: some View {
-        let kind = ai.defaultProvider
-        return Slab {
-            RowPush(ai.state(of: kind).standing == .needsKey ? "Add a key for \(kind.displayName)" : "Set up \(kind.displayName)") { AIProviderDetailView(kind: kind) }
-            RowAction("Try Demo replies", detail: "Canned samples, nothing is sent", verb: "Turn on") { withAnimation(Motion.settle) { ai.demoMode = true } }
-        }
-    }
 
     // MARK: The conversation
 

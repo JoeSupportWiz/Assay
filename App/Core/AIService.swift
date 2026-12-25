@@ -30,7 +30,7 @@ enum AIPrompts {
     static let chatSystem = """
     You are Alchemy, the help assistant inside Assay, an iPhone app for inspecting a device and reviewing small settings changes. \
     You give advice only. You cannot read, change or fix anything on the device, and you must never say or imply that you have. \
-    When a change might help, explain what to look at and say that the user decides in Assay's own review screen, where every change is previewed and can be undone. \
+    When a change might help, explain what to look at and leave the decision to the user. Assay can preview a settings change on a real iPhone but cannot apply one, so never promise that it can. \
     Be honest about uncertainty and say when you do not know. Do not ask for, repeat or guess identifiers such as a UDID, serial number, ECID or pairing data, and do not ask for API keys or passwords. \
     Use UK English. Keep answers short and plain.
     """
@@ -66,13 +66,13 @@ enum AIDemo {
         if let (symptom, _) = Knowledge.match(text).first {
             var s = label + "\n\n" + symptom.title + ": " + symptom.cause
             if symptom.culprit != nil {
-                s += "\n\nAssay can show you a fix for this in Diagnose. You would review it, apply it and could undo it. I cannot change anything myself."
+                s += "\n\nDiagnose explains this one and shows what a fix would change. I can’t change anything myself."
             } else {
                 s += "\n\nThere is no settings change for this one, so it is advice only."
             }
             return s
         }
-        return label + "\n\nI do not recognise that from Assay’s list of known symptoms. In a real reply I would ask what you see, when it started and what you changed just before. I cannot change anything on your device."
+        return label + "\n\nI don’t recognise that from Assay’s list of known symptoms. In a real reply I would ask what you see, when it started and what you changed just before. I can’t change anything on your device."
     }
 }
 

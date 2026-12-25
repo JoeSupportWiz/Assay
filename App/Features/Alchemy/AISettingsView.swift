@@ -253,7 +253,7 @@ struct AIProviderDetailView: View {
     private var test: some View {
         let status = ai.status(for: kind)
         return Slab("Test", note: "Sends one tiny request (“Reply with the single word OK”) with a 10 second limit. None of your messages or device facts are included.") {
-            RowAction("Test connection", detail: testBlocked(status), verb: "Test") { run() }.disabled(testing || !status.isReady)
+            RowAction("Test connection", detail: testBlocked(status), verb: "Test") { run() }.disabled(testing || !status.isReady || refusal != nil)
             if testing {
                 WorkingRow("Waiting for \(kind.displayName)")
             } else if let result = testResult {
@@ -264,7 +264,9 @@ struct AIProviderDetailView: View {
     }
 
     private func testBlocked(_ status: AIProviderStatus) -> String? {
-        switch status {
+        // A key can't be saved for an address that would be refused.
+        if let refusal { return refusal }
+        return switch status {
         case .configured: nil
         case .needsKey: "Save a key first."
         case .notAvailable: "\(ai.state(of: kind).reason ?? "Not available")."

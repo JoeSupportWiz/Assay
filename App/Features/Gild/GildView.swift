@@ -99,7 +99,7 @@ struct GildView: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 9) { RiskMark(tier, base: 17); SectionTitle(tier.title) }
-                NoteText(tier.explanation)
+                NoteText(tier.explanation(applies: model.engine.canWritePreferences))
             }
             let columns = typeSize >= .xxLarge ? 1 : 2
             VStack(spacing: Metrics.gap) {

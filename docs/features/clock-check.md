@@ -14,7 +14,7 @@ Finds out whether your iPhone’s clock is wrong, or only the time on show.
 
 Assay can read the device’s time but not the status bar, so you type what you see.
 
-1. Look at the very top of the phone and type the time it shows. Add the time from a clock you trust if you have one.
+1. Look at the very top of the phone and type the time it shows. Add the time from a clock you trust if you have one, with two digits for the hour, such as 09:41 or 21:41.
 2. Tap **Record first reading**. A countdown shows when the second one opens, a minute later.
 3. Record the second reading within ten minutes, or start again.
 

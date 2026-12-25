@@ -21,13 +21,15 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - VoiceOver reads out how something went as soon as it is known, and the page scrolls to the answer.
 - Canvas names the folder when two pictures in a project have the same file name.
 - The Bluetooth, network and Photos requests from iOS say plainly what they’re for.
+- When nobody is set up to answer in Diagnose or Alchemy, the page takes you to add a key or lets you try Demo replies. **Appearance** has your name, so you can change it or take it out.
+- Builds of Assay are listed by when they were made, and long names break where the name does.
 
 **Changed**
 
 - Bluetooth devices are pinned by touching and holding, or with the pin button on the device page. Characteristics are read and written only after discovery, and a write says whether the device confirmed it.
 - **Reset** on the network page also clears the devices and results it found. The certificate check no longer goes online for missing issuers.
 - You can read the network report and the clock check’s summary word for word before you share them.
-- Assay asks before you drop an unfinished scene, start a new Alchemy chat, clear a clock reading, or move on from a picture you’ve replaced in Canvas and not exported. On iOS 26 the question opens from the button you tapped. Leaving Canvas or the clock check still drops what’s open there. An Alchemy chat stays until you start a new one or close Assay.
+- Assay asks before you drop an unfinished scene, start a new Alchemy chat, clear a clock reading, drop a team profile you haven’t saved, or move on from a picture you’ve replaced in Canvas and not exported. On iOS 26 the question opens from the button you tapped. Leaving Canvas or the clock check still drops what’s open there. An Alchemy chat stays until you start a new one or close Assay.
 - Apple developer team is now called Developer team.
 - On your own iPhone, Assay says that iOS doesn’t share its settings with apps. It used to say “not yet”, as if that would change.
 
@@ -37,6 +39,10 @@ Every screen has been redrawn around one idea: open the real thing and show what
 - With the privacy lock on, leaving Assay for a moment lost whatever was open: a clock reading, a scene you were writing, a crash report. Now it’s all still there when you unlock, and a glance at Control Centre leaves the keyboard where it was. A widget tapped while Assay is locked opens its tool afterwards.
 - Switching to or from Millennium and Pinstripe did the same. It doesn’t any more, and on iOS 17 and 18 their tab bars have their own colour.
 - On iOS 26 the tab you’re on stays readable. A dark card behind the tab bar used to hide its name, so pages now fade out before they reach the bar.
+- Devices found on your network can be tested. iOS adds the name of the connection to their addresses, and Assay took that for an address outside your network. AirPlay speakers are listed once.
+- A Bluetooth pairing request, or a look at Control Centre, no longer cuts the connection.
+- An undo on the sample device still works after Assay has been closed, and a fix leaves what you’ve staged in Gild alone.
+- If a file can’t be opened or saved, every page says so, and a saved backup request that is damaged can be removed.
 - File pickers and dialogs no longer have green buttons, a leftover from the first version.
 - The title of a fix keeps the capitals of a name: “Fix: no Apple logo on restart”.
 - A status tick no longer appears in widgets when nothing has been checked.

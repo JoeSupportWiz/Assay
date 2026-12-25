@@ -8,7 +8,7 @@ struct SceneWallpaperOutput: View {
         case paper = "Paper", gradient = "Gradient"
         var id: String { rawValue }
     }
-    private enum Failure { case drawing, saving }
+    private enum Outcome { case notDrawn, notSaved, saved }
 
     @Environment(\.theme) private var t
     let palette: WallpaperPalette
@@ -16,7 +16,7 @@ struct SceneWallpaperOutput: View {
     @State private var doc: WallpaperPNG?
     @State private var presenting = false
     @State private var rendering = false
-    @State private var failure: Failure?
+    @State private var outcome: Outcome?
 
     /// This display's own pixels, upright.
     private var pixels: (width: Int, height: Int) {
@@ -32,22 +32,26 @@ struct SceneWallpaperOutput: View {
             } else {
                 RowAction("Export PNG", detail: "\(pixels.width) × \(pixels.height) pixels, this display’s size", verb: "Export", action: export)
             }
-            switch failure {
-            case .drawing: Notice(.problem, "The picture wasn’t made", detail: "Try again. If it keeps failing, close other apps first.").outcome()
-            case .saving: Notice(.problem, "The picture wasn’t saved", detail: "Try another folder in Files.").outcome()
+            switch outcome {
+            case .notDrawn: Notice(.problem, "The picture wasn’t made", detail: "Try again. If it keeps failing, close other apps first.").outcome()
+            case .notSaved: Notice(.problem, "The picture wasn’t saved", detail: "Try another folder in Files.").outcome()
+            case .saved: Notice(.success, "\(style.rawValue) saved", detail: "Your wallpaper hasn’t changed. Set it from Files, Photos or Settings.").outcome()
             case nil: EmptyView()
             }
         }
         .animation(Motion.settle, value: rendering)
         .fileExporter(isPresented: $presenting, document: doc, contentType: .png, defaultFilename: "Assay-wallpaper.png") { result in
             doc = nil
-            if case .failure(let error) = result, (error as NSError).code != NSUserCancelledError { failure = .saving }
+            switch result {
+            case .success: outcome = .saved
+            case .failure(let error): if (error as NSError).code != NSUserCancelledError { outcome = .notSaved }
+            }
         }
     }
 
     private func preview(_ option: Style) -> some View {
         let selected = style == option, shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        return Button { withAnimation(Motion.settle) { style = option }; Haptics.selection() } label: {
+        return Button { withAnimation(Motion.settle) { style = option; outcome = nil }; Haptics.selection() } label: {
             VStack(spacing: 8) {
                 Group {
                     // The same colours, order and direction as the file.
@@ -69,11 +73,11 @@ struct SceneWallpaperOutput: View {
 
     private func export() {
         let swatches = palette.hex, style = style, (width, height) = pixels
-        rendering = true; failure = nil
+        rendering = true; outcome = nil
         Task {
             let bytes = await Task.detached(priority: .userInitiated) { Self.render(style, swatches, width, height) }.value
             rendering = false
-            guard let bytes else { failure = .drawing; return }
+            guard let bytes else { outcome = .notDrawn; return }
             doc = WallpaperPNG(bytes: bytes); presenting = true
         }
     }

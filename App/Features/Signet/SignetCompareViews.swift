@@ -5,15 +5,15 @@ import SwiftUI
 struct SignetMatrixView: View {
     @Environment(\.theme) private var t
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .caption) private var keyWidth: CGFloat = 148
-    @ScaledMetric(relativeTo: .caption) private var cellWidth: CGFloat = 76
+    @ScaledMetric(relativeTo: .caption) private var scale: CGFloat = 1
     let inspection: SignetInspection
+    private struct Columns { let key: CGFloat, cell: CGFloat }
 
     var body: some View {
-        let targets = inspection.targetsByNeed, keys = keysByNeed, missing = inspection.missingCount
-        Page("Entitlement matrix", second: keys.isEmpty ? "Nothing to compare." : missing == 0 ? "No expected key is missing." : "\(missing.of("expected key")) missing.") {
+        let targets = inspection.targetsByNeed, keys = keysByNeed, missing = inspection.missingCount, unsigned = inspection.profileUsage.isEmpty
+        Page("Entitlement matrix", second: unsigned ? "No profile to compare with." : keys.isEmpty ? "Nothing to compare." : missing == 0 ? "No expected key is missing." : "\(missing.of("expected key")) missing.") {
             if keys.isEmpty {
-                EmptyPlate("No entitlements to compare", detail: "None of the profiles list non-standard entitlements.")
+                EmptyPlate("No entitlements to compare", detail: unsigned ? "There is no readable profile in this build." : "None of the profiles list non-standard entitlements.")
             } else {
                 VStack(alignment: .leading, spacing: 9) {
                     if typeSize >= .xxLarge { byKey(keys, targets) }
@@ -43,40 +43,47 @@ struct SignetMatrixView: View {
 
     /// The keys stand still while the targets slide beneath them. Both halves lay out the same row, so their heights always agree.
     private func table(_ keys: [String], _ targets: [SignetTarget]) -> some View {
-        ScrollView(.horizontal) {
-            grid(keys, targets, fixed: false)
-                .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in max(width, keyWidth + cellWidth * CGFloat(targets.count)) }
+        let columns = Columns(key: width(keys, letter: 7.3, padding: 26, 148...172), cell: width(targets.map(\.shortName), letter: 7.2, padding: 8, 76...124))
+        return ScrollView(.horizontal) {
+            grid(keys, targets, columns, fixed: false)
+                .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in max(width, columns.key + columns.cell * CGFloat(targets.count)) }
         }
         .scrollIndicators(.visible)
         .overlay(alignment: .leading) {
-            grid(keys, targets, fixed: true)
-                .frame(width: keyWidth, alignment: .leading).clipped()
+            grid(keys, targets, columns, fixed: true)
+                .frame(width: columns.key, alignment: .leading).clipped()
                 .background(paper)
                 .overlay(alignment: .trailing) { Rectangle().fill(t.line).frame(width: 1) }
                 .allowsHitTesting(false)
         }
     }
 
-    private func grid(_ keys: [String], _ targets: [SignetTarget], fixed: Bool) -> some View {
+    /// Wide enough for the longest part of a name, so none is broken inside a word.
+    private func width(_ names: [String], letter: CGFloat, padding: CGFloat, _ range: ClosedRange<CGFloat>) -> CGFloat {
+        let longest = names.flatMap { $0.breakable.split(separator: "\u{200B}") }.map(\.count).max() ?? 0
+        return min(max(CGFloat(longest) * letter + padding, range.lowerBound), range.upperBound) * scale
+    }
+
+    private func grid(_ keys: [String], _ targets: [SignetTarget], _ columns: Columns, fixed: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            line(fixed: fixed) {
+            line(columns, fixed: fixed) {
                 Text("Entitlement").typeStyle(.note).fontWeight(.semibold).foregroundStyle(t.ink)
             } cells: {
-                ForEach(targets) { target in head(target) }
+                ForEach(targets) { target in head(target).frame(width: columns.cell) }
             }
             ForEach(keys, id: \.self) { key in
                 Hairline()
-                line(fixed: fixed) {
+                line(columns, fixed: fixed) {
                     SignetCodeText(key).foregroundStyle(t.ink)
                 } cells: {
-                    ForEach(targets) { target in cell(key, target).frame(width: cellWidth) }
+                    ForEach(targets) { target in cell(key, target).frame(width: columns.cell) }
                 }
             }
         }
     }
 
-    private func line<Key: View, Cells: View>(fixed: Bool, @ViewBuilder key: () -> Key, @ViewBuilder cells: () -> Cells) -> some View {
-        let key = key().padding(.leading, Metrics.rowH).padding(.trailing, 8).frame(width: keyWidth, alignment: .leading)
+    private func line<Key: View, Cells: View>(_ columns: Columns, fixed: Bool, @ViewBuilder key: () -> Key, @ViewBuilder cells: () -> Cells) -> some View {
+        let key = key().padding(.leading, Metrics.rowH).padding(.trailing, 8).frame(width: columns.key, alignment: .leading)
         let cells = HStack(spacing: 0) { cells() }
         return HStack(spacing: 0) {
             if fixed { key; cells.hidden() } else { key.hidden(); cells }
@@ -86,7 +93,7 @@ struct SignetMatrixView: View {
 
     private func head(_ target: SignetTarget) -> some View {
         VStack(spacing: 3) {
-            Text(target.shortName).typeStyle(.note).fontWeight(.semibold).foregroundStyle(t.ink)
+            Text(target.shortName.breakable).typeStyle(.note).fontWeight(.semibold).foregroundStyle(t.ink)
             HStack(spacing: 4) {
                 EvidenceMark(kind: target.binary.state == .xml ? .observed : .inferred, base: 8)
                 Text(target.binary.state == .xml ? "read" : "inferred").typeStyle(.caption)
@@ -94,7 +101,7 @@ struct SignetMatrixView: View {
             .foregroundStyle(t.ink2)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 3).frame(width: cellWidth)
+        .padding(.horizontal, 3)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(target.shortName), expected keys \(target.binary.state == .xml ? "read from the executable" : "inferred")")
     }
@@ -196,7 +203,7 @@ struct SignetDiffView: View {
 
     var body: some View {
         let missing = inspection.missingCount
-        Page("Requested vs allowed", second: missing == 0 ? "Nothing is missing from a profile." : "\(missing.of("key")) missing from a profile.") {
+        Page("Requested vs allowed", second: inspection.profileUsage.isEmpty ? "No profile to compare with." : missing == 0 ? "Nothing is missing from a profile." : "\(missing.of("key")) missing from a profile.") {
             ForEach(inspection.targetsByNeed) { SignetTargetDiff(inspection: inspection, target: $0) }
             NoteText("Extra keys are only allowed by the profile, not asked for. When a key is on both sides, values may still differ.")
         }

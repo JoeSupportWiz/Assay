@@ -25,7 +25,7 @@ struct ChatSetupSheet: View {
                             .typeStyle(.sub).foregroundStyle(t.ink2).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                NoteText("AI proposes, you approve. A change you choose to make goes through Assay’s own review, where you can preview, apply and undo it.")
+                NoteText("AI proposes, you decide. A reply can’t change anything on your device.")
             }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { finished = true } } }
         }

@@ -83,7 +83,7 @@ enum NetCertInspector {
             case .timedOut: return (nil, [], "No answer within 5 s.")
             case .cannotConnectToHost: return (nil, [], "Connection refused. Nothing is listening for HTTPS on that port.")
             case .cannotFindHost, .dnsLookupFailed: return (nil, [], "The name could not be found on this network.")
-            case .notConnectedToInternet: return (nil, [], "No network connection.")
+            case .notConnectedToInternet: return (nil, [], "No connection. Check Wi-Fi, and that Local Network is on for Assay in Settings.")
             default: return (nil, [], "No certificate was received: \(u.localizedDescription)")
             }
         }

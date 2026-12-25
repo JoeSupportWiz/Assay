@@ -28,6 +28,10 @@ struct ReadinessNetworkFixture {
             }
         }
         precondition(NetAddressPolicy.check(" [fe80::1%en0] ").host == "fe80::1%en0")
+        // AirPlay audio belongs to the device it names, and its hardware address stays out of the list and the report.
+        precondition(NetServiceKind.deviceName("C4B301A2D3E4@Living Room", type: "_raop._tcp") == "Living Room")
+        precondition(NetServiceKind.deviceName("me@home", type: "_raop._tcp") == "me@home")
+        precondition(NetServiceKind.deviceName("C4B301A2D3E4@Living Room", type: "_airplay._tcp") == "C4B301A2D3E4@Living Room")
 
         for (authority, expected) in [("localhost", AIPrivacyLabel.staysOnPhone), ("[::1]", .staysOnPhone),
                                       ("[fe80::1%25en0]", .staysOnLAN), ("[fd00::1]", .staysOnLAN),

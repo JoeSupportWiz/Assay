@@ -158,6 +158,7 @@ if [[ "$SET" == asks ]]; then
   WAIT=11 shot "ask-canvas" light -uiDemo -route canvas -canvasSample -state canvas-replaced,ask
   WAIT=11 shot "ask-reset"  light -uiDemo -route network -assay.network.scopeAccepted YES -state ask -scroll 1
   WAIT=11 shot "ask-abandon" light -uiIPhone -route usb-backup -state usb-pending,ask -scroll 1
+  WAIT=11 shot "ask-profile" light -uiDemo -route apple-team -state team-profile,ask -scroll 1
   WAIT=11 shot "ask-picker" light -uiDemo -route crash-review -state crash-picker
   if [ -n "$EMPTY" ]; then echo "::error::These pages came out empty:$EMPTY"; exit 1; fi
   exit 0
@@ -175,7 +176,9 @@ if [[ "$SET" == iphone ]]; then
   shot "real-scenes"        light -uiIPhone -tab scenes
   shot "real-more"          light -uiIPhone -tab more
   shot "real-engine"        light -uiIPhone -route engine
+  shot "real-appearance-lower" light -uiIPhone -route appearance -scroll 1
   shot "real-diagnose"      light -uiIPhone -route diagnose
+  shot "real-diagnose-typed" light -uiIPhone -route diagnose -typed "White dots follow my finger"
   shot "real-symptom"       light -uiIPhone -route symptom:clock-941
   shot "real-symptom-dots"  light -uiIPhone -route symptom:touch-dots
   shot "real-review"        light -uiIPhone -route fix:touch-dots
@@ -335,8 +338,10 @@ if [[ "$SET" == all || "$SET" == states ]]; then
   shot "91-usb-completed"    dark  -uiIPhone -route usb-backup -state usb-completed
   shot "91-usb-failed"       light -uiIPhone -route usb-backup -state usb-failed
   shot "92-preflight"        light -uiDemo -route signer-preflight -state preflight-read
+  shot "93-builds-listed"    light -uiDemo -route build-library -state builds-listed -scroll 1
   shot "93-builds"           light -uiDemo -route build-library -state build-verified
   shot "94-team"             light -uiDemo -route apple-team -state team-review
+  shot "94-team-profile"     light -uiDemo -route apple-team -state team-profile
   shot "60-scenes-saved"     light -uiDemo -tab scenes -state scenes-saved
   shot "60-scenes-saved-dark" dark -uiDemo -tab scenes -state scenes-saved
   shot "60-scenes-active"    dark  -uiDemo -tab scenes -state scenes-saved,scene-active

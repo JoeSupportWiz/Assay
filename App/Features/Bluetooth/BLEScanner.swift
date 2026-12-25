@@ -102,14 +102,17 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         }
     }
 
-    /// Called when the app leaves the foreground. Background scanning is not supported in this version.
-    func appBecameInactive() {
+    /// Assay never scans or stays connected in the background. A device page says why its link has closed.
+    func appLeft() {
         stopScan()
-        disconnect()
+        guard connection.isOpen, let id = connectedID, !BLEDemo.isDemoID(id) else { return }
+        linkClosed(.disconnected("Assay closes the link when you leave the app."))
+        if let p = cbPeripherals[id] { central?.cancelPeripheralConnection(p) }
+        log("Disconnected: the app was left.", device: id, demo: false)
     }
 
     func appBecameActive() {
-        if rootVisible && !demoMode && !userPaused { startScan() }
+        if (rootVisible || !openDetails.isEmpty) && !demoMode && !userPaused { startScan() }
     }
 
     // MARK: Demo

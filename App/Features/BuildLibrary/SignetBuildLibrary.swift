@@ -45,7 +45,12 @@ struct SignetBuildLibrary: View {
         .pinned { action }
         .fileExporter(isPresented: $exporting, document: verified.map { BuildIPADocument($0.bytes) }, contentType: BuildIPADocument.ipa,
                       defaultFilename: "Assay-\(selected.map { String($0.sha.prefix(8)) } ?? "unsigned")") { result in
-            if case .success = result { message = Message(kind: .success, title: "Saved", detail: "Open the file in Signet to inspect its app and extension before signing.") }
+            switch result {
+            case .success: message = Message(kind: .success, title: "Saved", detail: "Open the file in Signet to inspect its app and extension before signing.")
+            case .failure(let error):
+                guard (error as NSError).code != NSUserCancelledError else { return }
+                message = Message(kind: .problem, title: "IPA not saved", detail: "Choose another folder in Files. The checked build is still here.")
+            }
         }
         .onChange(of: token) { _, _ in builds = []; selected = nil; verified = nil; message = nil }
         .task { if AssayPreviewArguments.has("-state") { await seed() } }
@@ -82,7 +87,7 @@ struct SignetBuildLibrary: View {
     private var list: some View {
         Slab("Choose a build", demo: sample) {
             ForEach(builds) { b in
-                ChoiceRow("Run #\(String(b.run))", detail: "\(b.branch), \(b.sha.prefix(10)), \(b.size.fileSize)", selected: selected?.id == b.id) {
+                ChoiceRow(b.made.map { "Built \($0.whenInline)" } ?? "Run ID \(String(b.run))", detail: "\(b.branch), \(b.sha.prefix(10)), \(b.size.fileSize)", selected: selected?.id == b.id) {
                     selected = b; verified = nil; message = nil; Haptics.selection()
                 }
                 .disabled(working != nil)
@@ -93,6 +98,7 @@ struct SignetBuildLibrary: View {
 
     private func archive(_ b: SignetBuildRef) -> some View {
         Slab("Before you download", note: "Checks the GitHub workflow, source revision and archive SHA-256 before accepting the IPA. This does not establish an Apple signature or install anything.") {
+            ValueRow("GitHub run ID", String(b.run), mono: true)
             ValueRow("Archive size", b.size.fileSize)
             digest("Expected archive SHA-256", b.digest)
             if let message { Notice(message.kind, message.title, detail: message.detail).outcome() }
@@ -173,8 +179,8 @@ struct SignetBuildLibrary: View {
         token = "sample"
         try? await Task.sleep(for: .milliseconds(400))
         func hex(_ seed: Int, _ count: Int) -> String { (0..<count).map { String(($0 * seed + 5) % 16, radix: 16) }.joined() }
-        builds = [(214, 7, 8_912_004), (209, 11, 8_904_120), (198, 3, 8_731_552)].map { run, seed, size in
-            SignetBuildRef(id: run, run: run, sha: hex(seed, 40), branch: "main", digest: hex(seed + 2, 64), size: size)
+        builds = [(17_822_701_234, 7, 8_912_004, 2.0), (17_809_338_120, 11, 8_904_120, 26), (17_754_610_987, 3, 8_731_552, 79)].map { run, seed, size, hours in
+            SignetBuildRef(id: run, run: run, sha: hex(seed, 40), branch: "main", digest: hex(seed + 2, 64), size: size, made: Date(timeIntervalSinceNow: -hours * 3600))
         }
         sample = true; selected = builds[0]
         if AssayPreviewArguments.state("build-verified") { verified = SignetVerifiedPayload(bytes: Data(), digest: hex(13, 64), version: "1.0", build: "214", parts: 1) }

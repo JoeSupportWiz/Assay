@@ -12,7 +12,7 @@ Fetches an unsigned build of Assay from this repository and checks it before you
 ## Use it
 
 1. Make a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens) for this repository alone, with **Actions: Read**. It stays in memory while the page is open.
-2. Tap **List available builds** and choose one.
+2. Tap **List available builds** and choose one by when it was built.
 3. Assay downloads it and accepts it only if the workflow, the source revision and the SHA-256 all match, and it holds one Assay app with the bundle ID it expects.
 4. Save the IPA, then open it in [Signet](signet.md).
 

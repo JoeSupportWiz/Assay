@@ -15,7 +15,7 @@ Keeps exact copies of files you choose, so you can get back to yesterday’s ver
 2. After you edit a file, choose it again to keep the new version too. Assay doesn’t watch the original.
 3. To go back, open the earlier checkpoint, tap **Restore** beside the file and choose a folder. If a file of that name is already there, Assay stops. Choose another folder to keep both.
 
-Turn on **Live Activity** to see the last reported step on the Lock Screen. It never shows file names, and it doesn’t keep Assay running.
+Turn on **Live Activity** to see the last reported step on the Lock Screen. It never shows file names, and it doesn’t keep Assay running. If iOS has Live Activities off for Assay, the page says so.
 
 **Keep important copies outside Assay too.** Deleting the app deletes the vault, and the vault isn’t part of an iPhone backup.
 

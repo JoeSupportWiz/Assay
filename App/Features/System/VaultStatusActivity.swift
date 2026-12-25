@@ -14,8 +14,10 @@ import Foundation
     /// After this long without news the Lock Screen says so.
     private static let fresh: TimeInterval = 45
 
+    static var allowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+
     func start(id: UUID, restoring: Bool, enabled: Bool) {
-        guard enabled, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard enabled, Self.allowed else { return }
         owner = id; sequence = 0
         // Do not resurrect stale activities or report fake transfer progress.
         let state = AssayVaultActivity.ContentState(phase: restoring ? "Checking saved file" : "Preparing checkpoint", reported: Date(), finished: false)

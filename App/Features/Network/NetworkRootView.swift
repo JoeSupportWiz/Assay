@@ -10,6 +10,8 @@ struct NetworkRootView: View {
     @State private var bonjour = NetBonjourService()
     @State private var probes = NetProbeStore()
     @State private var showScope = false
+    /// Asked once per visit. Coming back from a device isn't a new one.
+    @State private var offered = false
     @State private var typing = false
     @State private var report: NetReportCopy?
 
@@ -43,7 +45,7 @@ struct NetworkRootView: View {
                     groups(samples)
                 }
             }
-            NetAddressEntry(probes: probes, accepted: scope.accepted, typing: $typing)
+            NetAddressEntry(probes: probes, accepted: scope.accepted, shutOut: bonjour.permission == .denied, typing: $typing)
             access
             NoteText("iOS gives apps no ARP table, no ping or ICMP and no raw sockets. This is Bonjour browsing, a TCP connect and TLS inspection. It is not an Nmap equivalent, and it only sees devices that advertise themselves.")
         }
@@ -58,7 +60,7 @@ struct NetworkRootView: View {
         .onAppear {
             if demoLaunch { bonjour.setDemo(true) }
             bonjour.screenAppeared()
-            if !scope.accepted, !demoLaunch || AssayPreviewArguments.state("network-scope") { showScope = true }
+            if !scope.accepted, !offered, !demoLaunch || AssayPreviewArguments.state("network-scope") { offered = true; showScope = true }
         }
         .task {
             // CI only. A sheet can't open while its page is still sliding in.
@@ -84,8 +86,10 @@ struct NetworkRootView: View {
             if looking { return "Listening for devices." }
             return bonjour.startedAt == nil ? "Assay hasn’t looked yet." : "No devices answered."
         }
-        let services = real.reduce(0) { $0 + $1.count }
-        return "\(real.count) device\(real.count == 1 ? "" : "s"), \(services) service\(services == 1 ? "" : "s")."
+        let here = real.filter(\.isPresent), gone = real.count - here.count
+        if here.isEmpty { return gone == 1 ? "1 device, no longer here." : "\(gone) devices, none here now." }
+        let services = here.reduce(0) { $0 + $1.services.filter(\.isPresent).count }
+        return "\(here.count.of("device")), \(services.of("service"))." + (gone > 0 ? " \(gone) no longer here." : "")
     }
 
     @ViewBuilder private func status(empty: Bool) -> some View {
@@ -344,7 +348,7 @@ private struct NetServiceLabel: View {
 private struct NetAddressEntry: View {
     private enum Field { case host, port }
     @Environment(\.theme) private var t
-    let probes: NetProbeStore, accepted: Bool
+    let probes: NetProbeStore, accepted: Bool, shutOut: Bool
     @Binding var typing: Bool
     @State private var host = ""
     @State private var portText = "443"
@@ -367,6 +371,9 @@ private struct NetAddressEntry: View {
             }
             if !accepted {
                 Text("Confirm that you may inspect this network first, with the button below.").typeStyle(.sub).foregroundStyle(t.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if shutOut {
+                Text("Local Network is off for Assay, so no test can reach an address. Turn it on in Settings first.").typeStyle(.sub).foregroundStyle(t.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let checked = verdict.host, let port {
                 NavigationLink { NetAddressView(host: checked, port: port, about: verdict.reason, probes: probes) } label: {

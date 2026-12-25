@@ -63,6 +63,12 @@ func readUSBFile(_ url: URL) throws -> Data {
         return try commit(.pending(USBPending(id: UUID(), created: now)), replacing: expected)
     }
 
+    /// Only for a file that can be read but makes no sense. One that iOS still protects throws something else, and stays.
+    func removeDamaged() throws -> USBJob {
+        do { return try load() }
+        catch is DecodingError { try FileManager.default.removeItem(at: file); return .idle }
+    }
+
     func abandon(_ job: USBPending) throws -> USBJob { try commit(.idle, replacing: .pending(job)) }
 
     func accept(_ data: Data, for job: USBPending, now: Date = Date()) throws -> USBJob {

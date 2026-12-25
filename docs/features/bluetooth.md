@@ -31,7 +31,7 @@ No Bluetooth to hand? Turn on **Demo mode**, below the list, for five made-up de
 
 ## Limits
 
-- Scanning stops when you leave the page or the app. There’s no background scan, and devices unheard for two minutes drop off unless they’re pinned or connected.
+- Scanning stops and a connection closes when you leave the page or the app. There’s no background scan, and devices unheard for two minutes drop off unless they’re pinned or connected.
 - Assay lists notifications but doesn’t subscribe to them.
 - iOS hides the hardware address and gives each phone its own ID for a device. Apple devices change theirs, so one device can appear more than once.
 - A device already connected to another phone usually times out. Assay gives up after 15 seconds and says so.

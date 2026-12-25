@@ -14,7 +14,7 @@ Asks Apple for a development profile for one app and one device, through Apple�
 1. Enter the issuer ID and key ID from App Store Connect and choose your team’s `.p8` key. Nothing is sent yet.
 2. Tap **Load team from Apple**. Assay reads your app IDs, current development certificates and enabled devices.
 3. Choose one of each, name the profile and tap **Review profile request**.
-4. **Create development profile** asks Apple to make it. Save it to Files.
+4. **Create development profile** asks Apple to make it. Save it to Files before you leave the page, because Assay doesn’t keep it. If you forget, it’s in your Apple account.
 
 **Step 4 changes your developer account.** It makes one new profile. It doesn’t change identifiers, capabilities or certificates, and it never happens by itself.
 

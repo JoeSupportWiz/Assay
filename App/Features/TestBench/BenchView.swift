@@ -54,7 +54,7 @@ import SwiftUI
     // MARK: Result
 
     @ViewBuilder private func result(_ latest: BenchRecord, before: BenchRecord?) -> some View {
-        Slab("This run", note: "Up to 20 runs are kept across engines on this installation. Comparisons use the same engine, not a unique hardware identifier. An unselected check is not a passing result.", demo: latest.engine == "demo") {
+        Slab("Latest run", note: "Up to 20 runs are kept across engines on this installation. Comparisons use the same engine, not a unique hardware identifier. An unselected check is not a passing result.", demo: latest.engine == "demo") {
             if let before, before.version != latest.version {
                 Notice(.caution, "iOS changed since the last run", detail: "\(before.version) then, \(latest.version) now. Recheck compatibility before using an old preset.")
             }
@@ -101,7 +101,22 @@ import SwiftUI
         guard generation == model.engineGeneration else { note = (.problem, "Engine changed", "The mixed sample was discarded."); return }
         var next = archive
         next.add(.init(engine: engine.mode.rawValue, version: snapshot.osVersion, observed: observed))
-        do { try next.write(.standard); archive = next; Haptics.success() } catch { note = (.problem, "Check not saved", "Could not save the check.") }
+        do {
+            try next.write(.standard)
+            archive = next
+            note = (.info, "Checked", Self.summary(current.first, before: current.dropFirst().first))
+            Haptics.success()
+        } catch { note = (.problem, "Check not saved", "Could not save the check.") }
+    }
+
+    /// What this run says next to the last one. The answers themselves stand right below.
+    private static func summary(_ latest: BenchRecord?, before: BenchRecord?) -> String? {
+        guard let latest else { return nil }
+        guard let before else { return "\(latest.observed.count.of("answer")) kept. The next run is compared with this one." }
+        let shared = latest.observed.filter { before.value(of: $0.check) != nil }
+        if shared.isEmpty { return "The last run had other checks, so there’s nothing to compare." }
+        let changed = shared.filter { before.value(of: $0.check) != $0.value }.count
+        return changed == 0 ? "Nothing changed since the last run." : "\(changed.of("answer")) changed since the last run."
     }
 
     /// CI only: a run with an earlier one to stand beside.

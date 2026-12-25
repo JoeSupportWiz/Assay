@@ -105,7 +105,7 @@ struct OperationRunner {
             if safe { for change in changes { if await engine.read(change.target) != change.before { safe=false; break } } }
             if !safe {
                 await progress(.done)
-                return Receipt(id:receiptID,date:Date(),title:plan.title,kind:plan.kind,engine:engine.mode,dryRun:dryRun,items:changes.map { .init(change:$0,outcome:.failed,note:"Rollback refused: engine or current values no longer match. Nothing was written.") })
+                return Receipt(id:receiptID,date:Date(),title:plan.title,kind:plan.kind,engine:engine.mode,dryRun:dryRun,items:changes.map { .init(change:$0,outcome:.failed,note:"The value has changed since this receipt, so nothing was written.") })
             }
         }
         if engine.canRead {

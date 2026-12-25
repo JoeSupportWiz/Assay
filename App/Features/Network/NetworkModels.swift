@@ -35,6 +35,13 @@ struct NetServiceKind: Identifiable {
         kind(for: type)?.title ?? type
     }
 
+    /// AirPlay audio puts the hardware address in front of the name: "C4B301A2D3E4@Living Room". The rest is the device it belongs to.
+    static func deviceName(_ name: String, type: String) -> String {
+        guard type == "_raop._tcp", let at = name.firstIndex(of: "@"), name[..<at].count == 12, name[..<at].allSatisfy(\.isHexDigit) else { return name }
+        let rest = String(name[name.index(after: at)...])
+        return rest.isEmpty ? name : rest
+    }
+
     /// "_http._tcp." -> "_http._tcp"
     static func normaliseType(_ s: String) -> String {
         s.hasSuffix(".") ? String(s.dropLast()) : s

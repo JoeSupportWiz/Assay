@@ -95,7 +95,7 @@ struct BLEDeviceView: View {
         if d.connectable == false {
             EmptyPlate("Services", second: "Can’t be read.", detail: "The device says it takes no connections, so its advert is all there is.")
         } else {
-            EmptyPlate("Services", second: "Not read yet.", detail: (d.connectable == nil ? "This device has not said whether it accepts connections. " : "")
+            EmptyPlate("Services", second: mine.isEmpty ? "Not read yet." : "Not connected.", detail: (d.connectable == nil ? "This device has not said whether it accepts connections. " : "")
                 + "Connecting is optional and only happens when you tap the button below. The connection closes when you leave this screen.")
         }
     }
@@ -335,7 +335,7 @@ struct BLEWriteOutcome: View {
     private var answer: Notice? {
         switch write.outcome {
         case .waiting: nil
-        case .confirmed: Notice(.success, "Confirmed", detail: "The device acknowledged \(bytes). That says they arrived, not what they did.")
+        case .confirmed: Notice(.success, "Confirmed", detail: "The device acknowledged \(bytes). That says the write arrived, not what it did.")
         case .unconfirmed: Notice(.info, "Sent without confirmation", detail: "\(bytes) went out. The device does not answer this kind of write.")
         case .unanswered: Notice(.caution, "No answer", detail: "\(bytes) went out, but the link closed before the device confirmed.")
         case .refused(let why): Notice(.problem, "Not written", detail: why)
@@ -438,8 +438,8 @@ struct BLEWriteSheet: View {
     }
 
     private var confirmation: String {
-        if characteristic.isDemo { return "A demo device, so they stay on this phone." }
-        return characteristic.properties.write ? "The device answers whether it accepted them." : "The device does not confirm this kind of write."
+        if characteristic.isDemo { return "A demo device, so nothing leaves this phone." }
+        return characteristic.properties.write ? "The device answers whether it accepted the write." : "The device does not confirm this kind of write."
     }
 
     @ViewBuilder private var action: some View {
@@ -460,7 +460,7 @@ struct BLEWriteSheet: View {
     private var hint: String? {
         if !linked { return "The link is closed. Connect again to write." }
         if waiting { return "Waiting for the last write to be confirmed." }
-        if bytes == nil { return "Enter a value first." }
+        if bytes == nil { return input.isEmpty ? "Enter a value first." : "Correct the value to send it." }
         return confirmed ? nil : "Turn on the switch above to send."
     }
 

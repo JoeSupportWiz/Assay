@@ -8,6 +8,7 @@ struct TweakDetailView: View {
 
     private var ts: TweakState { model.tweaks }
     private var demo: Bool { model.engine.mode == .demo }
+    private var applies: Bool { model.engine.canWritePreferences }
 
     var body: some View {
         if let tweak = TweakCatalog.tweak(id) {
@@ -20,15 +21,15 @@ struct TweakDetailView: View {
                         Text(tweak.detail).typeStyle(.body).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                Slab(note: support.reason ?? "This stages a change. You’ll review it before anything is applied.") {
+                Slab(note: support.reason ?? (applies ? "This stages a change. You’ll review it before anything is applied." : "This stages a change to preview. Nothing is applied.")) {
                     now(tweak)
                     control(tweak).disabled(!support.isSupported)
                 }
                 if let symptom = Knowledge.symptoms.first(where: { $0.id == tweak.symptomID }) { cause(symptom) }
                 Slab("Risk and recovery") {
-                    fact(tweak.tier.title, tweak.tier.explanation, mark: RiskMark(tweak.tier, base: 13))
+                    fact(tweak.tier.title, tweak.tier.explanation(applies: applies), mark: RiskMark(tweak.tier, base: 13))
                     fact("If it goes wrong", tweak.recovery)
-                    fact("Checked by", tweak.verification)
+                    if applies { fact("Checked by", tweak.verification) }
                     if tweak.respring { fact("Restart", "Restarts SpringBoard, the part of iOS that draws the Home Screen.") }
                     ValueRow("Works on", range(tweak))
                 }
@@ -228,7 +229,7 @@ struct PresetView: View {
     private func stage(_ preset: Preset, _ left: Int) {
         ts.apply(preset: preset)
         Haptics.selection()
-        model.show(Toast(kind: .info, title: "\(left) staged", subtitle: "Review to apply.", symbol: "checklist"))
+        model.show(Toast(kind: .info, title: "\(left) staged", subtitle: model.engine.canWritePreferences ? "Review to apply." : "Review to see what would change.", symbol: "checklist"))
     }
 }
 

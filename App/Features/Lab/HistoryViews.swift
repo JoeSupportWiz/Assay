@@ -46,9 +46,13 @@ struct HistoryView: View {
     private var second: String {
         if store.storageIssue != nil { return "Paused." }
         if store.receipts.isEmpty { return "Nothing to undo." }
-        let made = Self.applied(standing), stuck = Self.applied(standing.filter { !$0.undoable })
+        // An undo needs the engine that made the change.
+        let mode = model.engine.mode, here = standing.contains { $0.engine != mode } ? " here" : ""
+        let made = Self.applied(standing), stuck = Self.applied(standing.filter { !$0.undoable || $0.engine != mode })
         guard made > 0 else { return store.receipts.contains(where: \.rolledBack) ? "Everything is undone." : "Nothing was changed." }
-        let undo = stuck > 0 ? "\(stuck)\u{00A0}can’t be undone." : made == 1 ? "It can be undone." : "All can be undone."
+        let undo = stuck == 0 ? (made == 1 ? "It can be undone." : "All can be undone.")
+            : stuck < made ? "\(stuck)\u{00A0}can’t be undone\(here)."
+            : made == 1 ? "It can’t be undone\(here)." : "None can be undone\(here)."
         return "\(made.of("change")) made. " + undo
     }
 
@@ -186,7 +190,7 @@ struct ReceiptView: View {
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 SectionTitle(asked ?? "Did everything look right afterwards?")
-                NoteText("Assay can read the setting back, but only you can see whether the screen looks right.")
+                NoteText(r.engine == .demo ? "This was the sample device, so your own screen hasn’t changed." : "Assay can read the setting back, but only you can see whether the screen looks right.")
             }
             HStack(spacing: 10) {
                 Button("Yes") { say(r, true) }.buttonStyle(SecondaryButtonStyle())

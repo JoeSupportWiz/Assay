@@ -83,6 +83,7 @@ struct MinisReviewView: View {
             if let current { preview(current).environment(\.theme, t) }
         }
         .fileImporter(isPresented: $choosingLog, allowedContentTypes: [.data]) { result in
+            if let refusal = result.refusal { notice = News(place: .log, kind: .problem, title: "Log not opened", detail: refusal) }
             guard case .success(let url) = result else { return }
             let token = UUID(); logGeneration = token; loadingLog = true; invalidate()
             Task {

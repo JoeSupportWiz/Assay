@@ -126,7 +126,7 @@ struct DisplayCheckView: View {
             TextField("Status bar time", text: $typed, prompt: Text("9:41 or 14:26").foregroundStyle(t.ink2)).focused($field, equals: .status).keyboardType(.numbersAndPunctuation)
         }
         FieldRow("A clock you trust, if you have one", hint: "For your current location, in 24-hour time. Don’t copy this phone’s time. Only a match in both readings can tell a stuck display from a wrong clock.") {
-            TextField("Trusted local time, 24-hour", text: $trusted, prompt: Text("21:41").foregroundStyle(t.ink2)).focused($field, equals: .reference).keyboardType(.numbersAndPunctuation)
+            TextField("Trusted local time, 24-hour", text: $trusted, prompt: Text("09:41 or 21:41").foregroundStyle(t.ink2)).focused($field, equals: .reference).keyboardType(.numbersAndPunctuation)
         }
         if !clockError.isEmpty { Notice(.problem, "Not recorded", detail: clockError).outcome() }
     }
@@ -288,6 +288,7 @@ struct DisplayCheckView: View {
     private static let shareNote = "Share before leaving to keep a copy. Includes reading times, time zones and any line report or preset counts, never the imported log. Assay doesn’t save these observations."
 
     private func read(_ result: Result<URL, Error>) {
+        if let refusal = result.refusal { error = refusal }
         guard case .success(let url) = result else { return }
         reading = true; evidence = nil; error = ""
         Task {

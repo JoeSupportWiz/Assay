@@ -61,6 +61,11 @@ final class AIChatModel {
     func retry(snapshot: DeviceSnapshot?) {
         guard canRetry else { return }
         errorText = nil
+        // Demo may have been turned on since the question failed. Then nothing is sent, the second time as well.
+        if ai.demoMode {
+            if let question = messages.last { messages.append(AIMessage(role: .assistant, content: AIDemo.reply(to: question.content), isDemo: true)) }
+            return
+        }
         prepare(newUser: nil, snapshot: snapshot)
     }
 

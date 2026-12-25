@@ -17,6 +17,8 @@ final class TweakState {
         var map: [String: PlistValue] = [:]
         for t in TweakCatalog.all { if let v = await engine.read(t.target) { map[t.id] = v } }
         current = map; loaded = true
+        // A fix may have done what was staged.
+        staged = staged.filter { $0.value != map[$0.key] }
     }
 
     func isOn(_ t: Tweak) -> Bool { current[t.id] != nil }

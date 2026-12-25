@@ -28,6 +28,9 @@ private struct TeamProfileDocument: FileDocument {
     @State private var pick = false
     @State private var busy = false
     @State private var save = false
+    /// Whether the returned profile has been saved to Files. Until then the only copy is here.
+    @State private var kept = false
+    @State private var leaving = false
     @State private var sample = false
     @State private var generation = UUID()
 
@@ -48,15 +51,17 @@ private struct TeamProfileDocument: FileDocument {
             else if let inventory { request(inventory) }
             else { promises }
             if credential != nil {
-                Slab(note: exported == nil ? nil : "The profile stays available here until you disconnect.") {
+                Slab(note: exported == nil || kept ? nil : "Save the profile first. Leaving this page or disconnecting drops this copy.") {
                     if !keyID.isEmpty { ValueRow("Key in memory", keyID, mono: true) }
                     if inventory != nil, exported == nil { RowAction("Team records", detail: "Added something in the developer portal? Read them again.", verb: "Reload") { load() }.disabled(busy) }
-                    Button("Disconnect and forget key", role: .destructive) { forget() }
+                    if exported != nil, !kept { RowRemove("Disconnect and forget key", asking: Self.unsaved("Disconnect anyway")) { forget() } }
+                    else { Button("Disconnect and forget key", role: .destructive) { forget() } }
                 }
             }
         }
         .pinned { action }
         .fileImporter(isPresented: $pick, allowedContentTypes: [.data]) { result in
+            if let refusal = result.refusal { message = Message(kind: .problem, title: "Key not loaded", detail: refusal) }
             guard case .success(let url) = result else { return }
             do {
                 credential = try TeamCredential.load(url: url, issuer: issuer, keyID: keyID)
@@ -68,10 +73,10 @@ private struct TeamProfileDocument: FileDocument {
         }
         .fileExporter(isPresented: $save, document: exported, contentType: .data, defaultFilename: "Assay-Development.mobileprovision") { result in
             switch result {
-            case .success: message = Message(kind: .success, title: "Profile saved", detail: "It contains device and team identifiers, so keep it private.")
+            case .success: kept = true; message = Message(kind: .success, title: "Profile saved", detail: "It contains device and team identifiers, so keep it private.")
             case .failure(let error):
                 guard (error as NSError).code != NSUserCancelledError else { return }
-                message = Message(kind: .problem, title: "Couldn’t export the returned profile", detail: "It remains available until you disconnect.")
+                message = Message(kind: .problem, title: "Profile not saved", detail: "Choose another folder in Files. The profile is still here.")
             }
         }
         .task { if AssayPreviewArguments.has("-state") { seed() } }
@@ -88,7 +93,11 @@ private struct TeamProfileDocument: FileDocument {
             Button("Choose team API key (.p8)") { pick = true }.buttonStyle(PrimaryButtonStyle()).disabled(missingKey != nil)
         } else if exported != nil {
             Button("Save profile to Files") { save = true }.buttonStyle(PrimaryButtonStyle())
-            Button("Prepare another target") { exported = nil; made = nil; name = ""; message = nil }.buttonStyle(SecondaryButtonStyle())
+            Button("Prepare another target") { if kept { another() } else { leaving = true } }.buttonStyle(SecondaryButtonStyle())
+                .confirmationDialog(Self.unsaved("").title, isPresented: $leaving, titleVisibility: .visible) {
+                    Button("Discard this copy", role: .destructive) { another() }
+                    Button("Cancel", role: .cancel) {}
+                } message: { Text(Self.unsaved("").message) }
         } else if let inventory {
             let ready = grant(inventory)
             if ready == nil { BarNote(missingChoice(inventory)) }
@@ -101,7 +110,13 @@ private struct TeamProfileDocument: FileDocument {
         if UUID(uuidString: issuer) == nil { return "Enter the issuer ID first. It is a UUID." }
         return keyID.count == 10 ? nil : "Enter the 10-character key ID."
     }
+    private static func unsaved(_ verb: String) -> RowQuestion {
+        RowQuestion(title: "Leave this profile behind?", message: "You haven’t saved it. It stays in your Apple account, and you can download it from the developer portal.", verb: verb)
+    }
+    private func another() { withAnimation(Motion.settle) { exported = nil; made = nil }; name = ""; message = nil }
+
     private func missingChoice(_ inventory: TeamInventory) -> String {
+        if inventory.bundles.isEmpty || inventory.certs.isEmpty || inventory.devices.isEmpty { return "Add what’s missing in the developer portal, then reload." }
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Name the profile first." }
         if !inventory.bundles.contains(where: { $0.id == bundle }) { return "Choose an app ID." }
         if !inventory.certs.contains(where: { $0.id == certificate }) { return "Choose a certificate." }
@@ -146,14 +161,14 @@ private struct TeamProfileDocument: FileDocument {
 
     @ViewBuilder private func choice(_ label: String, _ items: [TeamItem], _ binding: Binding<String>, none: String) -> some View {
         if items.isEmpty {
-            Notice(.caution, "No \(label.lowercased(with: nil)) to choose", detail: none)
+            Notice(.caution, "No \(label.prefix(1).lowercased() + label.dropFirst()) to choose", detail: none)
         } else {
             FieldRow(label) {
                 Menu {
                     Picker(label, selection: binding) { ForEach(items) { Text(Self.name($0)).tag($0.id) } }
                 } label: {
                     HStack(spacing: 8) {
-                        Text(items.first { $0.id == binding.wrappedValue }.map(Self.name) ?? "Choose from \(items.count)")
+                        Text(items.first { $0.id == binding.wrappedValue }.map { Self.name($0).breakable } ?? "Choose from \(items.count)")
                             .foregroundStyle(binding.wrappedValue.isEmpty ? t.ink2 : t.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
                         Chevron(symbol: "chevron.up.chevron.down")
@@ -188,7 +203,7 @@ private struct TeamProfileDocument: FileDocument {
                     Hallmark(shape: .cut, sign: .symbol("signature"), caption: "Nothing signed", finish: .open)
                 }
                 Hairline()
-                ValueRow("App ID", grant.bundle.title)
+                ValueRow("App ID", grant.bundle.title, mono: true)
                 ValueRow("Certificate", Self.name(grant.cert))
                 ValueRow("Device", grant.device.title)
             }
@@ -232,7 +247,7 @@ private struct TeamProfileDocument: FileDocument {
             do {
                 let data = try await TeamPortal(cred: c).create(request, in: inventory)
                 guard generation == g else { return }
-                withAnimation(Motion.settle) { exported = TeamProfileDocument(data); made = request }
+                withAnimation(Motion.settle) { exported = TeamProfileDocument(data); made = request; kept = false }
                 message = Message(kind: .success, title: "Apple returned a development profile", detail: "Save it locally. It contains device and team identifiers.")
             } catch {
                 if generation == g { message = Message(kind: .problem, title: "Check the portal before trying again", detail: (error as? TeamError)?.localizedDescription ?? "Creation could not be verified. Check your team’s portal before retrying.") }
@@ -265,7 +280,7 @@ private struct TeamReviewSheet: View {
             Page("Create this profile?", second: "One change in your Apple account.") {
                 Slab(note: "Makes one change on Apple’s server. Nothing is installed.") {
                     ValueRow("Name", grant.name)
-                    ValueRow("App ID", grant.bundle.title)
+                    ValueRow("App ID", grant.bundle.title, mono: true)
                     ValueRow("Certificate", AppleTeamView.name(grant.cert))
                     ValueRow("Device", grant.device.title)
                 }

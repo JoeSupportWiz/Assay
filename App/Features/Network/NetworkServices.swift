@@ -116,6 +116,16 @@ final class NetBonjourService {
             browsers[type] = browser
             browser.start(queue: .main)
         }
+        forgetMissing(since: startedAt)
+    }
+
+    /// A new look reports what it finds, not what has gone since the last one or was on another network.
+    private func forgetMissing(since began: Date?) {
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard let self, let began, self.isBrowsing, self.startedAt == began else { return }
+            for i in self.services.indices where self.services[i].lastSeen < began { self.services[i].isPresent = false }
+        }
     }
 
     func stop() {
@@ -243,12 +253,16 @@ final class NetBonjourService {
             endpoints[id] = r.endpoint
 
             if let i = services.firstIndex(where: { $0.id == id }) {
+                // Gone during an earlier look and back in this one: its address may be another one now.
+                if !services[i].isPresent, let startedAt, services[i].lastSeen < startedAt {
+                    services[i].host = nil; services[i].port = nil; services[i].resolve = .idle
+                }
                 services[i].lastSeen = now
                 services[i].isPresent = true
                 services[i].interface = iface
                 if !keys.isEmpty { services[i].txtKeys = keys }
             } else {
-                services.append(NetFoundService(id: id, name: name, type: normType, domain: domain, interface: iface,
+                services.append(NetFoundService(id: id, name: NetServiceKind.deviceName(name, type: normType), type: normType, domain: domain, interface: iface,
                                            txtKeys: keys, host: nil, port: nil, resolve: .idle,
                                            firstSeen: now, lastSeen: now))
             }
@@ -344,9 +358,11 @@ enum NetResolver {
     }
 
     static func describe(_ host: NWEndpoint.Host) -> String {
+        // iOS adds its own interface to an address it found: 192.168.1.20%en0. Only a link-local IPv6 address needs it.
+        func bare(_ address: String) -> String { String(address.prefix { $0 != "%" }) }
         switch host {
-        case .ipv4(let a): return "\(a)"
-        case .ipv6(let a): return "\(a)"
+        case .ipv4(let a): return bare("\(a)")
+        case .ipv6(let a): return LocalNetworkHost.classify("\(a)") == .linkLocal ? "\(a)" : bare("\(a)")
         case .name(let n, _): return n
         @unknown default: return "\(host)"
         }
@@ -383,7 +399,7 @@ enum NetLoss: Equatable, Sendable {
         switch self {
         case .refused: "Refused: the device answered, but nothing is listening on that port."
         case .timedOut: "Timed out: no answer within 2 seconds."
-        case .unreachable: "No route: this iPhone can’t reach that address."
+        case .unreachable: "No route: this iPhone can’t reach that address. Check Wi-Fi, and that Local Network is on for Assay in Settings."
         case .denied: "Local Network access is off for Assay."
         case .other(let text): "Failed: \(text)."
         }

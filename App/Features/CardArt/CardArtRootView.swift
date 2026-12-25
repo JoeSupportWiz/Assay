@@ -108,11 +108,16 @@ private struct StudioCardFace: View {
             case .failure(let error): if (error as NSError).code != NSUserCancelledError { exportProblem = "Export failed. Try another folder." }
             }
         }
+        // Whatever was exported is no longer what is on the desk.
+        .onChange(of: design) { exported = false; exportProblem = nil }
         .onAppear(perform: preview)
     }
 
+    private struct Design: Equatable { let title: String, caption: String, palette: CardPalette, motif: Bool, picture: Bool, zoom: Double, x: Double, y: Double }
+    private var design: Design { Design(title: title, caption: caption, palette: palette, motif: motif, picture: image != nil, zoom: zoom, x: x, y: y) }
+
     /// Counts down only near the end, when it matters.
-    private func left(_ limit: Int, _ text: String) -> String? { text.count > limit - 12 ? "\(max(0, limit - text.count)) characters left" : nil }
+    private func left(_ limit: Int, _ text: String) -> String? { text.count > limit - 12 ? "\(max(0, limit - text.count).of("character")) left" : nil }
 
     // MARK: Colours
 
@@ -180,8 +185,9 @@ private struct StudioCardFace: View {
     private func reframe() { zoom = 1; x = 0; y = 0 }
 
     private func open(_ result: Result<URL, Error>) {
+        pictureProblem = result.refusal
         guard case .success(let url) = result else { return }
-        busy = true; pictureProblem = nil
+        busy = true
         Task {
             defer { busy = false }
             do {

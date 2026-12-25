@@ -13,7 +13,7 @@ Lists what announces itself on your network, times how fast it answers and reads
 ## Use it
 
 1. **Before you start** opens the first time. Read what Assay does and doesn’t do on a network, turn on **I’m allowed to inspect this network** and tap **Continue**. If you closed it, **Review and confirm** brings it back.
-2. Tap **Look for devices** and allow Local Network when iOS asks. Devices are grouped by what they’re for, such as printing or sound. One that has gone quiet shows when it was last seen.
+2. Tap **Look for devices** and allow Local Network when iOS asks. Devices are grouped by what they’re for, such as printing or sound. One that has gone quiet stays in the list, with when it was last seen.
 3. Open a device. Its address is looked up only now.
 4. **Measure** connects five times and shows every attempt, including lost ones. **Read** under Certificate asks for the certificate and hangs up.
 5. **Share report**, at the top, shows the whole report before it goes. It names every device found and what each one announces, and adds addresses and results for those you opened or tested. Results for an address you typed aren’t in it.

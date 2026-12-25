@@ -43,7 +43,8 @@ struct BluetoothRootView: View {
         }
         .onDisappear { scanner.rootDisappeared() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { scanner.appBecameActive() } else { scanner.appBecameInactive() }
+            // Not for .inactive: iOS calls it that under its own pairing request and under Control Centre too.
+            if phase == .active { scanner.appBecameActive() } else if phase == .background { scanner.appLeft() }
         }
         .task(id: SortKey(sort: sort, scanning: scanner.isScanning, demo: scanner.demoMode)) { await keepPlaces() }
         .task { await showPreview() }

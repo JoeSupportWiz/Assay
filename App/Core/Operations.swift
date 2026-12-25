@@ -40,6 +40,10 @@ enum Tier: String, Codable, CaseIterable, Comparable {
         case .experimental: return "Unsupported or untested here. Opt-in only, never applied automatically."
         }
     }
+    /// The same where nothing can be written: no old value is saved or read back there.
+    func explanation(applies: Bool) -> String {
+        applies || self != .reversible ? explanation : "Turning it off again brings back the default. On this iPhone you can only preview it."
+    }
 }
 
 // MARK: - Changes and plans

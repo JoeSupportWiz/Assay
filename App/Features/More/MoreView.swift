@@ -58,7 +58,10 @@ struct MoreView: View {
 
 extension AppModel {
     /// The first line on Home.
-    var greeting: String { userName.isEmpty ? "Your workbench." : "Hey \(userName)," }
+    var greeting: String {
+        let name = userName.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? "Your workbench." : "Hey \(name),"
+    }
 }
 
 /// What each engine works with: this phone, a Mac beside it, or a sample that isn't there.
@@ -73,16 +76,25 @@ struct EngineArt: View {
 
 struct AppearanceView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var t
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Page("Appearance", second: model.themeID.subtitle + ".") {
+        @Bindable var model = model
+        return Page("Appearance", second: model.themeID.subtitle + ".") {
             let columns = Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 3)
             VStack(alignment: .leading, spacing: 14) {
                 LazyVGrid(columns: columns, spacing: 20) { ForEach(ThemeID.allCases) { choice($0) } }
                 NoteText("Wallpaper match uses your scene’s palette, not the system wallpaper.")
             }
             FoldIconPicker()
+            Slab("Greeting") {
+                FieldRow("Your name, only to greet you on Home") {
+                    TextField("Your name", text: $model.userName, prompt: Text("Optional").foregroundStyle(t.ink2))
+                        .textContentType(.givenName).autocorrectionDisabled().submitLabel(.done)
+                        .accessibilityHint("Only used to greet you on Home.")
+                }
+            }
         }
     }
 

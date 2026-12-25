@@ -419,7 +419,7 @@ enum SignetReceipt {
             s.append("  Signed folder present: \(t.hasCodeSignature ? "yes" : "no")")
             if let p = t.profile {
                 let expiry = p.expirationDate.map { df.string(from: $0) + ". " } ?? ""
-                let dev = p.provisionsAllDevices ? "all devices" : (p.deviceCount.map { "\($0) devices" } ?? "no device list")
+                let dev = p.provisionsAllDevices ? "all devices" : (p.deviceCount.map { $0.of("device") } ?? "no device list")
                 s.append("  Profile: \(p.name) (\(p.kind.rawValue))")
                 s.append("  Expires: \(expiry)\(p.expiryWords(now: now))")
                 s.append("  Devices: \(dev)")

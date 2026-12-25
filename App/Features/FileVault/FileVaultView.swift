@@ -4,7 +4,10 @@ import UniformTypeIdentifiers
 @MainActor
 struct FileVaultView: View {
     @Environment(\.theme) private var t
+    @Environment(\.scenePhase) private var phase
     @AppStorage("vault.liveStatus") private var liveStatus = false
+    /// iOS has a switch of its own for each app. It may have changed while Assay was away.
+    @State private var allowed = true
     @State private var history = VaultHistory()
     @State private var reading = Reading.loading
     @State private var picking = false
@@ -42,7 +45,12 @@ struct FileVaultView: View {
             limits
             Slab(note: "Shows the last reported step on the Lock Screen while a file is saved or restored. No filenames, no background keep-alive.") {
                 Toggle("Live Activity", isOn: $liveStatus)
+                if liveStatus, !allowed {
+                    Notice(.info, "Live Activities are off in iOS", detail: "Nothing shows until you turn them on for Assay in Settings.")
+                    Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+                }
             }
+            .onChange(of: phase, initial: true) { allowed = VaultStatusActivity.allowed }
         }
         .pinned {
             if operation != nil, job == .save {
@@ -96,7 +104,7 @@ struct FileVaultView: View {
     private func files(_ snapshot: VaultSnapshot) -> some View {
         ForEach(snapshot.files) { file in
             let mine = Job.restore(snapshot: snapshot.id, file: file.id)
-            RowAction(file.name, detail: file.size.fileSize, glyph: .symbol(Self.symbol(file.name)), verb: "Restore") { next = mine; picking = true }
+            RowAction(file.name.breakable, detail: file.size.fileSize, glyph: .symbol(Self.symbol(file.name)), verb: "Restore") { next = mine; picking = true }
                 .privacySensitive().disabled(operation != nil)
                 .accessibilityHint("Choose a folder for a verified copy")
             if job == mine {
@@ -118,7 +126,7 @@ struct FileVaultView: View {
     }
 
     private var limits: some View {
-        Slab("What fits", note: "Identical contents are stored once. Copies stay in Assay until you export them; deleting Assay removes the vault. This is not a device or app backup.") {
+        Slab("What fits", note: "Identical contents are stored once. Copies stay in Assay after you restore them. Deleting Assay deletes the vault. This is not a device or app backup.") {
             ValueRow("Files in a checkpoint", "Up to 32")
             ValueRow("One file", "16 MB")
             ValueRow("One checkpoint", "64 MB")

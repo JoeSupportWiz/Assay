@@ -20,7 +20,7 @@ Say what’s wrong, see the likely cause, and read exactly what a fix would chan
 
 On a real iPhone Assay can’t read or change system settings, so you get the explanation and a preview. For a stuck clock or a coloured line, **Review the exported preset** makes a [corrected copy](display-preset.md) of a preset file instead. The sample device runs the whole thing.
 
-**Ask for a second opinion** sends your description to an AI you’ve set up in [Alchemy](alchemy.md). The first time you use a hosted one, here or in Alchemy, you read the exact text before it goes. After that it goes straight away. The answer can point at a known problem. It can’t apply anything.
+**Ask for a second opinion** sends your description to an AI you’ve set up in [Alchemy](alchemy.md). The first time you use a hosted one, here or in Alchemy, you read the exact text before it goes. After that it goes straight away. The answer can point at a known problem. It can’t apply anything. If nobody is set up to answer yet, add a key from there or try Demo replies.
 
 ## How a change runs
 
