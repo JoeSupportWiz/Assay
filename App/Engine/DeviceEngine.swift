@@ -144,15 +144,16 @@ enum LocalFacts {
         var f: [Fact] = []
         f.append(Fact(label: "Model", value: modelIdentifier(), evidence: .observed, source: "uname()"))
         f.append(Fact(label: "iOS", value: d.systemVersion, evidence: .observed, source: "UIDevice"))
-        // The simulator has no battery, so a capture can bring one along: `-battery 82`.
-        let level = AssayPreviewArguments.value("-battery").flatMap(Float.init).map { $0 / 100 } ?? d.batteryLevel
+        // The simulator has no battery, so a capture can bring one along, unplugged: `-battery 82`.
+        let stand = AssayPreviewArguments.value("-battery").flatMap(Float.init).map { $0 / 100 }
+        let level = stand ?? d.batteryLevel
         if level >= 0 {
             f.append(Fact(label: "Battery", value: "\(Int(level * 100))%", evidence: .observed, source: "UIDevice"))
         } else {
             f.append(Fact(label: "Battery", value: "Not reported", evidence: .unknown, source: "Simulator or unavailable"))
         }
         let charge: String
-        switch d.batteryState { case .unplugged: charge = "Unplugged"; case .charging: charge = "Charging"; case .full: charge = "Full"; default: charge = "Not reported" }
+        switch d.batteryState { case .unplugged: charge = "Unplugged"; case .charging: charge = "Charging"; case .full: charge = "Full"; default: charge = stand == nil ? "Not reported" : "Unplugged" }
         f.append(Fact(label: "Charging state", value: charge, evidence: charge == "Not reported" ? .unknown : .observed, source: "UIDevice"))
         f.append(Fact(label: "Low Power Mode", value: ProcessInfo.processInfo.isLowPowerModeEnabled ? "On" : "Off", evidence: .observed, source: "ProcessInfo"))
         f.append(Fact(label: "Thermal state", value: thermal(), evidence: .observed, source: "ProcessInfo"))

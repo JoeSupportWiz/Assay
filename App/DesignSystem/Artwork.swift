@@ -320,8 +320,10 @@ struct DeviceFigure: View {
             }
             if let f = fact("Free storage") { notes.append(.init(part: .storage, title: f.value + " free", detail: "Storage", evidence: f.evidence)) }
             if let f = fact("Battery") {
-                let known = f.evidence != .unknown
-                notes.append(.init(part: .battery, title: known ? "Battery \(f.value)" : "Battery", detail: known ? fact("Charging state")?.value ?? "Level" : f.value, evidence: f.evidence))
+                // The level and the plug are two separate answers, and one can come without the other.
+                let known = f.evidence != .unknown, plug = fact("Charging state")
+                let detail = !known ? f.value : plug.map { $0.evidence == .unknown ? "Charging unknown" : $0.value } ?? "Level"
+                notes.append(.init(part: .battery, title: known ? "Battery \(f.value)" : "Battery", detail: detail, evidence: f.evidence))
             }
             if let f = fact("Wallpaper") { notes.append(.init(part: .wallpaper, title: "Wallpaper", detail: "Not shared", evidence: f.evidence)) }
             return notes
