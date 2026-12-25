@@ -63,12 +63,15 @@ struct AssayPrivacyGate<Content: View>: View {
     @Environment(\.scenePhase) private var phase
     /// Nothing is built behind a lock that hasn't been opened yet.
     @State private var opened = false
+    /// On the way to another app, iOS moves a photo it has just taken of the page. A cover put up at once would flash for one frame before that, so while Assay is only inactive it waits a tenth of a second. In the background, and once locked, it never waits.
+    @State private var away = false
     @State private var curtain = PrivacyCurtain()
     @ViewBuilder let content: () -> Content
 
     private struct Cover: Equatable { let locked: Bool, active: Bool }
     private var cover: Cover? {
-        lock.enabled && !(lock.unlocked && phase == .active) ? Cover(locked: !lock.unlocked, active: phase == .active) : nil
+        let shown = lock.unlocked && (phase == .active || phase == .inactive && !away)
+        return lock.enabled && !shown ? Cover(locked: !lock.unlocked, active: phase == .active) : nil
     }
 
     var body: some View {
@@ -89,6 +92,12 @@ struct AssayPrivacyGate<Content: View>: View {
             } else {
                 opened = true; curtain.open()
             }
+        }
+        .task(id: phase) {
+            away = phase == .background
+            guard phase == .inactive else { return }
+            try? await Task.sleep(for: .milliseconds(100))
+            if !Task.isCancelled { away = true }
         }
         #if DEBUG
         .task(id: cover) { if cover?.active == true { await lock.openItself() } }
