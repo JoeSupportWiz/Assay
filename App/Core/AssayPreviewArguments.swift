@@ -17,7 +17,9 @@ enum AssayPreviewArguments {
         return values[i + 1]
     }
     /// `-state fix-result,other` puts a screen into a state that is hard to reach from a script.
-    static func state(_ name: String) -> Bool { value("-state")?.split(separator: ",").contains(Substring(name)) ?? false }
+    static func state(_ name: String) -> Bool { !spent && value("-state")?.split(separator: ",").contains(Substring(name)) ?? false }
+    /// Once true, states are no longer given out. A page that was built again would then come up empty, and the picture shows it.
+    static var spent = false
 }
 
 extension View {

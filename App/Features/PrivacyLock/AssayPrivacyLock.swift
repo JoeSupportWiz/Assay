@@ -11,8 +11,22 @@ import LocalAuthentication
     @Published private(set) var note = ""
     private var generation = UUID()
     private var context: LAContext?
-    private init() { let v=UserDefaults.standard.bool(forKey:Self.key); enabled=v; unlocked = !v }
-    func background() { generation=UUID(); context?.invalidate(); context=nil; busy=false; unlocked = !enabled; note="" }
+    private init() { let v=UserDefaults.standard.bool(forKey:Self.key) || Self.opensItself; enabled=v; unlocked = !v }
+    func background() {
+        generation=UUID(); context?.invalidate(); context=nil; busy=false; unlocked = !enabled; note=""
+        if Self.opensItself { AssayPreviewArguments.spent = true }
+    }
+    #if DEBUG
+    /// CI only. The Simulator has no passcode to ask for, so with `-state lock-round` the lock is on and opens by itself: a script can leave Assay and come back to it.
+    static let opensItself = AssayPreviewArguments.state("lock-round")
+    func openItself() async {
+        guard Self.opensItself else { return }
+        try? await Task.sleep(for: .seconds(6))
+        if !Task.isCancelled { unlocked = true }
+    }
+    #else
+    static let opensItself = false
+    #endif
     enum Operation {case enable, disable, unlock}
     func authenticate(_ op:Operation) async {
         guard !busy else{return}
@@ -30,17 +44,68 @@ import LocalAuthentication
 }
 
 /// Takes the app off the screen while it is locked, and whenever iOS might photograph it for the app switcher.
+/// The app stays as it was behind the cover. A half-written scene or a clock reading is still there after unlocking.
 struct AssayPrivacyGate<Content: View>: View {
     @ObservedObject private var lock = AssayPrivacyLock.shared
+    @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
+    /// Nothing is built behind a lock that hasn't been opened yet.
+    @State private var opened = false
+    @State private var curtain = PrivacyCurtain()
     @ViewBuilder let content: () -> Content
 
+    private struct Cover: Equatable { let locked: Bool, active: Bool }
+    private var cover: Cover? {
+        lock.enabled && !(lock.unlocked && phase == .active) ? Cover(locked: !lock.unlocked, active: phase == .active) : nil
+    }
+
     var body: some View {
-        Group {
-            if !lock.enabled || (lock.unlocked && phase == .active) { content() }
-            else { PrivacyCover(locked: !lock.unlocked, active: phase == .active) }
+        let cover = cover
+        ZStack {
+            if opened || cover == nil {
+                content().opacity(cover == nil ? 1 : 0).allowsHitTesting(cover == nil).accessibilityHidden(cover != nil)
+            }
+            if let cover { PrivacyCover(locked: cover.locked, active: cover.active) }
         }
         .onChange(of: phase) { _, now in if now == .background { lock.background() } }
+        .onChange(of: cover, initial: true) { _, cover in
+            if let cover {
+                if opened { curtain.close(PrivacyCover(locked: cover.locked, active: cover.active).environment(model), look: model.themeID.scheme) }
+            } else {
+                opened = true; curtain.open()
+            }
+        }
+        #if DEBUG
+        .task(id: cover) { if cover?.active == true { await lock.openItself() } }
+        #endif
+    }
+}
+
+/// The cover once more, in a window of its own. Sheets, alerts and file pickers lie above the app's pages, and this lies above them.
+@MainActor private final class PrivacyCurtain {
+    private var window: UIWindow?
+    private weak var front: UIWindow?
+
+    func close(_ cover: some View, look: ColorScheme?) {
+        if let host = window?.rootViewController as? UIHostingController<AnyView> { host.rootView = AnyView(cover); return }
+        guard let scene = UIApplication.shared.connectedScenes.lazy.compactMap({ $0 as? UIWindowScene }).first else { return }
+        front = scene.keyWindow
+        for other in scene.windows { other.endEditing(true); other.accessibilityElementsHidden = true }
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = UIWindow.Level.alert + 1
+        window.overrideUserInterfaceStyle = UIUserInterfaceStyle(look)
+        window.rootViewController = UIHostingController(rootView: AnyView(cover))
+        window.makeKeyAndVisible()
+        self.window = window
+    }
+
+    func open() {
+        guard let window else { return }
+        self.window = nil
+        window.isHidden = true
+        for other in window.windowScene?.windows ?? [] { other.accessibilityElementsHidden = false }
+        front?.makeKey()
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
 }
 

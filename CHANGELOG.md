@@ -32,6 +32,9 @@ Every screen has been redrawn around one idea: open the real thing and show what
 **Fixed**
 
 - A saved layout, or a scene with a layout linked to it, could freeze Assay or open as a blank page.
+- With the privacy lock on, leaving Assay for a moment lost whatever was open: a clock reading, a scene you were writing, a crash report. Now it’s all still there when you unlock. A widget tapped while Assay is locked opens its tool afterwards.
+- Switching to or from Millennium and Pinstripe did the same. It doesn’t any more, and on iOS 17 and 18 their tab bars have their own colour.
+- The selected tab stays readable when iOS 26 turns the tab bar dark.
 - A status tick no longer appears in widgets when nothing has been checked.
 
 **In this repository**

@@ -14,7 +14,7 @@ Large text gets its own layout, Reduce Motion stops every animation Assay adds, 
 
 ## Privacy lock
 
-**More → Privacy lock** asks for Face ID, Touch ID or your passcode when Assay opens or comes back. It hides Assay’s screens and its picture in the app switcher.
+**More → Privacy lock** asks for Face ID, Touch ID or your passcode when Assay opens or comes back. It hides Assay’s screens and its picture in the app switcher. What you had open is still there once you unlock.
 
 It doesn’t cover files you’ve exported, widgets or other apps, and it isn’t encryption.
 

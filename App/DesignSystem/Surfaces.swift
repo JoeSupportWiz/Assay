@@ -137,27 +137,22 @@ extension View {
 
 // MARK: - Tab bar
 
-private struct ThemedBars: ViewModifier {
+/// The homage themes paint the tab bar. The others keep the one iOS draws.
+/// It lies behind a tab's pages, not around them: a new look must not build them again, or whatever is open on them would be lost.
+struct TabBarPaint: View {
     @Environment(\.theme) private var t
-    func body(content: Content) -> some View {
-        switch t.id {
-        case .millennium:
-            content
-                .toolbarBackground(Color(hex: 0xE3EACE), for: .tabBar)
-                .toolbarBackground(.visible, for: .tabBar)
-                .toolbarColorScheme(.light, for: .tabBar)
-        case .pinstripe:
-            content
-                .toolbarBackground(Color(hex: 0xDCE2EC), for: .tabBar)
-                .toolbarBackground(.visible, for: .tabBar)
-                .toolbarColorScheme(.light, for: .tabBar)
-        default:
-            content
+    var body: some View {
+        if let paint {
+            Color.clear.toolbarBackground(paint, for: .tabBar).toolbarBackground(.visible, for: .tabBar)
         }
     }
-}
-
-extension View {
-    /// The homage themes paint the tab bar. The others keep the one iOS draws.
-    func themedBars() -> some View { modifier(ThemedBars()) }
+    /// From iOS 26 the bar is glass and takes its colour from the page.
+    private var paint: Color? {
+        if #available(iOS 26, *) { return nil }
+        switch t.id {
+        case .millennium: return Color(hex: 0xE3EACE)
+        case .pinstripe: return Color(hex: 0xDCE2EC)
+        default: return nil
+        }
+    }
 }

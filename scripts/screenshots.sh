@@ -7,6 +7,7 @@
 #   themes  the other themes, and large text
 # "sizes" is on its own: the main screens on the smallest and the largest iPhone.
 # "starts" photographs nothing worth keeping. It opens every tab in every theme, again and again, to see that Assay always gets going.
+# "returns" leaves Assay in the middle of something, with the privacy lock on, and changes the look halfway. Everything has to be there afterwards, and nothing may show while it is locked.
 # ASSAY_IOS=18 uses the newest iOS 18 on this Mac instead of the newest iOS. Any version that is installed will do.
 # A page that comes out empty is named at the end and fails the run. Its picture is kept, and the log says what the app was busy with.
 set -euo pipefail
@@ -106,6 +107,32 @@ if [[ "$SET" == starts ]]; then
   done
   if [ -n "$EMPTY" ]; then echo "::error::These starts stayed empty:$EMPTY"; exit 1; fi
   echo "Every start showed a page"; exit 0
+fi
+
+leaves() { # name, args...: opens Settings, comes back to a locked Assay, and waits for the lock to open by itself
+  local name="$1"; shift
+  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+  xcrun simctl launch "$UDID" "$BUNDLE" "$@" >/dev/null; sleep 16; snap "$OUT/$name-before.png"
+  xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 4
+  xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null; sleep 3; snap "$OUT/$name-locked.png"
+  sleep 10; snap "$OUT/$name-after.png"
+}
+alike() { # one, other, what it means if they differ
+  if check same "$OUT/$1.png" "$OUT/$2.png"; then echo "  ✓ $1 and $2 are the same"; else echo "  ✗ $1 and $2 differ: $3"; LOST="$LOST $2"; fi
+}
+
+if [[ "$SET" == returns ]]; then
+  LOST=""
+  start usual
+  shot "locked"           light -uiDemo -state locked
+  leaves "scene"          -uiDemo -tab scenes -state scene-draft,lock-round -theme auto
+  alike "locked" "scene-locked"          "something shows through the privacy lock"
+  alike "scene-before" "scene-after"     "the open scene is gone"
+  shot "canvas-pinstripe" light -uiDemo -route canvas -canvasSample -state canvas-replaced -theme pinstripe
+  WAIT=12 shot "canvas-switched" light -uiDemo -route canvas -canvasSample -state canvas-replaced,look-round
+  alike "canvas-pinstripe" "canvas-switched" "changing the look built the page again"
+  if [ -n "$LOST$EMPTY" ]; then echo "::error::Something was lost or showed through:$LOST$EMPTY"; exit 1; fi
+  echo "Everything was still there"; exit 0
 fi
 
 if [[ "$SET" == sizes ]]; then

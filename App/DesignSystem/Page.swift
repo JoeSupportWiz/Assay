@@ -224,30 +224,31 @@ struct BarTitle: View {
 }
 
 /// Draws the homage themes' title bars. The other themes leave the bar to iOS.
+/// The page is built the same way in every look, so it stays scrolled and filled in when the look changes.
 private struct PageTop: ViewModifier {
     @Environment(\.theme) private var t
     let title: String
     let root: Bool
 
     func body(content: Content) -> some View {
-        if t.isHomage, root {
-            content.safeAreaInset(edge: .top, spacing: 0) {
-                HStack(spacing: 8) {
-                    if t.id == .millennium { FoldMark().fill(.white).frame(width: 13, height: 19).accessibilityHidden(true) }
-                    BarTitle(title)
-                }
-                .frame(maxWidth: .infinity, alignment: t.id == .millennium ? .leading : .center)
-                .padding(.horizontal, 14).frame(height: 46)
-                .background { TitleBar() }
-                .background { StatusFill().ignoresSafeArea(edges: .top) }
-                .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-            }
-        } else if t.isHomage {
+        let painted = t.isHomage && !root
+        content
+            .safeAreaInset(edge: .top, spacing: 0) { if t.isHomage, root { bar } }
+            .overlay(alignment: .top) { if painted { SystemBarCover() } }
             // iOS 17 and 18 lay their own pale bar over the painted one once the page scrolls.
-            content.overlay(alignment: .top) { SystemBarCover() }.toolbarBackground(.hidden, for: .navigationBar)
-        } else {
-            content
+            .toolbarBackground(painted ? .hidden : .automatic, for: .navigationBar)
+    }
+
+    private var bar: some View {
+        HStack(spacing: 8) {
+            if t.id == .millennium { FoldMark().fill(.white).frame(width: 13, height: 19).accessibilityHidden(true) }
+            BarTitle(title)
         }
+        .frame(maxWidth: .infinity, alignment: t.id == .millennium ? .leading : .center)
+        .padding(.horizontal, 14).frame(height: 46)
+        .background { TitleBar() }
+        .background { StatusFill().ignoresSafeArea(edges: .top) }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }
 }
 

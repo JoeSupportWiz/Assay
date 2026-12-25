@@ -16,7 +16,18 @@ struct AssayApp: App {
                 #endif
             }
             .environment(model)
+            // Out here, so a widget's link still counts when the privacy lock is closed.
+            .onOpenURL(perform: open)
             .task { await AssaySupporterStore.shared.start() }
+        }
+    }
+
+    private func open(_ url: URL) {
+        guard model.hasOnboarded, let target = AssaySurfaceRoute(url: url) else { return }
+        switch target {
+        case .clock: model.selectedTab = .lab; model.labPath = [.displayCheck]
+        case .vault: model.selectedTab = .lab; model.labPath = [.fileVault]
+        case .scenes: model.selectedTab = .scenes
         }
     }
 }
@@ -40,18 +51,11 @@ struct RootView: View {
         .environment(\.theme, theme)
         .tint(theme.accentColor)
         .preferredColorScheme(model.themeID.scheme)
-        .onOpenURL { url in
-            guard model.hasOnboarded, let target = AssaySurfaceRoute(url: url) else { return }
-            switch target {
-            case .clock: model.selectedTab = .lab; model.labPath = [.displayCheck]
-            case .vault: model.selectedTab = .lab; model.labPath = [.fileVault]
-            case .scenes: model.selectedTab = .scenes
-            }
-        }
         .onAppear { SceneLibraryStore.shared.attach(to: model) }
         .task(id: model.engineGeneration) {
             await model.refresh()
             if AssayPreviewArguments.state("checked") { await model.runCheck() }
+            if AssayPreviewArguments.state("look-round") { try? await Task.sleep(for: .seconds(4)); AssayPreviewArguments.spent = true; model.themeID = .pinstripe }
         }
     }
 }
@@ -102,12 +106,12 @@ struct MainShell: View {
                     }
                 }
                 .tint(t.barTint)
+                .background { TabBarPaint() }
                 .tabItem { Label { Text(tab.title) } icon: { Image("fold-" + tab.rawValue).renderingMode(.template) } }
                 .tag(tab)
             }
         }
         .tint(t.tabTint)
-        .themedBars()
         .sheet(item: $model.activePlan) { plan in
             FixSheet(plan: plan)
                 .presentationDetents([.large])
