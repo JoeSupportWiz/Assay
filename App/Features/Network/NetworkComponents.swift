@@ -565,3 +565,31 @@ struct NetScopeSheet: View {
         RowLabel(title, glyph: .symbol("nosign")).foregroundStyle(t.ink).hairline(from: Metrics.glyphInset)
     }
 }
+
+// MARK: - Report
+
+/// The report as it stood when it was asked for. Looking and testing carry on behind the sheet.
+struct NetReportCopy: Identifiable {
+    let id = UUID()
+    let text: String, demo: Bool
+}
+
+struct NetReportSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let report: NetReportCopy
+
+    var body: some View {
+        SheetPage {
+            Page("Network report", second: "Shared exactly as shown.") {
+                VStack(alignment: .leading, spacing: 14) {
+                    Slip(tail: .none, draft: report.demo) { SlipText(report.text) } stub: { EmptyView() }
+                    NoteText("Names every device found and what it announces, with addresses and results for those you opened or tested. An address you typed yourself isn’t in it.")
+                }
+            }
+            .pinned {
+                ShareLink(item: report.text, subject: Text("Assay network report")) { Text("Share the report") }.buttonStyle(PrimaryButtonStyle())
+            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}

@@ -384,53 +384,12 @@ struct SignetReceiptView: View {
         let text = SignetReceipt.text(for: inspection)
         Page("Build receipt", second: "Shared exactly as shown.") {
             VStack(alignment: .leading, spacing: 14) {
-                Slip(tail: .none, draft: inspection.isDemo) { SignetReceiptText(text: text) } stub: { EmptyView() }
+                Slip(tail: .none, draft: inspection.isDemo) { SlipText(text) } stub: { EmptyView() }
                 NoteText("Contains the app ID, version, targets, profile names, expiry and the SHA-256 of the file. Device lists show a count only. No certificates, UDIDs or keys are included.")
             }
         }
         .pinned {
             ShareLink(item: text, subject: Text("Signet build receipt")) { Text("Share receipt") }.buttonStyle(PrimaryButtonStyle())
         }
-    }
-}
-
-/// Sets the plain text as a printed slip, line by line. Nothing is added, left out or reworded.
-private struct SignetReceiptText: View {
-    @Environment(\.theme) private var t
-    let text: String
-
-    var body: some View {
-        let lines = text.trimmingCharacters(in: .newlines).components(separatedBy: "\n")
-        VStack(alignment: .leading, spacing: 9) {
-            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                if line.isEmpty { Hairline().padding(.vertical, 6) }
-                else if index == 0 { Text(line).typeStyle(.section).foregroundStyle(t.ink).padding(.bottom, 2).accessibilityAddTraits(.isHeader) }
-                else { row(line) }
-            }
-        }
-        .textSelection(.enabled)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// "Name: value" becomes a small name over its value. Anything else is a sentence.
-    @ViewBuilder private func row(_ line: String) -> some View {
-        let target = line.hasPrefix("- "), detail = line.hasPrefix("  ")
-        if let cut = line.range(of: ": ") {
-            let name = String(line[..<cut.lowerBound]) + ":", value = String(line[cut.upperBound...])
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) { label(name).lineLimit(1); Spacer(minLength: 8); figure(value).lineLimit(1) }
-                VStack(alignment: .leading, spacing: 2) { label(name); figure(value) }
-            }
-            .padding(.leading, detail ? 14 : 0).padding(.top, target ? 6 : 0)
-            .accessibilityElement(children: .combine)
-        } else {
-            Text(line).typeStyle(.sub).fontWeight(.semibold).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-    private func label(_ text: String) -> some View {
-        Text(text.trimmingCharacters(in: .whitespaces)).typeStyle(.note).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
-    }
-    private func figure(_ text: String) -> some View {
-        Text(text).typeStyle(.monoSmall).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true)
     }
 }

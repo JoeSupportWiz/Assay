@@ -12,6 +12,7 @@ struct NetworkRootView: View {
     @State private var showScope = false
     @State private var confirmReset = false
     @State private var typing = false
+    @State private var report: NetReportCopy?
 
     private var demoLaunch: Bool { AssayPreviewArguments.has("-uiDemo") }
     private var looking: Bool { bonjour.isBrowsing || bonjour.paused }
@@ -49,14 +50,12 @@ struct NetworkRootView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: NetReport.text(devices: devices, probes: probes, demo: bonjour.demoEnabled)) {
-                    Label("Share report", systemImage: "square.and.arrow.up")
-                }
-                .disabled(devices.isEmpty)
+                Button(action: share) { Label("Share report", systemImage: "square.and.arrow.up") }.disabled(devices.isEmpty)
             }
         }
         .pinned { if !typing { action } }
         .sheet(isPresented: $showScope) { NetScopeSheet(scope: scope, isPresented: $showScope).environment(\.theme, t) }
+        .sheet(item: $report) { NetReportSheet(report: $0).environment(\.theme, t) }
         .confirmationDialog("Reset the scope confirmation?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset and stop browsing", role: .destructive) {
                 bonjour.stop()
@@ -73,10 +72,20 @@ struct NetworkRootView: View {
             bonjour.screenAppeared()
             if !scope.accepted, !demoLaunch || AssayPreviewArguments.state("network-scope") { showScope = true }
         }
+        .task {
+            // CI only. A sheet can't open while its page is still sliding in.
+            guard AssayPreviewArguments.state("network-report") else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            share()
+        }
         .onDisappear { bonjour.screenDisappeared() }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { bonjour.pause() } else if scope.accepted { bonjour.resume() }
         }
+    }
+
+    private func share() {
+        report = NetReportCopy(text: NetReport.text(devices: bonjour.devices, probes: probes, demo: bonjour.demoEnabled), demo: bonjour.demoEnabled)
     }
 
     // MARK: What was found

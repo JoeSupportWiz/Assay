@@ -30,7 +30,7 @@ NAMES = {
     "clock": "Clock check", "clock-evidence": "Clock & Lock Screen", "clock-wait": "Clock check, one reading", "clock-result": "Clock check, two readings",
     "bluetooth": "Bluetooth", "ble-device": "A Bluetooth device", "ble-connected": "Connected", "ble-write": "Writing a value", "ble-sent": "After writing",
     "ble-log": "The session log", "network": "Local network", "network-scope": "Before you start", "network-typed": "An address you type",
-    "network-lost": "Connect time", "network-expired": "A certificate", "crash-review": "Crash review", "crash": "Crash review", "crash-example": "A crash report, read",
+    "network-lost": "Connect time", "network-expired": "A certificate", "network-report": "The report, before it goes", "crash-review": "Crash review", "crash": "Crash review", "crash-example": "A crash report, read",
     "bench": "Test bench", "bench-run": "Test bench, after a run", "minis": "Minis report", "minis-review": "Reading the report", "minis-reviewed": "Minis report, reviewed",
     "file-vault": "File Vault", "display-preset": "Display preset", "preset-read": "Display preset, read", "usb-handoff": "USB backup", "mac-helper": "The Mac helper",
     "usb-pending": "A request, saved", "usb-completed": "Backup completed", "usb-failed": "Backup failed",

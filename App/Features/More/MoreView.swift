@@ -11,7 +11,7 @@ struct MoreView: View {
 
     var body: some View {
         @Bindable var model = model
-        Page("More", second: "\(model.engineMode?.title ?? "No engine chosen"), \(look).", root: true) {
+        Page("More", second: "Looks, engine and privacy.", root: true) {
             let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.gap, alignment: .top), count: typeSize >= .xxLarge ? 1 : 2)
             LazyVGrid(columns: columns, spacing: Metrics.gap) {
                 NavigationLink(value: MoreRoute.appearance) { tile("Appearance", model.themeID.title, hue: .sky) { appearanceArt } }
@@ -48,15 +48,6 @@ struct MoreView: View {
         }
         .padding(.vertical, 16).frame(maxWidth: .infinity, alignment: .leading)
         .tileSurface(hue).accessibilityElement(children: .combine)
-    }
-
-    private var look: String {
-        switch model.themeID {
-        case .auto: "follows iOS"
-        case .light, .dark: model.themeID.title.lowercased() + " theme"
-        case .millennium, .pinstripe: model.themeID.title + " theme"
-        case .wallpaper: model.themeID.title
-        }
     }
 
     /// The current theme, as it looks on Home.

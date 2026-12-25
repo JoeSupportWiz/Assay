@@ -356,7 +356,7 @@ final class BLEScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         out.append("Started: \(iso.string(from: sessionStart))")
         out.append("Exported: \(iso.string(from: Date()))")
         out.append(demoMode ? "Mode: DEMO – devices below are sample data, not real Bluetooth devices" : "Mode: live scan")
-        out.append("Peripheral UUIDs are iOS-assigned identifiers for this phone only. No other identifiers are included.")
+        out.append("Peripheral UUIDs are iOS-assigned identifiers for this phone only. Names and manufacturer data are as the devices sent them.")
         out.append("")
         out.append("== Devices (\(peripherals.count)) ==")
         for p in peripherals.sorted(by: { ($0.rssi ?? -.infinity) > ($1.rssi ?? -.infinity) }) {

@@ -11,7 +11,9 @@ struct LabView: View {
     private var second: String {
         if model.checking { return "Checking." }
         guard model.lastCheck != nil else { return "Not checked yet." }
-        return needsLook == 0 ? "Nothing needs a look." : needsLook == 1 ? "1 thing needs a look." : "\(needsLook) things need a look."
+        // Without the settings behind them, most known problems can't be ruled out.
+        if needsLook == 0 { return model.engine.canRead ? "Nothing needs a look." : "What iOS shares looks fine." }
+        return needsLook == 1 ? "1 thing needs a look." : "\(needsLook) things need a look."
     }
 
     var body: some View {

@@ -127,6 +127,50 @@ private struct Perforation: View {
     }
 }
 
+/// Plain text on a slip, line by line, exactly as it will be shared. Nothing is added, left out or reworded.
+struct SlipText: View {
+    @Environment(\.theme) private var t
+    private let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        let lines = text.trimmingCharacters(in: .newlines).components(separatedBy: "\n")
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                if line.isEmpty { Hairline().padding(.vertical, 6) }
+                else if index == 0 { Text(line).typeStyle(.section).foregroundStyle(t.ink).padding(.bottom, 2).accessibilityAddTraits(.isHeader) }
+                else { row(line) }
+            }
+        }
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "Name: value" becomes a small name beside its value, or over it. Anything else is a sentence. Two spaces in the text are one step in.
+    @ViewBuilder private func row(_ line: String) -> some View {
+        let target = line.hasPrefix("- "), indent = CGFloat(line.prefix { $0 == " " }.count / 2) * 14
+        if let cut = line.range(of: ": ") {
+            let name = String(line[..<cut.lowerBound]) + ":", value = String(line[cut.upperBound...])
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) { label(name).lineLimit(1); Spacer(minLength: 8); figure(value).lineLimit(1) }
+                VStack(alignment: .leading, spacing: 2) { label(name); figure(value) }
+            }
+            .padding(.leading, indent).padding(.top, target ? 6 : 0)
+            .accessibilityElement(children: .combine)
+        } else {
+            Text(line.trimmingCharacters(in: .whitespaces)).typeStyle(.sub).fontWeight(indent > 0 ? nil : .semibold).foregroundStyle(t.ink)
+                .fixedSize(horizontal: false, vertical: true).padding(.leading, indent)
+        }
+    }
+    private func label(_ text: String) -> some View {
+        Text(text.trimmingCharacters(in: .whitespaces)).typeStyle(.note).foregroundStyle(t.ink2).fixedSize(horizontal: false, vertical: true)
+    }
+    /// Values are set like code. A whole sentence isn't.
+    private func figure(_ text: String) -> some View {
+        Text(text).typeStyle(text.filter { $0 == " " }.count > 6 ? .sub : .monoSmall).foregroundStyle(t.ink).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// A short printed message at the top of the screen. VoiceOver reads it as it arrives.
 struct ToastHost: View {
     @Environment(AppModel.self) private var model

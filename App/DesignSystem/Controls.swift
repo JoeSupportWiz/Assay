@@ -269,7 +269,8 @@ private struct Outcome: ViewModifier {
     @State private var said: String?
 
     func body(content: Content) -> some View {
-        content.id(spot).task(id: words) {
+        // In a stack of its own: iOS 17 can't scroll to an id that sits directly on a slab's row.
+        VStack(alignment: .leading, spacing: 0) { content.id(spot) }.task(id: words) {
             // Coming back to the page is not news.
             guard said != words else { return }
             // It has its place on the page a moment after it appears.

@@ -134,7 +134,7 @@ enum TweakCatalog {
               category: .developer, target: key(notes, "NotesDebugMode"), kind: .toggle, onValue: .bool(true), tier: .caution,
               minOS: nil, maxOS: nil, respring: false, verification: "Read back from Notes preferences",
               recovery: "Turn it off.", conflicts: [], symptomID: nil),
-        Tweak(id: "AirDropDisableTimeLimit", title: "AirDrop \"Everyone\" never times out", detail: "Everyone mode stays on instead of reverting after 10 minutes.",
+        Tweak(id: "AirDropDisableTimeLimit", title: "AirDrop “Everyone” never times out", detail: "Everyone mode stays on instead of reverting after 10 minutes.",
               category: .system, target: key(airdrop, "AirDropDisableTimeLimit"), kind: .toggle, onValue: .bool(true), tier: .caution,
               minOS: nil, maxOS: nil, respring: false, verification: "Read back from sharingd preferences",
               recovery: "Turn it off. Be careful on public networks.", conflicts: [], symptomID: nil),

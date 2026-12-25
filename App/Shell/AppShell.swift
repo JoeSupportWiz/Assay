@@ -66,8 +66,16 @@ extension Theme {
         default: ink
         }
     }
-    /// Selected tab, chosen to read on that theme's tab bar.
-    var tabTint: Color { id == .millennium ? Color(hex: 0x205A31) : id == .pinstripe ? Color(hex: 0x204F85) : accentColor }
+    /// Selected tab: one colour for a light bar, one for a dark bar. From iOS 26 the bar turns dark over dark content and light over light content, whatever the theme.
+    var tabTint: Color {
+        let (onLight, onDark): (Color, Color) = switch id {
+        case .millennium: (Color(hex: 0x205A31), Palette.mint)
+        case .pinstripe: (Color(hex: 0x204F85), Palette.sky)
+        case .wallpaper: (Palette.ink, accentColor)
+        default: (Palette.ink, Palette.paper)
+        }
+        return Color(uiColor: UIColor { UIColor($0.userInterfaceStyle == .dark ? onDark : onLight) })
+    }
     /// Buttons in a navigation bar. From iOS 26 they sit in light glass. Before that they lie straight on the homage themes' painted bar.
     var barTint: Color {
         guard isHomage else { return accentColor }

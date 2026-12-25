@@ -218,16 +218,16 @@ struct BLEDeviceView: View {
         }
     }
 
-    /// CI only: the same taps a person would make on a sample device.
+    /// CI only: the same taps a person would make on a sample device, once its page has slid in.
     private func showPreview() {
         guard BLEDemo.isDemoID(deviceID), link == .idle, ["ble-connected", "ble-write", "ble-sent"].contains(where: AssayPreviewArguments.state) else { return }
-        scanner.connect(deviceID)
-        let all = scanner.services.flatMap(\.characteristics)
-        for c in all where c.properties.read { scanner.read(c.id) }
-        guard !AssayPreviewArguments.state("ble-connected") else { return }
         Task {
-            // A sheet can't open while its page is still sliding in.
             try? await Task.sleep(for: .milliseconds(700))
+            scanner.connect(deviceID)
+            let all = scanner.services.flatMap(\.characteristics)
+            for c in all where c.properties.read { scanner.read(c.id) }
+            guard !AssayPreviewArguments.state("ble-connected") else { return }
+            try? await Task.sleep(for: .milliseconds(500))
             writeTarget = all.first { $0.properties.canWrite }
         }
     }

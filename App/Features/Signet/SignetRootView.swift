@@ -307,7 +307,7 @@ private struct SignetReport: View {
             RowPush("Entitlement matrix", detail: keys == 0 ? "No keys to compare" : "\(keys.of("key")) across \(inspection.targets.count.of("target"))") { SignetMatrixView(inspection: inspection) }
             RowPush("Requested vs allowed", detail: missing == 0 ? "No missing keys" : "\(missing.of("key")) missing from a profile") { SignetDiffView(inspection: inspection) }
             RowPush("Profile expiry", detail: "Dates, and reminders for your calendar") { SignetExpiryView(inspection: inspection, icsURL: icsURL) }
-            RowPush("Build receipt", detail: "This report as plain text to share") { SignetReceiptView(inspection: inspection) }
+            RowPush("Build receipt", detail: "Versions, profiles and dates as plain text") { SignetReceiptView(inspection: inspection) }
         }
     }
 

@@ -226,6 +226,7 @@ if [[ "$SET" == all || "$SET" == states ]]; then
   shot "82-ble-write"        light -uiDemo -route bluetooth -state ble-write
   shot "83-ble-sent"         light -uiDemo -route bluetooth -state ble-sent
   shot "84-ble-log"          light -uiDemo -route bluetooth -state ble-log
+  shot "85-network-report"   light -uiDemo -route network -state network-report
   shot "86-network-scope"    light -uiDemo -route network -state network-scope
   shot "87-network-lost"     light -uiDemo -route network -state network-lost -scroll 0.4
   shot "88-network-expired"  dark  -uiDemo -route network -state network-expired -scroll 1

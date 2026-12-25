@@ -35,7 +35,7 @@ enum Tier: String, Codable, CaseIterable, Comparable {
     }
     var explanation: String {
         switch self {
-        case .reversible: return "The old value is saved first and read back after. One tap undoes it."
+        case .reversible: return "The old value is saved first and read back after. You can undo it from the receipt."
         case .caution: return "Version-sensitive. Assay checks first and keeps recovery notes."
         case .experimental: return "Unsupported or untested here. Opt-in only, never applied automatically."
         }

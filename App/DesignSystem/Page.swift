@@ -120,7 +120,7 @@ extension View {
 }
 
 private extension ScrollViewProxy {
-    /// Moves the page only as far as the result needs. iOS 17 ignores a scroll without an anchor, so there the result goes to the middle.
+    /// Moves the page only as far as the result needs. Before iOS 18 the result goes to the middle, well clear of the pinned button.
     func show(_ spot: UUID) {
         if #available(iOS 18, *) { scrollTo(spot) } else { scrollTo(spot, anchor: .center) }
     }

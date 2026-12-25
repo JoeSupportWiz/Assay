@@ -30,8 +30,9 @@ import UniformTypeIdentifiers
     @State private var search = ""
     @State private var validTask = UUID()
     @State private var defaultName = "Edited.tendies"
-    /// A picture someone tapped while a replacement was still waiting to be exported.
-    @State private var leavingFor: String?
+    /// Where someone was going while a replacement was still waiting to be exported.
+    private enum Exit { case picture(String), project }
+    @State private var leaving: Exit?
 
     private static let sample = Bundle.main.url(forResource: "AssayCanvasSample", withExtension: "zip")
     private var isSample: Bool { project != nil && project == Self.sample }
@@ -58,7 +59,7 @@ import UniformTypeIdentifiers
             }
         }
         .modifier(CanvasBar(busy: busy, open: index != nil, replaceable: replaceable, replaced: replacement != nil,
-                            choose: { chooseLayer = false; choosing = true }, replace: { chooseLayer = true; choosing = true }, export: exportProject))
+                            choose: chooseProject, replace: { chooseLayer = true; choosing = true }, export: exportProject))
         .animation(Motion.settle, value: selected)
         .animation(Motion.settle, value: replacement)
         .fileImporter(isPresented: $choosing, allowedContentTypes: chooseLayer ? [.image] : [.data]) { result in
@@ -72,8 +73,14 @@ import UniformTypeIdentifiers
             case .failure(let error): if (error as NSError).code != NSUserCancelledError { problem = ("Not exported", "The edited copy could not be saved there. Try another folder.") }
             }
         }
-        .confirmationDialog("Leave your replacement?", isPresented: Binding(get: { leavingFor != nil }, set: { if !$0 { leavingFor = nil } }), titleVisibility: .visible, presenting: leavingFor) { name in
-            Button("Discard replacement", role: .destructive) { load(name) }
+        .confirmationDialog("Leave your replacement?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { exit in
+            Button("Discard replacement", role: .destructive) {
+                switch exit {
+                case .picture(let name): load(name)
+                // The replacement goes once another project is open. Backing out of Files keeps it.
+                case .project: chooseProject()
+                }
+            }
             Button("Stay here", role: .cancel) { }
         } message: { _ in Text("It hasn’t been exported. The file you opened is unchanged.") }
         .task { await preview() }
@@ -177,7 +184,7 @@ import UniformTypeIdentifiers
             ValueRow("Name", project?.lastPathComponent ?? "Archive")
             ValueRow("Files inside", "\(index.fileCount)")
             ValueRow("Animation files (CAML)", "\(index.camlCount)")
-            RowAction("Another project", verb: "Choose") { chooseLayer = false; choosing = true }.disabled(busy)
+            RowAction("Another project", verb: "Choose") { if unsaved { leaving = .project } else { chooseProject() } }.disabled(busy)
         }
     }
 
@@ -186,8 +193,11 @@ import UniformTypeIdentifiers
     private func pick(_ name: String) {
         guard name != selected else { return }
         Haptics.selection()
-        if replacement != nil, !exported { leavingFor = name } else { load(name) }
+        if unsaved { leaving = .picture(name) } else { load(name) }
     }
+
+    private var unsaved: Bool { replacement != nil && !exported }
+    private func chooseProject() { chooseLayer = false; choosing = true }
 
     private func begin() -> UUID { let token = UUID(); validTask = token; busy = true; problem = nil; return token }
 

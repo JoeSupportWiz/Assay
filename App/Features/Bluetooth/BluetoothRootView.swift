@@ -278,7 +278,7 @@ struct BluetoothRootView: View {
         if !AssayPreviewArguments.state("ble-log") {
             preview = scanner.peripherals.first { $0.serviceUUIDs.contains("180D") }?.id
         } else {
-            for p in scanner.peripherals.filter({ $0.connectable == true }).prefix(2) {
+            for p in scanner.peripherals.filter({ $0.connectable == true }).sorted(by: { ($0.rssi ?? -.infinity) > ($1.rssi ?? -.infinity) }).prefix(2) {
                 scanner.connect(p.id)
                 for c in scanner.services.flatMap(\.characteristics) where c.properties.read { scanner.read(c.id) }
             }
@@ -397,7 +397,7 @@ struct BLELogSheet: View {
                     if log.events.isEmpty { Text("None.").typeStyle(.body).foregroundStyle(t.ink2) }
                     ForEach(log.events.suffix(Self.shown).reversed()) { event($0) }
                 }
-                Slab("What you share", note: "Peripheral UUIDs are iOS-assigned identifiers for this phone only. No other identifiers are included.", demo: log.demo) {
+                Slab("What you share", note: "Holds the name, ID and broadcast data of every device in the list, what you read and what you wrote. iOS makes the IDs up for this phone, so they mean nothing on another.", demo: log.demo) {
                     DisclosureGroup("Read the exact text") {
                         // Lines keep their indentation and run off to the right instead of wrapping.
                         ScrollView(.horizontal) {
