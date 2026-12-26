@@ -9,7 +9,7 @@
 
 **A workbench for your iPhone.** Design a look. Inspect an app before you sign it. Find out why the clock is stuck. See the evidence behind every answer.
 
-Native SwiftUI, iOS 17 and later. This is a developer preview, version 0.3.0 (8), and it isn’t on the App Store.
+Native SwiftUI, iOS 17 and later. This is a developer preview, version 0.4.0 (9), and it isn’t on the App Store.
 
 [Screens](docs/app-screens/README.md) · [Guides](docs/README.md) · [Build it](#build-it) · [What it doesn’t do](#what-it-doesnt-do) · [Changelog](CHANGELOG.md)
 

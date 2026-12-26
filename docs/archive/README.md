@@ -17,4 +17,3 @@ For the app as it is, see [the screens](../app-screens/README.md) and [the guide
 | [Brand and UI, as a PDF](Assay-Brand-UI-Spec.pdf) | The specification with its pictures |
 | [Feature ideas, as a PDF](Assay-Feature-Expansion.pdf) | Things that might come next, drawn before anyone checked whether iOS allows them |
 | [First design review](review/) | The drawings that decided on Fold |
-| [Working notes](notes/) | Plans, checklists and briefs from the first weeks. Out of date, and not a list of promises |

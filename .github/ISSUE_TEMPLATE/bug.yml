@@ -19,7 +19,7 @@ body:
     attributes: { label: Engine, description: "More → Engine", options: [Demo, iPhone only, Mac companion] }
   - type: input
     id: version
-    attributes: { label: Version, description: "More → Version", placeholder: "0.3.0 (8)" }
+    attributes: { label: Version, description: "More → Version", placeholder: "0.4.0 (9)" }
   - type: textarea
     id: receipt
     attributes: { label: Receipt or message, description: "Paste it as text. Never paste device identifiers, keys, profiles or pairing records.", render: text }

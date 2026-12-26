@@ -36,7 +36,7 @@ Home and Device check in every theme.
 
 ## Feature expansion
 
-See [EXPANSION_REVIEW.md](notes/EXPANSION_REVIEW.md) for the items that still need a decision.
+Ideas for later, drawn before anyone checked whether iOS allows them. Some are in the app now. The rest are only drawings.
 
 <table>
 <tr><td align="center" valign="top"><img src="screens/expansion/x01-undo-all-light.png" width="260"><br><sub><b>Undo history</b></sub></td><td align="center" valign="top"><img src="screens/expansion/x02-post-update-light.png" width="260"><br><sub><b>After an iOS update</b></sub></td><td align="center" valign="top"><img src="screens/expansion/x03-compat-community-light.png" width="260"><br><sub><b>Compatibility reports</b></sub></td></tr>
@@ -45,7 +45,7 @@ See [EXPANSION_REVIEW.md](notes/EXPANSION_REVIEW.md) for the items that still ne
 <tr><td align="center" valign="top"><img src="screens/expansion/x10-snapshots-light.png" width="260"><br><sub><b>Home Screen snapshots</b></sub></td><td align="center" valign="top"><img src="screens/expansion/x11-poster-light.png" width="260"><br><sub><b>Poster Studio</b></sub></td><td align="center" valign="top"><img src="screens/expansion/x12-expiry-cal-light.png" width="260"><br><sub><b>Expiry calendar</b></sub></td></tr>
 <tr><td align="center" valign="top"><img src="screens/expansion/x13-sysdiagnose-light.png" width="260"><br><sub><b>Sysdiagnose guide</b></sub></td><td align="center" valign="top"><img src="screens/expansion/x14-ble-gatt-light.png" width="260"><br><sub><b>BLE GATT detail</b></sub></td><td align="center" valign="top"><img src="screens/expansion/x15-tls-light.png" width="260"><br><sub><b>TLS certificates</b></sub></td></tr>
 <tr><td align="center" valign="top"><img src="screens/expansion/x16-catalogue-light.png" width="260"><br><sub><b>Catalogue update</b></sub></td><td align="center" valign="top"><img src="screens/expansion/x17-still-good-light.png" width="260"><br><sub><b>Still good? check-in</b></sub></td><td align="center" valign="top"><img src="screens/expansion/x18-devices-light.png" width="260"><br><sub><b>Multiple devices</b></sub></td></tr>
-<tr><td align="center" valign="top"><img src="screens/expansion/x19-pro-light.png" width="260"><br><sub><b>Assay Pro (not approved)</b></sub></td></tr>
+<tr><td align="center" valign="top"><img src="screens/expansion/x19-pro-light.png" width="260"><br><sub><b>Assay Pro (not built)</b></sub></td></tr>
 </table>
 
 ### Mac companion (exploratory)

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: a new interface
+## 0.4.0 (9): a new interface
 
 Every screen has been redrawn around one idea: open the real thing and show what is known about it. Solid means Assay read it, half solid means it was worked out, dashed means iOS doesn’t say. [How it’s built](docs/DESIGN_SYSTEM.md).
 
@@ -54,7 +54,7 @@ Every screen has been redrawn around one idea: open the real thing and show what
 **In this repository**
 
 - A new front page, [one guide for each tool](docs/README.md), and one command that runs every check, `scripts/check.sh`.
-- Concept art, films, prototypes and early plans moved to [`docs/archive`](docs/archive/README.md).
+- Concept art, films, prototypes and the first design specification moved to [`docs/archive`](docs/archive/README.md).
 
 ## 0.3.0 (8)
 
