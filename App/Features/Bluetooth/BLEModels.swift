@@ -30,7 +30,7 @@ struct BLEPeripheralInfo: Identifiable, Equatable {
     var isNamed: Bool { displayName != "Unnamed" }
     var smoothedRSSI: Int? { rssi.map { Int($0.rounded()) } }
     var companyID: UInt16? { BLECompany.id(from: manufacturerData) }
-    var guess: BLEGuess? { BLEGuess.make(services: serviceUUIDs, companyID: companyID) }
+    var guess: BLEGuess? { BLEGuess.make(name: name, services: serviceUUIDs, companyID: companyID) }
 
     /// Folds one advertisement into this record. Fields the advert did not carry are left as they were,
     /// because a scan response and the main advert often arrive separately.
@@ -236,7 +236,7 @@ struct BLEGuess: Equatable {
     let label: String
     let confidence: Int
 
-    static func make(services: [String], companyID: UInt16?) -> BLEGuess? {
+    static func make(name: String?, services: [String], companyID: UInt16?) -> BLEGuess? {
         let rules: [(String, String, Int)] = [
             ("180D", "Heart rate monitor", 85),
             ("1809", "Thermometer", 80),
@@ -247,6 +247,8 @@ struct BLEGuess: Equatable {
             ("1812", "Keyboard, mouse or other input device", 65)
         ]
         for (uuid, label, conf) in rules where services.contains(uuid) { return BLEGuess(label: label, confidence: conf) }
+        // The advertised name is self-reported, so it is weaker than a service, but "Apple TV" or "AirPods" still says plenty.
+        if let named = fromName(name) { return named }
         let generic: Set<String> = ["1800", "1801", "180A", "180F"]
         if !services.isEmpty, services.allSatisfy({ generic.contains($0) }) {
             return BLEGuess(label: "Battery-powered accessory (kind not advertised)", confidence: 25)
@@ -254,6 +256,18 @@ struct BLEGuess: Equatable {
         if services.isEmpty, companyID == 0x004C {
             return BLEGuess(label: "Apple device (kind not advertised)", confidence: 30)
         }
+        return nil
+    }
+
+    /// A guess from the advertised name alone. A name can be set to anything, so confidence stays moderate.
+    private static func fromName(_ name: String?) -> BLEGuess? {
+        guard let raw = name?.lowercased(), !raw.isEmpty else { return nil }
+        let rules: [(String, String, Int)] = [
+            ("apple tv", "Apple TV", 70), ("homepod", "HomePod", 70), ("airpods", "AirPods", 70),
+            ("airtag", "AirTag", 65), ("apple watch", "Apple Watch", 65), ("macbook", "Mac", 60),
+            ("ipad", "iPad", 60), ("iphone", "iPhone", 60), ("beats", "Beats earphones", 55)
+        ]
+        for (needle, label, conf) in rules where raw.contains(needle) { return BLEGuess(label: label, confidence: conf) }
         return nil
     }
 }

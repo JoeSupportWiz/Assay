@@ -3,7 +3,7 @@ import Foundation
 /// Fail closed when the hosted artifact has no digest or does not belong to Assay.
 struct SignetBuildRef: Identifiable, Equatable {
     static let repo = "JoeSupportWiz/Assay", repoID = 1463612021
-    static let allowedBranches = ["main", "integration/studio-lab-review"]
+    static let allowedBranches = ["main"]
     let id: Int, run: Int, sha: String, branch: String, digest: String, size: Int
     /// When GitHub stored it. Shown, never checked.
     var made: Date? = nil

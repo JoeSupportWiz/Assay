@@ -12,7 +12,7 @@ final class TweakState {
     var search = ""
     var category: Tweak.Category?
 
-    func load(engine: any DeviceEngine) async {
+    @MainActor func load(engine: any DeviceEngine) async {
         guard engine.canRead else { if loaded { loaded = false; current = [:] }; return }
         var map: [String: PlistValue] = [:]
         for t in TweakCatalog.all { if let v = await engine.read(t.target) { map[t.id] = v } }

@@ -137,6 +137,7 @@ final class SignetZipReader {
                                        compressedSize: comp, uncompressedSize: uncomp, localHeaderOffset: lho))
             p = next
         }
+        guard list.count == Int(total) else { throw SignetZipError.corrupt("entry count") }
         entries = list
         var map: [String: SignetZipEntry] = [:]
         for e in list { map[e.name] = e }
