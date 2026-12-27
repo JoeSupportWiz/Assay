@@ -85,7 +85,7 @@ import UniformTypeIdentifiers
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .workSurface()
                     .contentShape(Rectangle())
-                    .gesture(dragGesture(size: proxy.size))
+                    .gesture(dragGesture(size: proxy.size), including: selected == nil ? .subviews : .all)
                     .opacity(busy ? 0.6 : 1)
             }
             .aspectRatio(aspect, contentMode: .fit).frame(maxWidth: .infinity)
@@ -335,7 +335,7 @@ private struct CardLayerEditor: View {
                 case .shape: if bind.wrappedValue.shape != nil { CardShapeControls(shape: Binding(bind.shape)!) }
                 case .image: if bind.wrappedValue.image != nil { CardImageControls(image: Binding(bind.image)!, present: images[bind.wrappedValue.image!.assetID] != nil, replace: replacePicture) }
                 }
-                CardPlacement(transform: bind.transform)
+                CardPlacement(transform: bind.transform, showPosition: !(bind.wrappedValue.image?.fill ?? false))
                 HStack(spacing: 10) {
                     Button("Duplicate", action: duplicate).buttonStyle(SmallButtonStyle())
                     Button("Delete", role: .destructive, action: remove).buttonStyle(SmallButtonStyle(tone: .quiet))
@@ -495,10 +495,13 @@ private struct CardSlider: View {
 
 private struct CardPlacement: View {
     @Binding var transform: CardTransform
+    var showPosition = true
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            CardSlider(title: "Left and right", value: $transform.x, range: 0...1)
-            CardSlider(title: "Up and down", value: $transform.y, range: 0...1)
+            if showPosition {
+                CardSlider(title: "Left and right", value: $transform.x, range: 0...1)
+                CardSlider(title: "Up and down", value: $transform.y, range: 0...1)
+            }
             CardSlider(title: "Rotation", value: $transform.rotation, range: -180...180, display: { "\(Int($0))°" })
             CardSlider(title: "Opacity", value: $transform.opacity, range: 0...1, display: { "\(Int($0 * 100))%" })
         }
