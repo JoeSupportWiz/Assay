@@ -90,6 +90,11 @@ struct AIProviderDetailView: View {
     @State private var keyError: String?
     @State private var testing = false
     @State private var testResult: AITestResult?
+    @State private var owEmail = ""
+    @State private var owPassword = ""
+    @State private var owBusy = false
+    @State private var owMessage: String?
+    @State private var owModels: [String] = []
 
     /// What the test result is about. It stops being true when any of this changes.
     private struct Target: Equatable { let base: String, model: String }
@@ -103,6 +108,7 @@ struct AIProviderDetailView: View {
                 }
             }
             address
+            openWebUISignIn
             models
             key
             test
@@ -172,6 +178,7 @@ struct AIProviderDetailView: View {
         case .ollama: "Use localhost for Ollama on this phone, or a LAN address such as http://192.168.1.20:11434 for a computer on your network. iOS asks for Local Network access the first time. Unencrypted http is only allowed for localhost, private addresses and .local names."
         case .minis: "A local OpenAI-compatible endpoint, for example http://localhost:1234/v1. Public addresses are not accepted here."
         case .custom: "Any OpenAI-compatible endpoint, for example https://example.com/v1. Assay adds /chat/completions. Public addresses must use https."
+        case .openWebUI: "Your Open WebUI address, for example https://chat.example.com. Assay uses its /api endpoints. Sign-in and keys need https."
         default: nil
         }
     }
@@ -184,6 +191,7 @@ struct AIProviderDetailView: View {
                        blank: kind.defaultModel.isEmpty ? "Not set" : "Default: \(kind.defaultModel)")
             modelField("Economy model, optional", text: Binding(get: { ai.settings.economyModels[kind.rawValue] ?? "" }, set: { ai.settings.economyModels[kind.rawValue] = $0 }),
                        blank: kind.economyModel.isEmpty ? "Same as standard" : "Default: \(kind.economyModel)")
+            if kind == .openWebUI { openWebUIModelPicker }
         }
     }
 
@@ -282,6 +290,73 @@ struct AIProviderDetailView: View {
             // An answer from an address or model that has since been changed says nothing about the new one.
             if tested == target { testResult = result }
             testing = false
+        }
+    }
+
+    // MARK: Open WebUI sign-in
+
+    @ViewBuilder private var openWebUISignIn: some View {
+        if kind == .openWebUI {
+            let base = ai.settings.baseURL(for: kind)
+            Slab("Sign in", note: "Sign in to your Open WebUI account to fetch a long-lived API key. Your password is used once and never stored.") {
+                if AIHost.parse(base)?.scheme?.lowercased() != "https" {
+                    words("Set an https address above first. Sign-in and keys need https.")
+                } else {
+                    FieldRow("Email") {
+                        TextField("Email", text: $owEmail, prompt: Text("you@example.com").foregroundStyle(t.ink2))
+                            .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+                    FieldRow("Password") {
+                        SecureField("Password", text: $owPassword, prompt: Text("Password").foregroundStyle(t.ink2))
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+                    Button("Sign in") { signInOpenWebUI() }
+                        .buttonStyle(SmallButtonStyle(tone: .strong))
+                        .disabled(owBusy || owEmail.trimmingCharacters(in: .whitespaces).isEmpty || owPassword.isEmpty)
+                    if owBusy { WorkingRow("Signing in") }
+                    else if let owMessage { words(owMessage) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var openWebUIModelPicker: some View {
+        if !owModels.isEmpty {
+            words("Models your instance offers \u{2014} tap to use one:")
+            ForEach(owModels.prefix(40), id: \.self) { id in
+                RowAction(id, verb: ai.settings.model(for: kind) == id ? "Chosen" : "Use") {
+                    ai.settings.models[kind.rawValue] = id
+                }
+            }
+        } else if ai.maskedKey(for: kind) != nil {
+            RowAction("Load models from your instance", verb: "Load") { loadOpenWebUIModels() }
+        }
+    }
+
+    private func signInOpenWebUI() {
+        owBusy = true; owMessage = nil
+        let email = owEmail, password = owPassword
+        Task {
+            do {
+                try await ai.openWebUISignIn(email: email, password: password)
+                owPassword = ""
+                let list = try await ai.openWebUIModels()
+                owModels = list
+                owMessage = list.isEmpty ? "Signed in. No models were returned." : "Signed in and a key is saved. \(list.count) models \u{2014} choose one under Model."
+                testResult = nil
+            } catch {
+                owMessage = (error as? LocalizedError)?.errorDescription ?? "Sign-in failed."
+            }
+            owBusy = false
+        }
+    }
+
+    private func loadOpenWebUIModels() {
+        owBusy = true; owMessage = nil
+        Task {
+            do { owModels = try await ai.openWebUIModels() }
+            catch { owMessage = (error as? LocalizedError)?.errorDescription ?? "Could not load models." }
+            owBusy = false
         }
     }
 }

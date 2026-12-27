@@ -65,6 +65,78 @@ actor AIClient {
         }
     }
 
+    // MARK: Open WebUI sign-in and model list
+
+    /// Builds a URL under an Open WebUI origin, with its scheme vetted by AIHost.
+    static func openWebUIURL(_ origin: String, _ path: String) -> URL? {
+        guard let base = AIHost.parse(origin), var c = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
+        var p = c.percentEncodedPath
+        while p.hasSuffix("/") { p.removeLast() }
+        c.percentEncodedPath = p + path
+        return c.url
+    }
+
+    private func send(_ req: URLRequest, local: Bool) async throws -> (Data, Int) {
+        do {
+            let (d, response) = try await session.data(for: req, delegate: redirectGuard)
+            return (d, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        } catch let e as URLError {
+            switch e.code {
+            case .timedOut: throw AIError.timeout(seconds: Int(AIClient.testTimeout))
+            case .cancelled: throw CancellationError()
+            default: throw AIError.network(local: local)
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw AIError.network(local: local)
+        }
+    }
+
+    /// Signs in to an Open WebUI instance over https and returns a long-lived API key (sk-…) when one can be
+    /// minted, otherwise the session token. The password is used only for this request and never stored.
+    func openWebUISignIn(base: String, email: String, password: String) async throws -> String {
+        guard let signinURL = AIClient.openWebUIURL(base, "/api/v1/auths/signin") else { throw AIError.badAddress }
+        guard signinURL.scheme?.lowercased() == "https" else { throw AIError.insecureEndpoint }
+        var req = URLRequest(url: signinURL, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: AIClient.testTimeout)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let creds: [String: Any] = ["email": email.trimmingCharacters(in: .whitespacesAndNewlines), "password": password]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: creds)
+        let (data, status) = try await send(req, local: false)
+        guard (200...299).contains(status) else { throw AIClient.mapStatus(status, body: data, provider: .openWebUI) }
+        guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let token = obj["token"] as? String, !token.isEmpty else { throw AIError.malformed }
+        // Prefer a long-lived API key so a session token that may expire is not what gets stored.
+        if let keyURL = AIClient.openWebUIURL(base, "/api/v1/auths/api_key") {
+            var kreq = URLRequest(url: keyURL, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: AIClient.testTimeout)
+            kreq.httpMethod = "POST"
+            kreq.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            kreq.setValue("application/json", forHTTPHeaderField: "Accept")
+            if let (kd, kstatus) = try? await send(kreq, local: false), (200...299).contains(kstatus),
+               let kobj = (try? JSONSerialization.jsonObject(with: kd)) as? [String: Any],
+               let apiKey = (kobj["api_key"] as? String) ?? (kobj["token"] as? String), apiKey.hasPrefix("sk-") {
+                return apiKey
+            }
+        }
+        return token
+    }
+
+    /// Lists the model ids an Open WebUI instance offers (GET /api/models). Reads its own key from the Keychain.
+    func openWebUIModels(base: String) async throws -> [String] {
+        guard let key = AIKeychain.read(for: .openWebUI, endpoint: base) else { throw AIError.noKey }
+        guard let url = AIClient.openWebUIURL(base, "/api/models") else { throw AIError.badAddress }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: AIClient.testTimeout)
+        req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, status) = try await send(req, local: false)
+        guard (200...299).contains(status) else { throw AIClient.mapStatus(status, body: data, provider: .openWebUI) }
+        guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let list = obj["data"] as? [[String: Any]] else { throw AIError.malformed }
+        return list.compactMap { $0["id"] as? String }
+    }
+
     // MARK: Core
 
     private enum Purpose { case conversation(withContext: Bool), connectionTest }
@@ -141,7 +213,7 @@ actor AIClient {
 
         switch provider.wireFormat {
         case .openAIChat:
-            path = "/chat/completions"
+            path = provider.apiPrefix + "/chat/completions"
             var msgs: [[String: String]] = []
             if !sys.isEmpty { msgs.append(["role": "system", "content": sys]) }
             for m in messages { msgs.append(["role": m.role.rawValue, "content": m.content]) }

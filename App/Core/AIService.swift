@@ -114,6 +114,12 @@ final class AIService {
             if AIHost.parse(base) == nil { return .notAvailable("That base URL is not valid") }
             if settings.model(for: kind).isEmpty { return .notAvailable("Add a model name") }
             return .configured
+        case .openWebUI:
+            if base.isEmpty { return .notAvailable("Add your Open WebUI address") }
+            if AIHost.parse(base) == nil { return .notAvailable("That address is not valid") }
+            if settings.model(for: kind).isEmpty { return .notAvailable("Sign in and choose a model") }
+            if kind.needsKey(baseURL: base) && !AIKeychain.has(for: kind) { return .needsKey }
+            return .configured
         case .openAI, .anthropic, .google, .openRouter:
             if settings.model(for: kind).isEmpty { return .notAvailable("Add a model name") }
             return AIKeychain.has(for: kind) ? .configured : .needsKey
@@ -150,6 +156,20 @@ final class AIService {
     func maskedKey(for kind: AIProviderKind) -> String? {
         _ = keyRevision
         return AIKeychain.masked(for: kind)
+    }
+
+    // MARK: Open WebUI account
+
+    /// Signs in to the saved Open WebUI address and stores the resulting key in the Keychain for that address.
+    func openWebUISignIn(email: String, password: String) async throws {
+        let base = settings.baseURL(for: .openWebUI)
+        let key = try await AIClient.shared.openWebUISignIn(base: base, email: email, password: password)
+        try saveKey(key, for: .openWebUI)
+    }
+
+    /// The model ids the saved Open WebUI instance offers. A read-back proof the key works.
+    func openWebUIModels() async throws -> [String] {
+        try await AIClient.shared.openWebUIModels(base: settings.baseURL(for: .openWebUI))
     }
 
     // MARK: Consent

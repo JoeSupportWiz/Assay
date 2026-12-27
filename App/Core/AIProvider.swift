@@ -31,7 +31,7 @@ enum AIAuthStyle: Equatable {
 /// Provider-neutral list. Model ids below are starting points only; every one can be changed in settings
 /// because providers retire and rename models.
 enum AIProviderKind: String, CaseIterable, Identifiable, Codable {
-    case minis, openAI, anthropic, google, openRouter, ollama, custom
+    case minis, openAI, anthropic, google, openRouter, ollama, openWebUI, custom
 
     var id: String { rawValue }
 
@@ -43,6 +43,7 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Codable {
         case .google: return "Google Gemini"
         case .openRouter: return "OpenRouter"
         case .ollama: return "Ollama"
+        case .openWebUI: return "Open WebUI"
         case .custom: return "Custom endpoint"
         }
     }
@@ -55,13 +56,14 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Codable {
         case .google: return "https://generativelanguage.googleapis.com/v1beta"
         case .openRouter: return "https://openrouter.ai/api/v1"
         case .ollama: return "http://localhost:11434"
+        case .openWebUI: return ""
         case .custom: return ""
         }
     }
 
     var wireFormat: AIWireFormat {
         switch self {
-        case .minis, .openAI, .openRouter, .custom: return .openAIChat
+        case .minis, .openAI, .openRouter, .openWebUI, .custom: return .openAIChat
         case .anthropic: return .anthropicMessages
         case .google: return .googleGenerate
         case .ollama: return .ollamaChat
@@ -70,7 +72,7 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Codable {
 
     var authStyle: AIAuthStyle {
         switch self {
-        case .minis, .openAI, .openRouter, .custom: return .bearer
+        case .minis, .openAI, .openRouter, .openWebUI, .custom: return .bearer
         case .anthropic: return .xAPIKey
         case .google: return .googleKey
         case .ollama: return .none
@@ -80,7 +82,7 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Codable {
     /// Starting model for ordinary tasks. Empty means the user must type one.
     var defaultModel: String {
         switch self {
-        case .minis, .custom: return ""
+        case .minis, .openWebUI, .custom: return ""
         case .openAI: return "gpt-6-luna"
         case .anthropic: return "claude-sonnet-5-6"
         case .google: return "gemini-3.5-flash-lite"
@@ -92,7 +94,7 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Codable {
     /// Cheaper, faster model for small jobs (diagnosis, asset drafts).
     var economyModel: String {
         switch self {
-        case .minis, .custom: return ""
+        case .minis, .openWebUI, .custom: return ""
         case .openAI: return "gpt-6-luna"
         case .anthropic: return "claude-haiku-5-5"
         case .google: return "gemini-3.5-flash-lite"
@@ -105,26 +107,29 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Codable {
     var isHostedService: Bool {
         switch self {
         case .openAI, .anthropic, .google, .openRouter: return true
-        case .minis, .ollama, .custom: return false
+        case .minis, .ollama, .openWebUI, .custom: return false
         }
     }
 
     /// Base URL can be changed by the user.
     var baseURLEditable: Bool {
         switch self {
-        case .minis, .ollama, .custom: return true
+        case .minis, .ollama, .openWebUI, .custom: return true
         default: return false
         }
     }
 
     var usesKeychainKey: Bool { authStyle != .none }
 
+    /// Open WebUI serves its OpenAI-compatible API under /api; every other provider adds nothing.
+    var apiPrefix: String { self == .openWebUI ? "/api" : "" }
+
     /// Whether a key is mandatory for this address. Local/LAN endpoints (custom, Minis) may run without one.
     func needsKey(baseURL: String) -> Bool {
         switch self {
         case .openAI, .anthropic, .google, .openRouter: return true
         case .ollama: return false
-        case .minis, .custom: return AIHost.privacyLabel(forBaseURL: baseURL) == .leavesPhone
+        case .minis, .custom, .openWebUI: return AIHost.privacyLabel(forBaseURL: baseURL) == .leavesPhone
         }
     }
 }

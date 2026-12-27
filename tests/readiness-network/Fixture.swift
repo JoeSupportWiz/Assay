@@ -57,6 +57,14 @@ struct ReadinessNetworkFixture {
         let sent = try JSONSerialization.jsonObject(with: hosted.httpBody!) as! [String: Any]
         precondition(sent["max_completion_tokens"] as? Int == 3_300 && sent["max_tokens"] == nil)
         precondition(AIClient.replyLimit(300, local: true) == 300)
+        // Open WebUI serves its OpenAI-compatible API under /api, so Assay adds that prefix and keeps the origin.
+        let owEndpoint = try AIHost.endpoint(provider: .openWebUI, base: "https://chat.example.com")
+        precondition(owEndpoint.label.needsConsent, "Open WebUI on a public host leaves the phone")
+        let owRequest = try AIClient.buildRequest(provider: .openWebUI, baseURL: owEndpoint.url, model: "llama3", messages: [],
+                                                  system: nil, maxTokens: 1, key: nil, timeout: 1)
+        precondition(owRequest.url?.absoluteString == "https://chat.example.com/api/chat/completions", "Open WebUI chat path")
+        precondition(AIClient.openWebUIURL("https://chat.example.com/", "/api/models")?.absoluteString == "https://chat.example.com/api/models", "Open WebUI models URL")
+        precondition(AIClient.openWebUIURL("not a url", "/api/models") == nil, "Open WebUI rejects a bad origin")
         let externalBase = "https://100.64.0.1/v1"
         let externalEndpoint = try AIHost.endpoint(provider: .custom, base: externalBase)
         precondition(externalEndpoint.label.needsConsent)
@@ -67,6 +75,6 @@ struct ReadinessNetworkFixture {
         precondition(settings.hasConsent(.custom, withContext: false) && !settings.hasConsent(.custom, withContext: true))
         settings.baseURLs[AIProviderKind.custom.rawValue] = "https://100.64.0.2/v1"
         precondition(!settings.hasConsent(.custom, withContext: false))
-        print("PASS: local and public addresses, where requests go and what consent covers")
+        print("PASS: local and public addresses, where requests go and what consent covers, with Open WebUI under /api")
     }
 }
