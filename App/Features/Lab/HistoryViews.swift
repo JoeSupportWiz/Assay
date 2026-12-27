@@ -87,7 +87,7 @@ struct HistoryView: View {
         let made = standing.filter { $0.engine == model.engine.mode && Self.applied([$0]) > 0 }
         if made.isEmpty { return "Nothing to put back with \(model.engine.mode.title)." }
         let reason = made.allSatisfy(\.undoable) ? "the saved values don’t follow on from each other, so what came first isn’t known." : "at least one change wasn’t fully verified, or its old value isn’t known."
-        return "Not offered: \(reason) Receipts that can be undone still have their own stub."
+        return "Not offered: \(reason) Open a receipt below to see whether it can still be undone."
     }
 
     private var grouped: [(String, [Receipt])] {

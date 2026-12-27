@@ -57,8 +57,9 @@ struct SupporterNotice: Equatable {
                     return period?.unit == .year && period?.value == 1
                 }
             }
-            catalogueNotice = products.count == SupporterSKU.allCases.count ? nil :
-                "The App Store hasn’t returned all supporter options for this storefront."
+            catalogueNotice = products.count == SupporterSKU.allCases.count ? nil
+                : products.isEmpty ? "The App Store didn’t return any support options."
+                : "The App Store didn’t return all of them."
         } catch {
             products = []
             catalogueNotice = "Couldn’t load supporter options from the App Store."

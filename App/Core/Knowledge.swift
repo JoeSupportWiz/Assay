@@ -59,7 +59,7 @@ enum Knowledge {
 
     /// Seeded from real reports (including the 2026-11-18 GoldenNugget logs). Confidence is how often the culprit explains the symptom.
     static let symptoms: [Symptom] = [
-        Symptom(id: "clock-941", title: "Clock stuck at 09:41", detail: "Status bar or Lock Screen always shows 9:41 and a fixed date",
+        Symptom(id: "clock-941", title: "Clock stuck at 9:41", detail: "Status bar or Lock Screen always shows 9:41 and a fixed date",
                 symbol: "clock.badge.exclamationmark",
                 keywords: ["9:41", "09:41", "941", "clock", "time", "stuck", "frozen", "date", "jan"],
                 cause: "A status-bar override (Apple’s demo time) was left behind, usually by a recording/status-bar tweak or a restored status-bar archive.",

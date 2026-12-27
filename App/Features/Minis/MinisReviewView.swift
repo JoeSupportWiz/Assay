@@ -299,6 +299,6 @@ struct MinisReviewView: View {
     private static let prompt = """
     Analyse only the attached Assay report. Identify its source first; don’t treat Demo data as evidence about my phone. Cite the JSON fields behind each conclusion and distinguish observations, hypotheses and unknowns.
 
-    For a clock stuck at 09:41, what would distinguish a display override from incorrect system time? For a slow or stalled backup, what do the recorded progress, power and thermal facts actually establish? Don’t infer a trend from a single snapshot. Rank plausible explanations, note missing evidence and suggest read-only checks I can make next. Don’t run commands or change settings.
+    For a clock stuck at 9:41, what would distinguish a display override from incorrect system time? For a slow or stalled backup, what do the recorded progress, power and thermal facts actually establish? Don’t infer a trend from a single snapshot. Rank plausible explanations, note missing evidence and suggest read-only checks I can make next. Don’t run commands or change settings.
     """
 }

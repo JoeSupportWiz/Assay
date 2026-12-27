@@ -5,7 +5,7 @@ Say what’s wrong, see the likely cause, and read exactly what a fix would chan
 **Where:** **Lab → Diagnose a problem**, and **Undo history** on Home and in the Lab
 
 <p align="center">
-  <img src="../app-screens/04-symptom-light.png" width="240" alt="A problem page: the clock is stuck at 09:41 and the setting behind it is on.">
+  <img src="../app-screens/04-symptom-light.png" width="240" alt="A problem page: the clock is stuck at 9:41 and the setting behind it is on.">
   <img src="../app-screens/05-fix-review-light.png" width="240" alt="The review: the value now, the value after, and an Apply in Demo button.">
   <img src="../app-screens/43-fix-result-light.png" width="240" alt="The receipt: one change, saved first and read back.">
 </p>

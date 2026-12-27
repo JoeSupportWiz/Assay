@@ -108,7 +108,7 @@ struct NetworkRootView: View {
     /// Each empty state has its own cause and its own way out.
     @ViewBuilder private var plate: some View {
         if !scope.accepted {
-            EmptyPlate("Not looked yet", detail: "First read what Assay contacts, and confirm that you may inspect this network.")
+            EmptyPlate("Confirm this network first", detail: "First read what Assay contacts, and confirm that you may inspect this network.")
         } else if bonjour.permission == .denied {
             EmptyPlate("Local Network is off", detail: "Turn on Local Network for Assay in Settings, then come back. Assay looks again by itself.") {
                 Button("Look again") { bonjour.start() }.buttonStyle(SmallButtonStyle())
@@ -120,7 +120,7 @@ struct NetworkRootView: View {
                 WorkingRow("Listening for \(NetServiceKind.all.count) kinds of service")
             }
         } else if bonjour.startedAt == nil {
-            EmptyPlate("Not looked yet", detail: "Assay listens for printers, speakers, hubs and web pages that announce themselves. iOS asks for Local Network access the first time.")
+            EmptyPlate("Nothing to show yet", detail: "Assay listens for printers, speakers, hubs and web pages that announce themselves. iOS asks for Local Network access the first time.")
         } else {
             EmptyPlate("Nothing answered", detail: "No device announced itself. It may be asleep, the network may keep devices apart, or Local Network may be off for Assay in Settings.")
         }

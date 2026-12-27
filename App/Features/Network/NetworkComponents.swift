@@ -534,7 +534,7 @@ struct NetScopeSheet: View {
 
     var body: some View {
         SheetPage {
-            Page("Before you start", second: "Only networks you own or are allowed to test.") {
+            Page("Before you start", second: "Only networks you own or may test.") {
                 Slab("What Assay contacts", note: "Nothing more. Nothing is sent until you press a button or open a device.") {
                     line("Devices that announce themselves", "It listens for \(NetServiceKind.all.count) kinds of Bonjour advert on this network.", "dot.radiowaves.left.and.right")
                     line("A device you open", "One connect to each service it announces, to look up the address.", "hand.tap")
