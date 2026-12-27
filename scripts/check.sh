@@ -55,6 +55,7 @@ check signer-preflight     signer_preflight
 check apple-team           builds App/Features/AppleTeam/TeamPortal.swift tests/apple-team/TeamFixture.swift
 check build-library        sh tests/build-library/run.sh
 check readiness-network    sh tests/readiness-network/run.sh
+check card-model           builds App/Features/CardArt/CardModel.swift tests/card-model/Fixture.swift
 check supporter            sh tests/supporter/run.sh
 
 # The Mac helper, the Minis server and this repository
