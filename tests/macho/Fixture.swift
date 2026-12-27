@@ -15,6 +15,20 @@ import Foundation
         var broken=signed;broken[19]=200;precondition(SignetBinaryEvidence.inspect(image(blob:broken)).state == .unsupported)
         let der=be(0xfade0cc0)+be(28)+be(1)+be(7)+be(20)+be(0xfade7172)+be(8)
         let d=SignetBinaryEvidence.inspect(image(blob:der));precondition(d.state == .signedWithoutXML && d.hasDER)
-        print("PASS: binary entitlement XML, bare unsigned executable, unsupported/malformed bounds and explicit DER-only state")
+        // A universal (fat) binary: wrap thin slices behind a big-endian fat header and read through it.
+        func fat(_ slices:[(Int,Data)]) -> Data {
+            let header=be(0xcafebabe)+be(slices.count)
+            var off=8+20*slices.count, table=[UInt8](), body=Data()
+            for (cpu,s) in slices { table+=be(cpu)+be(0)+be(off)+be(s.count)+be(0); off+=s.count; body+=s }
+            return Data(header+table)+body
+        }
+        let fatArm=SignetBinaryEvidence.inspect(fat([(0x0100000c, image(blob:signed))]))
+        precondition(fatArm.state == .xml && fatArm.values["fixture.flag"]=="true", "fat universal binary read")
+        let mixed=SignetBinaryEvidence.inspect(fat([(0x0000000c, image(blob:nil)), (0x0100000c, image(blob:signed))]))
+        precondition(mixed.state == .xml, "arm64 slice chosen over 32-bit")
+        precondition(SignetBinaryEvidence.inspect(fat([(0x0000000c, image(blob:signed))])).state == .unsupported, "32-bit-only fat unsupported")
+        var trunc=fat([(0x0100000c, image(blob:signed))]); trunc[16]=0xff   // corrupt the slice offset high byte
+        precondition(SignetBinaryEvidence.inspect(trunc).state == .unsupported, "fat bounds enforced")
+        print("PASS: binary entitlement XML, unsigned, bounds, DER-only, and universal (fat) binaries")
     }
 }

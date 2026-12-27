@@ -19,9 +19,42 @@ struct SignetBinaryEvidence: Hashable, Sendable {
     var observed: Bool { [.xml,.unsigned,.signedWithoutXML].contains(state) }
     static let unavailable = Self(state:.unavailable)
 
-    /// Thin, little-endian Mach-O 64 only. Refuse malformed offsets and duplicate slots; never load the executable.
+    /// Little-endian Mach-O 64, thin or inside a universal (fat) binary. The fat case picks a 64-bit slice
+    /// (arm64 for choice). Refuse malformed offsets and duplicate slots; never load the executable.
     static func inspect(_ data: Data) -> Self {
         let b = Array(data), bad = Self(state:.unsupported)
+        guard b.count >= 8 else { return bad }
+        // A fat header is always big-endian; its slices are ordinary Mach-O. 0xcafebabe = 32-bit offsets, 0xcafebabf = 64-bit.
+        let fatMagic = Int(b[0])<<24 | Int(b[1])<<16 | Int(b[2])<<8 | Int(b[3])
+        if fatMagic == 0xcafebabe || fatMagic == 0xcafebabf {
+            let wide = fatMagic == 0xcafebabf
+            func be32(_ p:Int)->Int? { p+4<=b.count ? Int(b[p])<<24 | Int(b[p+1])<<16 | Int(b[p+2])<<8 | Int(b[p+3]) : nil }
+            // A 64-bit offset or size whose top four bytes are set would exceed 4 GiB: refuse it rather than risk overflow.
+            func be64(_ p:Int)->Int? { p+8<=b.count && b[p]==0 && b[p+1]==0 && b[p+2]==0 && b[p+3]==0 ? be32(p+4) : nil }
+            guard let count = be32(4), count >= 1, count <= 64 else { return bad }
+            let stride = wide ? 32 : 20
+            var pick: Range<Int>?, arm: Range<Int>?, cursor = 8
+            for _ in 0..<count {
+                guard cursor + stride <= b.count, let cputype = be32(cursor),
+                      let offset = (wide ? be64(cursor+8) : be32(cursor+8)),
+                      let size = (wide ? be64(cursor+16) : be32(cursor+12)),
+                      size >= 32, offset + size <= b.count else { return bad }
+                if cputype & 0x01000000 != 0 {                 // a 64-bit architecture
+                    let slice = offset..<(offset+size)
+                    if pick == nil { pick = slice }
+                    if cputype == 0x0100000c, arm == nil { arm = slice }   // arm64 preferred
+                }
+                cursor += stride
+            }
+            guard let slice = arm ?? pick else { return Self(state:.unsupported) }
+            return thin(Array(b[slice]))
+        }
+        return thin(b)
+    }
+
+    /// One ordinary little-endian 64-bit Mach-O.
+    private static func thin(_ b: [UInt8]) -> Self {
+        let bad = Self(state:.unsupported)
         guard b.count >= 32 else { return bad }
         func num(_ p:Int,_ big:Bool=false)->Int {
             if big { return Int(b[p])<<24 | Int(b[p+1])<<16 | Int(b[p+2])<<8 | Int(b[p+3]) }
